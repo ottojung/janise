@@ -90,3 +90,15 @@ A valuation script that takes more than one second must be terminated
 and deleted. Execute the item's warning script or default warning notice
 with a message explaining what happened. Treat the resulting failed
 valuation identically to absence of registration.
+
+$id-3187046295810362
+title: Avoid unnecessary work during collection
+date: 2026/12/10
+source: @ottojung
+kind: requirement
+
+When a candidate is known to have negligible value, do not inspect
+access times or calculate its directory size to decide whether to
+delete it. Use cheap information first and perform additional work
+only when it is needed for the decision. Remeasure available space
+after deletion rather than predicting reclaimed bytes unnecessarily.

@@ -14,6 +14,7 @@
 - Every Rust source (including lint/test code) must have at most 50 nonblank, noncomment code lines. Every directory under Rust source/lint/test trees may have at most 10 direct entries, files and directories combined. Local Rust imports must stay within sibling modules. Apply unmodified default `rustfmt`, and enforce the rules mechanically with the source linter inherited from Skrynia and Ivanka, `cargo fmt --all -- --check`, and strict Clippy checks.
 - Test changes against isolated temporary data. Never modify deployed data as part of development or CI. Keep development and deployment separate.
 - Keep dependencies minimal. Prefer standard-library facilities.
+- Be careful about efficiency without adding speculative optimizations. Avoid filesystem scans, metadata collection, and other expensive work when cheaper information already suffices for a decision. Prefer direct short-circuiting over caching or additional infrastructure.
 - Before committing, run the test suite and ensure it passes.
 
 ## Testing Requirements

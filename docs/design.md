@@ -111,9 +111,11 @@ without loss, and a deterministic computation may be irrecoverable if
 its inputs have disappeared. Reevaluate after each deletion, since
 recovery routes and consequences can change.
 
-Measure available space independently of estimates. Candidate size and
-filesystem access time are advisory observations, not promises of
-reclaimed bytes or complete usage history. The script need not report them.
+Measure available space independently of estimates. Do not eagerly
+measure candidate sizes or access times. These are optional tie-breakers,
+not prerequisites for deletion or promises of reclaimed bytes. The script
+need not report them. Discovery may still read metadata needed to identify
+entries and respect filesystem and registration boundaries.
 
 A valuation must complete within one second of wall-clock time. On
 timeout, terminate the invocation, delete the valuation script file
@@ -131,17 +133,29 @@ permanent loss (NONE, MINOR, MAJOR, CRITICAL, UNKNOWN), ascending
 recovery seconds (null after finite values), older access time, larger
 size, then path. Missing registration, missing script, nonzero exit,
 malformed output and timeout all receive exactly the same lowest
-default valuation. Within that group, use older access time, larger
-size, then path. A valid response expressing uncertainty is distinct
-from a failed valuation. No weighted score, learning system, or
-historical valuation database.
+default valuation. Within the lowest-value group, select by path alone. The same shortcut
+applies to successfully valued items with NONE permanent loss and zero
+recovery seconds, after the default-lowest group is exhausted. Do not
+inspect access times or calculate subtree sizes for these items.
+
+For remaining items, consult access times only if the valuation alone
+does not distinguish the best candidates, and calculate sizes only if
+access times do not resolve that tie. No full-tree size scan or eager
+atime inventory is required. A valid response expressing uncertainty
+is distinct from a failed valuation. No weighted score, learning system,
+or historical valuation database.
 
 ## Collection loop
 
 The daemon wakes at the configured interval. Measure available space.
 At or above the light limit, do nothing. Below it, repeat:
 
-1. Enumerate current candidates and obtain fresh valuations.
+1. Discover current candidates and evaluate only as far as necessary
+   to make the next decision. In deterministic mode, an eligible
+   unregistered candidate suffices without running unrelated valuation
+   scripts. If no such candidate exists, obtain fresh valuations as needed.
+   When consulting the agent, supply fresh valuations for its candidates
+   without eagerly measuring sizes or access times.
 2. If there are no candidates, stop this wake-up.
 3. Select the first candidate in deterministic order as the likely
    deletion if pressure persists; issue its warning if it is a directory.
@@ -154,7 +168,8 @@ At or above the light limit, do nothing. Below it, repeat:
 6. Warn the selected directory if it has not been warned in this round.
    Recheck free space, then delete that one candidate if still needed.
 7. Notify after successful deletion and measure available space again.
-   Repeat until the light limit is reached or no candidates can be deleted.
+   Repeat only if more space is needed. Do not estimate reclaimed bytes
+   by scanning an inexpensive candidate before deleting it.
 
 Emergency collection begins at or below the emergency limit and never
 invokes the agent while in that mode. If free space rises above the
@@ -166,8 +181,11 @@ does not maintain a persistent inventory or dependency graph.
 
 ## Agent interface
 
-The agent receives JSON on stdin with pressure, candidate paths, measured
-sizes and access times, valuations (including text) and valuation failures.
+The agent receives JSON on stdin with pressure, candidate paths,
+valuations (including text) and valuation failures. Sizes and access
+times are included only if already needed and measured; omit unknown
+measurements. Do not run a size scan or read access times solely to
+populate this input.
 It returns either `{"delete": "/path"}` or `{"abstain": true}` on stdout.
 Janise accepts a single candidate from the current list, not arbitrary
 commands. When candidates without a successful valuation exist, the agent may
