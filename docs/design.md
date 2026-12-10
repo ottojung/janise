@@ -195,8 +195,9 @@ The daemon wakes at the configured interval. Measure available space.
 At or above the light limit, do nothing. Below it, repeat:
 
 1. Discover current candidates and evaluate only as far as necessary
-   to make the next decision. In deterministic mode, an eligible candidate without an applicable registration suffices without running unrelated valuation
-   scripts. If no such candidate exists, obtain fresh valuations as needed.
+   to make the next decision. In deterministic mode, an eligible
+   candidate without an applicable registration suffices without
+   running unrelated valuation scripts. If no such candidate exists, obtain fresh valuations as needed.
    When consulting the agent, supply fresh valuations for its candidates
    without eagerly measuring sizes or access times.
 2. If there are no eligible candidates, stop this wake-up.
@@ -208,10 +209,12 @@ At or above the light limit, do nothing. Below it, repeat:
 5. An explicit agent abstention ends light collection for this wake-up.
    A failed, timed-out or malformed agent response uses the deterministic
    choice. Recheck free space before acting: at emergency pressure,
-   disregard agent abstention and use deterministic order.
+   disregard any agent decision and use deterministic order.
 6. Under light pressure, warn the selected directory if not already
    warned in this round. Recheck free space, then delete that one
-   candidate if still needed. Emergency mode does not wait for warnings.
+   candidate if still needed. If pressure crossed into emergency mode,
+   use deterministic order instead of the agent's choice. Emergency
+   mode does not wait for warnings.
 7. Notify after successful deletion and measure available space again.
    Repeat only if more space is needed. Do not estimate reclaimed bytes
    by scanning an inexpensive candidate before deleting it.
@@ -275,6 +278,7 @@ failures.
 ## Development boundary
 
 Test against isolated temporary trees. Tests must assert that expensive
-operations are skipped when cheap information suffices. This design is not authorization
+operations are skipped when cheap information suffices. This design is
+not authorization
 to run a janitor on a live filesystem. Do not add speculative features,
 security policies, compatibility layers, or unrequested improvements.
