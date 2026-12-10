@@ -76,27 +76,52 @@ Read one JSON object from stdout:
 
 ```json
 {
-  "time_cost_of_rerunning": 3600,
-  "expected_damage_if_deleted": 5,
-  "determinism_level": "MEDIUM",
-  "text": "The original input is available elsewhere."
+  "recovery_seconds": 3600,
+  "permanent_loss": "NONE",
+  "text": "The source is committed; rebuilding restores equivalent functionality."
 }
 ```
 
-Time is in seconds, damage is a nonnegative number on an operator-chosen
-common scale, and determinism is LOW, MEDIUM or HIGH. Text is optional.
-A failed or malformed valuation is unknown, not a fabricated zero.
+The valuation answers a counterfactual: if this item were deleted now,
+given everything else currently available, what would it cost to restore
+its useful information or functionality, and what useful value would
+remain lost even after practical recovery?
+
+- `recovery_seconds`: nonnegative estimate of elapsed seconds to restore
+  the useful state, conditional on restoration being needed. Include
+  fetching, rebuilding and necessary manual work. Zero means there is
+  nothing useful to restore or restoration is effectively immediate.
+  JSON null means no meaningful recovery time can be estimated, including
+  when no recovery route is known. It does not mean zero.
+- `permanent_loss`: expected residual harm after practical recovery.
+  NONE means no useful information or functionality is lost permanently;
+  MINOR means limited lasting harm; MAJOR means significant useful work
+  or functionality is lost; CRITICAL means severe lasting consequences;
+  UNKNOWN means the consequences cannot be reasonably assessed.
+  These are ordered categories, not numerical damage units or deletion
+  vetoes. Loss of irrelevant bytes is not permanent loss in this sense.
+- `text`: optional but encouraged explanation of the recovery route,
+  dependencies, uncertainty, upcoming uses, and consequences. Both
+  estimates are required; the explanation is not parsed into a score.
+
+An equivalent replacement is sufficient: bitwise determinism is not a
+valuation criterion. A nondeterministic simulation may be replaceable
+without loss, and a deterministic computation may be irrecoverable if
+its inputs have disappeared. Reevaluate after each deletion, since
+recovery routes and consequences can change.
 
 Measure available space independently of estimates. Candidate size and
 filesystem access time are advisory observations, not promises of
-reclaimed bytes or complete usage history.
+reclaimed bytes or complete usage history. The script need not report them.
 
 The initial deterministic order is lexicographic: unregistered items
-first; then valid registered valuations ordered by lower damage, higher
-determinism, lower reconstruction time, older access time and larger
-size; then unknown registered valuations. Break remaining ties by path.
-For unregistered items, use older access time, larger size, then path.
-No weighted score, learning system, or historical valuation database.
+first; then registered items by ascending permanent loss (NONE, MINOR,
+MAJOR, CRITICAL, UNKNOWN), ascending recovery seconds (null after finite
+values), older access time, larger size, then path. A failed or malformed
+valuation is equivalent to UNKNOWN permanent loss and null recovery
+seconds, not zero value. For unregistered items, use older access time,
+larger size, then path. No weighted score, learning system, or historical
+valuation database.
 
 ## Collection loop
 
@@ -159,8 +184,9 @@ it was deleted. These defaults apply to unregistered directories too.
 
 If configured, the global notification script receives
 `--urgency LOW|HIGH`, the path and the reason after a deletion.
-Use LOW for known zero-damage deletions and HIGH for positive or
-unknown damage (including unregistered paths). Low valuation priority
+Use LOW when permanent loss is NONE and recovery seconds are known;
+use HIGH for positive or unknown permanent loss or unknown recovery cost
+(including unregistered paths). Low valuation priority
 does not establish that an item is safe to delete. Hook failures do
 not undo successful deletions; report them as failures.
 
