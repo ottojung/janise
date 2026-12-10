@@ -3,7 +3,7 @@ use std::path::Path;
 
 #[test]
 fn qualified_visibility_import_cannot_descend_into_grandchild() {
-    let root = std::env::temp_dir().join(format!("coexecutive-deep-{}", std::process::id()));
+    let root = std::env::temp_dir().join(format!("janise-deep-{}", std::process::id()));
     let folder = root.join("src").join("alpha");
     std::fs::create_dir_all(folder.join("beta")).unwrap();
     std::fs::write(folder.join("beta").join("gamma.rs"), "").unwrap();

@@ -1,4 +1,4 @@
-.PHONY: test build lint check docker-build source-check
+.PHONY: test build lint check source-check
 
 test: source-check lint
 	cargo test --locked --lib --bins --tests --examples
@@ -9,13 +9,9 @@ lint:
 	cargo clippy --locked --all-targets -- -D clippy::correctness -D clippy::suspicious -D clippy::perf -D clippy::complexity
 
 build:
-	cargo build --locked --release --package coexecutive
+	cargo build --locked --release --package janise
 
 check: test
-
-CONTAINER_ENGINE ?= $(shell command -v podman 2>/dev/null || command -v docker 2>/dev/null)
-docker-build:
-	$(CONTAINER_ENGINE) build -t coexecutive:local .
 
 source-check:
 	@if git ls-files | grep -E '\.(js|jsx|mjs|cjs|ts|tsx|py|go|c|cpp|java)$$'; then \

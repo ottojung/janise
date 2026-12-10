@@ -1,1 +1,1 @@
-//! Coexecutive remote execution library (scaffold).
+//! Janise filesystem janitor library (scaffold).

@@ -12,7 +12,7 @@ fn counts_real_code_lines() {
 }
 #[test]
 fn rejects_non_sibling_imports() {
-    let root = std::env::temp_dir().join(format!("coexecutive-lint-{}", std::process::id()));
+    let root = std::env::temp_dir().join(format!("janise-lint-{}", std::process::id()));
     let sub = root.join("src").join("alpha");
     std::fs::create_dir_all(sub.join("beta")).unwrap();
     std::fs::write(sub.join("beta").join("mod.rs"), "").unwrap();

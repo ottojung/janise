@@ -1,4 +1,4 @@
-# Coexecutive Project Rules
+# Janise Project Rules
 
 ## Simplicity Rule
 
@@ -6,8 +6,8 @@ The implementation must fit in a maintainer's head. Prefer small explicit module
 
 ## Development Rules
 
-- Keep implementation, administration, tests and benchmarks in Rust. Documentation describes only the current system.
-- Coexecutive is an independent remote job execution service. Keep Viche-specific policy and unrelated application logic outside this repository.
+- Keep implementation, administration, tests and benchmarks in Rust. Operator-provided hooks may be shell scripts. Documentation describes only the current system.
+- Janise is an independent native filesystem janitor. No container runtime or remote execution service is required. Keep Viche-specific policy and unrelated application logic outside this repository.
 - Every Rust source (including lint/test code) must have at most 50 nonblank, noncomment code lines. Every directory under Rust source/lint/test trees may have at most 10 direct entries, files and directories combined. Local Rust imports must stay within sibling modules. Apply unmodified default `rustfmt`, and enforce the rules mechanically with the source linter inherited from Skrynia and Ivanka, `cargo fmt --all -- --check`, and strict Clippy checks.
 - Test changes against isolated temporary data. Never modify deployed data as part of development or CI. Use reversible releases and explicit operational review.
 - Keep dependencies minimal. Prefer standard-library facilities.
@@ -29,7 +29,7 @@ The implementation must fit in a maintainer's head. Prefer small explicit module
 
 ## Intent Records
 
-Intent Records under `docs/intent-records/*.md` describe the **current desired properties** of Coexecutive. They are not a history of superseded requirements; Git history carries that history. When intent changes, update or remove the live record so it states only current intent.
+Intent Records under `docs/intent-records/*.md` describe the **current desired properties** of Janise. They are not a history of superseded requirements; Git history carries that history. When intent changes, update or remove the live record so it states only current intent.
 
 Every independently referenceable current intent has a stable opaque ID of the form `$id-<16 random decimal digits>`. Generate the digits randomly, give them no mnemonic or sequential meaning, and check existing Intent Records for collisions before use.
 
