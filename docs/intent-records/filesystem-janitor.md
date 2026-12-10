@@ -19,8 +19,8 @@ Paths and their valuation scripts are registered through the Janise CLI,
 not by manually editing the registration file. Items can have optional
 notification and warning scripts and metadata. Valuation scripts supply
 machine-readable hard estimates and are encouraged to supply explanatory
-text. Unregistered paths have the lowest semantic value, including
-unregistered system paths.
+text. Failed valuations and absence of registration have the same lowest
+semantic value, including unregistered system paths.
 
 $id-3071649825637084
 title: Optional agent under light pressure
@@ -79,3 +79,14 @@ recreate the directory at its original path containing JANISE_NOTISE.md
 explaining why it was deleted. This applies to registered and unregistered
 directories alike. The per-item notice is distinct from the global
 notification with urgency.
+
+$id-8046391725603184
+title: One-second valuation execution limit
+date: 2026/12/10
+source: @ottojung
+kind: requirement
+
+A valuation script that takes more than one second must be terminated
+and deleted. Execute the item's warning script or default warning notice
+with a message explaining what happened. Treat the resulting failed
+valuation identically to absence of registration.

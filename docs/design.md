@@ -56,7 +56,8 @@ valuation units. The configured root is the traversal boundary, not a
 candidate. Stay on the measured filesystem; symlinks are entries, not
 directories to traverse.
 
-Unregistered items have lowest value, including system paths. No
+Unregistered items and items without a successful valuation have the
+same lowest value, including system paths. No
 special priority is assigned based on names such as bin or home.
 Registration is a valuation, not a guarantee of preservation.
 Janise runs with the operator's chosen permissions. Its configuration
@@ -114,14 +115,26 @@ Measure available space independently of estimates. Candidate size and
 filesystem access time are advisory observations, not promises of
 reclaimed bytes or complete usage history. The script need not report them.
 
-The initial deterministic order is lexicographic: unregistered items
-first; then registered items by ascending permanent loss (NONE, MINOR,
-MAJOR, CRITICAL, UNKNOWN), ascending recovery seconds (null after finite
-values), older access time, larger size, then path. A failed or malformed
-valuation is equivalent to UNKNOWN permanent loss and null recovery
-seconds, not zero value. For unregistered items, use older access time,
-larger size, then path. No weighted score, learning system, or historical
-valuation database.
+A valuation must complete within one second of wall-clock time. On
+timeout, terminate the invocation, delete the valuation script file
+itself, and execute the affected item's warning hook (or default
+warning notice) explaining the timeout and its consequence. Do not
+immediately delete the registered item solely because of a timeout.
+Keep the registration and its other hooks; the missing script now
+counts as a failed valuation. If deletion of the script fails, report
+that outcome in the warning and still use the default low value.
+Ordinary failures do not delete the script.
+
+The initial deterministic order is lexicographic: items without a
+successful valuation first, then successfully valued items by ascending
+permanent loss (NONE, MINOR, MAJOR, CRITICAL, UNKNOWN), ascending
+recovery seconds (null after finite values), older access time, larger
+size, then path. Missing registration, missing script, nonzero exit,
+malformed output and timeout all receive exactly the same lowest
+default valuation. Within that group, use older access time, larger
+size, then path. A valid response expressing uncertainty is distinct
+from a failed valuation. No weighted score, learning system, or
+historical valuation database.
 
 ## Collection loop
 
@@ -157,20 +170,23 @@ The agent receives JSON on stdin with pressure, candidate paths, measured
 sizes and access times, valuations (including text) and valuation failures.
 It returns either `{"delete": "/path"}` or `{"abstain": true}` on stdout.
 Janise accepts a single candidate from the current list, not arbitrary
-commands. When unregistered candidates exist, the agent may choose
-among those or abstain; it cannot promote a registered item ahead of
-them. The agent is optional and never required for progress.
+commands. When candidates without a successful valuation exist, the agent may
+choose among those or abstain; it cannot promote a successfully valued
+item ahead of them. The agent is optional and never required for progress.
 
 A bounded invocation (initially 30 seconds) prevents a stuck agent from
-blocking the daemon. Use the same simple bounded hook runner for the
-other scripts. Treat unavailable hooks or invalid output as failures.
+blocking the daemon. Valuation scripts have the separate one-second
+limit specified above. Other hooks use the same bounded runner with the
+30-second limit. Treat unavailable hooks or invalid output as failures.
 
 ## Warnings and notices
 
 A warning is prospective and advisory, not a veto or mandatory grace
 period. During light pressure warn the first predicted victim even if
 the agent abstains. Warn a selected directory before deleting it when
-possible. Emergency deletion does not depend on successful warning.
+possible. Emergency deletion does not depend on successful warning. A valuation
+timeout also triggers the item's warning hook, with a reason explaining
+the one-second limit, script removal outcome and low default valuation.
 
 Run the custom warning script with the directory path and reason.
 Otherwise write `$DIRECTORY/JANISE_WARNING.md` with the reason.
@@ -186,7 +202,7 @@ If configured, the global notification script receives
 `--urgency LOW|HIGH`, the path and the reason after a deletion.
 Use LOW when permanent loss is NONE and recovery seconds are known;
 use HIGH for positive or unknown permanent loss or unknown recovery cost
-(including unregistered paths). Low valuation priority
+(including unregistered paths and failed valuations). Low valuation priority
 does not establish that an item is safe to delete. Hook failures do
 not undo successful deletions; report them as failures.
 
