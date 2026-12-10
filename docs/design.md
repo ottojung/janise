@@ -1,6 +1,11 @@
 # Janise design
 
-## Configuration example
+This is the initial implementation design. The Intent Records are the
+source of user requirements. Concrete choices below resolve details for
+a small initial implementation; they do not introduce independent product
+requirements. No remote execution or container infrastructure belongs here.
+
+## Configuration and registration
 
 ```toml
 wake_up_interval = "300 seconds"
@@ -11,9 +16,11 @@ agent_script = "/home/lubko/.local/share/janise/agent.sh"
 notification_script = "/home/lubko/.local/share/janise/notify.sh"
 ```
 
-The two scripts are optional. The limits refer to free space, not used
-space. The following illustrates the CLI-managed registry format; it is
-not a recommendation to register or delete these actual paths.
+Both scripts are optional. Thresholds refer to available bytes on the
+filesystem containing root. The emergency threshold must be below the
+light threshold. GB denotes decimal gigabytes.
+
+The CLI owns the TOML registry. Example format (illustrative paths only):
 
 ```toml
 [[item]]
@@ -32,86 +39,133 @@ valuation_script = "/home/lubko/.local/share/janise/valuations/ivank.sh"
 metadata = "/home"
 ```
 
-Proposed CLI: `janise register --path PATH --script SCRIPT`, with options
-for the additional registration fields.
+Commands: `janise run`, `janise register --path PATH --script SCRIPT`
+(with optional `--notification-script`, `--warning-script`, `--metadata`),
+`janise unregister --path PATH`, and `janise list`. Metadata is an opaque
+string. Registering the same path replaces its record. Registration
+persists after deletion. The registry is not edited manually.
 
-## Warning and notification lifecycle
+## Candidates
 
-When a directory is likely to be deleted soon, run its warning hook.
-The default is to write `$DIRECTORY/JANISE_WARNING.md`, explaining the
-anticipated deletion. After successful recursive deletion, run its
-notification hook. The default is to recreate the directory with
-`$DIRECTORY/JANISE_NOTISE.md`, explaining the actual deletion. Both
-defaults also apply to unregistered directories.
+Walk the configured filesystem. A registered directory is one unit of
+valuation. An unregistered subtree without a registered descendant is
+one candidate. An ancestor of a registered path must not be treated as
+an unregistered candidate containing that path. For the first version,
+nested registrations are rejected rather than introducing overlapping
+valuation units. The configured root is the traversal boundary, not a
+candidate. Stay on the measured filesystem; symlinks are entries, not
+directories to traverse.
 
-The global notification script remains independent and reports the
-deletion with `--urgency LOW` or `--urgency HIGH`.
+Unregistered items have lowest value, including system paths. No
+special priority is assigned based on names such as bin or home.
+Registration is a valuation, not a guarantee of preservation.
+Janise runs with the operator's chosen permissions. Its configuration
+and registry must remain available for the loop to function; the
+operator is responsible for arranging that. Do not introduce an implicit
+system-path allowlist or exemption.
 
-Proposed details, not yet requirements:
+A directory containing only its own Janise deletion notice is treated
+as already cleared. A directory containing ordinary data again becomes
+a normal candidate. Files and symlinks can be removed as entries; the
+directory-specific warning and notice files apply only to directories.
 
-- Warning is advisory, not a veto. Predict the likely victims of further
-  pressure before they have to be deleted. Do not assume a warning always
-  has a lead time: pressure may change abruptly.
-- Avoid repeated warnings when the prediction has not materially changed;
-  retract or clearly supersede stale warnings if a directory is no longer
-  threatened.
-- Treat a directory containing only Janise's notice as an already-cleared
-  tombstone, rather than selecting it repeatedly and recreating it.
-  If ordinary data appears there again, reconsider it normally.
-- Only emit a successful deletion notice after the deletion succeeds.
-  Preserve enough deletion context to explain the original reason. Notice
-  creation or notification failures must not be mistaken for deletion
-  failure or success; report their actual outcomes.
-- Default notice creation must not follow symlinks or overwrite unrelated
-  user files. If the path has been concurrently recreated, do not overwrite
-  the replacement. The contract for file and symlink items is still open.
+## Valuation
 
-## Proposed semantics (not yet requirements)
+Run a registered valuation script with the item path as its argument.
+Read one JSON object from stdout:
 
-- Registration assigns value, rather than granting deletion permission.
-  Descendants of a registered directory inherit its valuation boundary.
-  An unregistered ancestor of a registered path is not an independent
-  recursive deletion candidate; its unregistered branches can be.
-  For nested registrations, deleting the parent would also delete the
-  child, so account for both or prohibit that candidate.
-- The light-pressure agent returns a candidate identifier or an explicit
-  abstention; Janise alone performs deletions. A timeout, crash or invalid
-  response is not abstention: a bounded deterministic fallback is needed.
-- Recheck pressure immediately before and after each deletion, including
-  after slow hooks; bypass the agent at emergency pressure. Proposed
-  boundary: emergency at or below the emergency limit, light below the
-  light limit, otherwise idle.
-- Separate physical eligibility from semantic value. Never cross a mount
-  boundary or follow symlinks during recursive deletion. The configured
-  root itself is not a candidate. Protect the collector's minimal control
-  plane so the registry and recovery mechanism survive. The treatment of
-  other system paths is a deliberate operator policy, not a hidden
-  exception to the lowest-value rule.
-- Recheck identity and eligibility at deletion time, use bounded hooks,
-  and serialize registry edits and deletion decisions. Measure actual free
-  space: logical file sizes, hard links, open files and snapshots do not
-  reliably predict reclaimed bytes. Failed valuations are unknown, not
-  zero. A failed hook or deletion must not cause an infinite loop.
-- A valuation may return JSON with time_cost_of_rerunning,
-  expected_damage_if_deleted, determinism_level and explanatory text.
-  No particular numerical score or damage scale has been agreed.
+```json
+{
+  "time_cost_of_rerunning": 3600,
+  "expected_damage_if_deleted": 5,
+  "determinism_level": "MEDIUM",
+  "text": "The original input is available elsewhere."
+}
+```
 
-## Open questions
+Time is in seconds, damage is a nonnegative number on an operator-chosen
+common scale, and determinism is LOW, MEDIUM or HIGH. Text is optional.
+A failed or malformed valuation is unknown, not a fabricated zero.
 
-- Should a registered path remain registered when it is deleted and later
-  recreated? Retaining the registration is a proposed default.
-- How far ahead should Janise predict deletion, and how should it update
-  or withdraw warnings? What arguments and context should the hooks receive?
-- How should notices handle file and symlink items, directory ownership and
-  permissions, reserved notice filenames and failed notice creation?
-- What makes a deletion risky, including unregistered paths? How should
-  missing or failed valuations be ranked during emergency collection?
-- Does emergency collection stop at the emergency threshold or continue to
-  the light threshold? How much work can a wake-up perform?
-- What is the meaning and type of metadata? Is it an arbitrary string,
-  a file path, or structured data?
-- How should the collector protect its own executable, scripts, registry
-  and dependencies if the configured root is the whole filesystem?
+Measure available space independently of estimates. Candidate size and
+filesystem access time are advisory observations, not promises of
+reclaimed bytes or complete usage history.
 
-No live destructive cleanup is authorized by this design draft. Test the
-planner and deletion logic against isolated temporary trees before deployment.
+The initial deterministic order is lexicographic: unregistered items
+first; then valid registered valuations ordered by lower damage, higher
+determinism, lower reconstruction time, older access time and larger
+size; then unknown registered valuations. Break remaining ties by path.
+For unregistered items, use older access time, larger size, then path.
+No weighted score, learning system, or historical valuation database.
+
+## Collection loop
+
+The daemon wakes at the configured interval. Measure available space.
+At or above the light limit, do nothing. Below it, repeat:
+
+1. Enumerate current candidates and obtain fresh valuations.
+2. If there are no candidates, stop this wake-up.
+3. Select the first candidate in deterministic order as the likely
+   deletion if pressure persists; issue its warning if it is a directory.
+4. If above the emergency limit and an agent is configured, consult it.
+   Otherwise use deterministic order.
+5. An explicit agent abstention ends light collection for this wake-up.
+   A failed, timed-out or malformed agent response uses the deterministic
+   choice. Recheck free space before acting: at emergency pressure,
+   disregard agent abstention and use deterministic order.
+6. Warn the selected directory if it has not been warned in this round.
+   Recheck free space, then delete that one candidate if still needed.
+7. Notify after successful deletion and measure available space again.
+   Repeat until the light limit is reached or no candidates can be deleted.
+
+Emergency collection begins at or below the emergency limit and never
+invokes the agent while in that mode. If free space rises above the
+emergency limit, return to light-mode behavior. A failed deletion is
+not retried during the same wake-up.
+
+The loop has no periodic work other than the configured wake-up, and
+does not maintain a persistent inventory or dependency graph.
+
+## Agent interface
+
+The agent receives JSON on stdin with pressure, candidate paths, measured
+sizes and access times, valuations (including text) and valuation failures.
+It returns either `{"delete": "/path"}` or `{"abstain": true}` on stdout.
+Janise accepts a single candidate from the current list, not arbitrary
+commands. When unregistered candidates exist, the agent may choose
+among those or abstain; it cannot promote a registered item ahead of
+them. The agent is optional and never required for progress.
+
+A bounded invocation (initially 30 seconds) prevents a stuck agent from
+blocking the daemon. Use the same simple bounded hook runner for the
+other scripts. Treat unavailable hooks or invalid output as failures.
+
+## Warnings and notices
+
+A warning is prospective and advisory, not a veto or mandatory grace
+period. During light pressure warn the first predicted victim even if
+the agent abstains. Warn a selected directory before deleting it when
+possible. Emergency deletion does not depend on successful warning.
+
+Run the custom warning script with the directory path and reason.
+Otherwise write `$DIRECTORY/JANISE_WARNING.md` with the reason.
+Update the file when the reason changes; an unchanged warning need
+not be rewritten. No separate warning history is required.
+
+After successful recursive deletion of a directory, run its custom
+notification script with the original path and reason. Otherwise
+recreate the directory containing `JANISE_NOTISE.md` explaining why
+it was deleted. These defaults apply to unregistered directories too.
+
+If configured, the global notification script receives
+`--urgency LOW|HIGH`, the path and the reason after a deletion.
+Use LOW for known zero-damage deletions and HIGH for positive or
+unknown damage (including unregistered paths). Low valuation priority
+does not establish that an item is safe to delete. Hook failures do
+not undo successful deletions; report them as failures.
+
+## Development boundary
+
+Test against isolated temporary trees. This design is not authorization
+to run a janitor on a live filesystem. Do not add speculative features,
+security policies, compatibility layers, or unrequested improvements.

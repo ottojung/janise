@@ -1,15 +1,18 @@
 # Janise Project Rules
 
-## Simplicity Rule
+## Non-negotiable Development Methodology
 
-The implementation must fit in a maintainer's head. Prefer small explicit modules, few dependencies, and no speculative machinery. If a feature would require a large framework, implement the narrowest direct version instead.
+- No unsolicited improvements. Implement only explicitly requested behavior and changes strictly necessary to fulfill it. This includes no unsolicited security fixes, hardening, features, refactors, optimizations, or policy changes. Report unrelated findings or proposed improvements separately; do not implement them without explicit approval. Do not disguise an improvement as a bug fix or prerequisite.
+- No backwards compatibility or legacy support. When intent changes, replace the old implementation, interfaces, tests and documentation. Do not retain aliases, adapters, migrations, compatibility flags, fallback protocols, or superseded behavior unless explicitly requested as a new requirement. Git history is the archive.
+- Conceptual simplicity is a primary design criterion. The implementation must fit in a maintainer's head. Prefer direct algorithms, small explicit modules, few dependencies and no speculative machinery. Implement the narrowest version that satisfies the current intent; remove unnecessary abstractions rather than accumulating mechanisms.
+- Read the current Intent Records and design before starting work. Distinguish explicit requirements from implementation choices. If satisfying a requirement would require changing its meaning, surface the conflict instead of silently changing it.
 
 ## Development Rules
 
 - Keep implementation, administration, tests and benchmarks in Rust. Operator-provided hooks may be shell scripts. Documentation describes only the current system.
 - Janise is an independent native filesystem janitor. No container runtime or remote execution service is required. Keep Viche-specific policy and unrelated application logic outside this repository.
 - Every Rust source (including lint/test code) must have at most 50 nonblank, noncomment code lines. Every directory under Rust source/lint/test trees may have at most 10 direct entries, files and directories combined. Local Rust imports must stay within sibling modules. Apply unmodified default `rustfmt`, and enforce the rules mechanically with the source linter inherited from Skrynia and Ivanka, `cargo fmt --all -- --check`, and strict Clippy checks.
-- Test changes against isolated temporary data. Never modify deployed data as part of development or CI. Use reversible releases and explicit operational review.
+- Test changes against isolated temporary data. Never modify deployed data as part of development or CI. Keep development and deployment separate.
 - Keep dependencies minimal. Prefer standard-library facilities.
 - Before committing, run the test suite and ensure it passes.
 

@@ -29,7 +29,7 @@ source: @ottojung
 kind: requirement
 
 When free space is below the light threshold but above the emergency
-threshold, Janise may use the configured agent script to evaluate what to
+threshold, Janise uses the configured agent script, if present, to evaluate what to
 delete, incorporating valuation output. The agent may decide not to delete
 anything. Its complete or partial failure must not block Janise. At
 emergency pressure the agent is not invoked.

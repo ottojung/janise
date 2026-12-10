@@ -20,8 +20,8 @@ target/release/janise --version
 ```
 
 See [AGENTS.md](AGENTS.md) for development rules, [intent records](docs/intent-records/)
-for current requirements and [design questions](docs/design.md) for proposed
-interfaces and unresolved decisions. All tests must use isolated temporary data.
+for current requirements and [initial design](docs/design.md) for the concrete interfaces and
+collection algorithm. All tests must use isolated temporary data.
 GitHub Actions runs Rust formatting, structural linting, Clippy and tests.
 
 Janise is Free Software under AGPL-3.0-or-later.
