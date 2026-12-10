@@ -2,7 +2,7 @@
 
 Janise is a native Rust daemon for reclaiming space on a unified filesystem.
 It periodically measures available space, consults registered path valuation
-scripts, and deletes selected filesystem items under pressure. An optional
+scripts, warns of likely deletions, and deletes selected filesystem items under pressure. An optional
 agent can advise the light-pressure collector; emergency collection does not
 invoke that agent. Nested path registrations inherit from the most
 specific ancestor. Items without a successful applicable valuation have

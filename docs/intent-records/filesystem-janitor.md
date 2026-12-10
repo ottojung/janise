@@ -6,8 +6,8 @@ kind: requirement
 
 Janise is a native daemon operating on a configured filesystem root, with no
 container execution system. It periodically checks available space, initially
-every 300 seconds. Light and emergency free-space limits are configurable,
-initially 10 GB and 2 GB respectively.
+every 300 seconds. Warning, light and emergency free-space limits are configurable,
+initially 20 GB, 10 GB and 2 GB respectively.
 
 $id-9503784152067291
 title: CLI-managed path valuation registration
@@ -55,7 +55,8 @@ kind: requirement
 
 An optional global notification script receives deletion notifications
 with --urgency LOW for ordinary deletions and --urgency HIGH for risky
-deletions. Registration may specify a per-item notification script and a
+deletions. Urgency accounts for both permanent loss and reconstruction
+cost. Registration may specify a per-item notification script and a
 warning script.
 
 $id-7294160835271904
@@ -69,7 +70,9 @@ nothing changes except disk pressure, execute its warning script. In the
 absence of a custom warning script, create JANISE_WARNING.md inside the
 directory explaining the anticipated deletion to its owner. This applies
 to both registered and unregistered directories, including system paths.
-Warnings are informational, with no mandatory grace period. Emergency
+Between the warning and light thresholds, predict and warn without
+deleting storage candidates. Warnings are informational, with no
+mandatory grace period. Emergency
 collection proceeds without advance warnings.
 
 $id-3659281470163825
@@ -106,7 +109,7 @@ access times or calculate its directory size to decide whether to
 delete it. Use cheap information first and perform additional work
 only when it is needed for the decision. Remeasure available space
 after deletion rather than predicting reclaimed bytes unnecessarily.
-Do not traverse the filesystem when space is sufficient or descend
+Do not traverse the filesystem when free space meets the warning threshold or descend
 into a subtree merely to enumerate candidates when the whole subtree
 is a candidate. Avoid repeated failed deletions within a wake-up.
 Tests must verify that unnecessary expensive operations are skipped.
@@ -143,6 +146,30 @@ kind: requirement
 
 Use XDG configuration and data locations. Reload configuration and
 registrations at every wake-up. Only one daemon may operate on a
-registry. An unreadable registry must abort collection rather than
-being treated as an empty one. Failed notification hooks must not
-interrupt collection.
+registry. Initialize the registry explicitly with `janise init`.
+An unreadable registry must abort collection rather than being treated
+as an empty one. Completed registration changes take effect before the
+next deletion. Failed notification hooks must not interrupt collection.
+
+$id-6318407251926384
+title: Bounded hook execution and ordinary logging
+date: 2026/12/10
+source: @ottojung
+kind: requirement
+
+Specify hook working directory, arguments, environment and timeouts.
+Terminate timed-out invocations together with their subprocesses.
+Log to ordinary stdout/stderr, leaving persistence to the service
+supervisor.
+
+$id-9056372841527601
+title: General acceptance invariants
+date: 2026/12/10
+source: @ottojung
+kind: requirement
+
+Verify arbitrary-depth nested valuation inheritance, infinite-value
+exclusion, termination when sufficient space is recovered, progress
+without the agent in emergency mode, short-circuiting expensive work,
+and behavior after failed deletions and scripts. All destructive tests
+operate on isolated temporary filesystem fixtures.

@@ -9,6 +9,7 @@ requirements. No remote execution or container infrastructure belongs here.
 
 ```toml
 wake_up_interval = "300 seconds"
+space_limit_warning = "20GB"
 space_limit_light = "10GB"
 space_limit_emergency = "2GB"
 root = "/"
@@ -17,8 +18,7 @@ notification_script = "/home/lubko/.local/share/janise/notify.sh"
 ```
 
 Both scripts are optional. Thresholds refer to available bytes on the
-filesystem containing root. The emergency threshold must be below the
-light threshold. GB denotes decimal gigabytes.
+filesystem containing root. Require emergency < light < warning. GB denotes decimal gigabytes.
 
 The CLI owns the TOML registry. Example format (illustrative paths only):
 
@@ -39,7 +39,7 @@ valuation_script = "/home/lubko/.local/share/janise/valuations/ivank.sh"
 metadata = "/home"
 ```
 
-Commands: `janise run`, `janise register --path PATH --script SCRIPT`
+Commands: `janise init`, `janise run`, `janise register --path PATH --script SCRIPT`
 (with optional `--notification-script`, `--warning-script`, `--metadata`),
 `janise unregister --path PATH`, and `janise list`. Metadata is an opaque
 string. Registering the same path replaces its record. Registration
@@ -51,8 +51,16 @@ Use `$XDG_CONFIG_HOME/janise/config.toml` (default `~/.config`) and
 registry is shared by the CLI and daemon; CLI edits replace the file
 atomically. Reload configuration and registry at each wake-up. An
 unreadable or invalid registry aborts collection for that wake-up;
-an intentionally empty registry is valid. Initialize an empty registry
-explicitly through the CLI. Only one daemon may run for a given registry.
+an intentionally empty registry is valid. `janise init` explicitly creates an empty registry if absent; it must
+never replace an existing registry. Other commands do not implicitly
+initialize it. Only one daemon may run for a given registry.
+
+Serialize registry modifications with the final deletion decision and
+operation using a shared registry lock protocol. Reload the registry
+before each decision and check again under the lock before deleting;
+if it changed, discard the decision and restart discovery. Hold the
+lock through removal of the selected item, but not while running hooks.
+This lets a completed registration affect the very next deletion.
 
 ## Candidates and inherited valuation
 
@@ -192,7 +200,13 @@ or historical valuation database.
 ## Collection loop
 
 The daemon wakes at the configured interval. Measure available space.
-At or above the light limit, do nothing. Below it, repeat:
+At or above the warning limit, do not traverse the filesystem. At or
+above the light limit but below the warning limit, predict the next
+eligible deletion using deterministic ordering and warn its directory
+(or containing directory for a file candidate, identifying the file
+in the reason). Do not delete candidates or invoke the agent in this
+warning-only band. The explicit valuation timeout policy still applies
+to script files. Below the light limit, repeat:
 
 1. Discover current candidates and evaluate only as far as necessary
    to make the next decision. In deterministic mode, an eligible
@@ -212,7 +226,8 @@ At or above the light limit, do nothing. Below it, repeat:
    disregard any agent decision and use deterministic order.
 6. Under light pressure, warn the selected directory if not already
    warned in this round. Recheck free space, then delete that one
-   candidate if still needed. If pressure crossed into emergency mode,
+   candidate if still needed, after checking the latest registry under
+   the lock. If pressure crossed into emergency mode,
    use deterministic order instead of the agent's choice. Emergency
    mode does not wait for warnings.
 7. Notify after successful deletion and measure available space again.
@@ -241,16 +256,31 @@ any eligible finite-value candidate or abstain. It cannot select an
 infinitely valued candidate or a path outside the candidate list.
 The agent is optional and never required for progress.
 
-A bounded invocation (initially 30 seconds) prevents a stuck agent from
-blocking the daemon. Valuation scripts have the separate one-second
-limit specified above. Other hooks use the same bounded runner with the
-30-second limit. Treat unavailable hooks or invalid output as failures.
+## Hook execution
+
+Execute each configured script directly by its absolute path, using its
+shebang where applicable, without interpolating arguments into a shell
+command. Use the configured root as the working directory and inherit
+the daemon environment. Valuation receives the registered path as its
+sole argument; the agent receives its JSON on stdin and no arguments;
+warning and notification arguments are specified below. For other hooks,
+stdin is closed. Drain stdout and stderr while the process runs. Read
+valuation and agent JSON from stdout; send diagnostics and other hook
+output to ordinary stdout/stderr. Do not introduce a logging database.
+
+Valuations have a one-second wall-clock limit; the agent and other hooks
+have a 30-second limit. Start each invocation in a separate process
+group; on timeout terminate the invocation and its subprocesses, reap
+the child, and apply the specified failure behavior. The valuation
+script removal and warning rule remains unchanged. Treat unavailable
+hooks, nonzero exits and invalid required JSON as failures. The service
+supervisor is responsible for log persistence.
 
 ## Warnings and notices
 
 A warning is prospective and advisory, not a veto or mandatory grace
-period. During light pressure warn the first predicted victim even if
-the agent abstains. Warn a selected directory before light-pressure
+period. During warning-only and light pressure warn the first predicted victim
+even if the agent abstains. Warn a selected directory before light-pressure
 deletion, without a mandatory grace period. Emergency deletion proceeds
 without a prospective warning. A valuation
 timeout also triggers the item's warning hook, with a reason explaining
@@ -268,8 +298,9 @@ it was deleted. These defaults apply to unregistered directories too.
 
 If configured, the global notification script receives
 `--urgency LOW|HIGH`, the path and the reason after a deletion.
-Use LOW when permanent loss is NONE and recovery seconds are known;
-use HIGH for positive or unknown permanent loss or unknown recovery cost
+Use LOW when permanent loss is NONE and recovery is estimated to take
+at most 3600 seconds (one hour); use HIGH for longer or unknown recovery
+cost or positive or unknown permanent loss
 (including unregistered paths and failed valuations). Low valuation priority
 does not establish that an item is safe to delete. Hook failures do
 not undo successful deletions or interrupt collection; report them as
@@ -277,8 +308,18 @@ failures.
 
 ## Development boundary
 
-Test against isolated temporary trees. Tests must assert that expensive
-operations are skipped when cheap information suffices. This design is
-not authorization
-to run a janitor on a live filesystem. Do not add speculative features,
-security policies, compatibility layers, or unrequested improvements.
+Test destructive behavior only on isolated temporary filesystem fixtures.
+Acceptance tests must establish that:
+
+- Nested inheritance works at arbitrary depth, including overrides of infinity.
+- Infinitely valued candidates cannot be deleted in either mode.
+- Collection stops when the applicable threshold is satisfied.
+- Warning-only mode does not remove candidates.
+- Agent failure cannot prevent emergency collection; the agent is not invoked there.
+- Cheap decisions skip unnecessary discovery, valuations, atime and size measurements.
+- Failed deletions and hooks do not prevent progress on other candidates; timeout behavior follows the specified contract.
+- A completed registration change is observed before the next deletion.
+
+This design is not authorization to run a janitor on a live filesystem.
+Do not add speculative features, security policies, compatibility layers,
+or unrequested improvements.
