@@ -21,7 +21,7 @@
 
 - All tests run with a single command: `make test`
 - Tests must complete in under 10 seconds wall-clock time.
-- Tests assert stable, general product invariants.
+- Tests assert stable, general product invariants, including that unnecessary expensive operations are skipped.
 - No situational or issue-memorializing tests.
 - Aggressively delete obsolete or redundant tests.
 

@@ -43,27 +43,64 @@ Commands: `janise run`, `janise register --path PATH --script SCRIPT`
 (with optional `--notification-script`, `--warning-script`, `--metadata`),
 `janise unregister --path PATH`, and `janise list`. Metadata is an opaque
 string. Registering the same path replaces its record. Registration
-persists after deletion. The registry is not edited manually.
+persists after deletion. Nonexistent paths can be registered. The registry
+is not edited manually.
 
-## Candidates
+Use `$XDG_CONFIG_HOME/janise/config.toml` (default `~/.config`) and
+`$XDG_DATA_HOME/janise/registry.toml` (default `~/.local/share`). The
+registry is shared by the CLI and daemon; CLI edits replace the file
+atomically. Reload configuration and registry at each wake-up. An
+unreadable or invalid registry aborts collection for that wake-up;
+an intentionally empty registry is valid. Initialize an empty registry
+explicitly through the CLI. Only one daemon may run for a given registry.
 
-Walk the configured filesystem. A registered directory is one unit of
-valuation. An unregistered subtree without a registered descendant is
-one candidate. An ancestor of a registered path must not be treated as
-an unregistered candidate containing that path. For the first version,
-nested registrations are rejected rather than introducing overlapping
-valuation units. The configured root is the traversal boundary, not a
-candidate. Stay on the measured filesystem; symlinks are entries, not
-directories to traverse.
+## Candidates and inherited valuation
 
-Unregistered items and items without a successful valuation have the
-same lowest value, including system paths. No
-special priority is assigned based on names such as bin or home.
-Registration is a valuation, not a guarantee of preservation.
-Janise runs with the operator's chosen permissions. Its configuration
-and registry must remain available for the loop to function; the
-operator is responsible for arranging that. Do not introduce an implicit
-system-path allowlist or exemption.
+Registrations may be nested, including at the configured root.
+An item's effective registration is its nearest registered ancestor,
+including the item itself. The most specific registration wins, even
+when its valuation fails. Absence of any applicable registration or
+failure of the applicable script gives the same lowest value.
+
+For example, if / is registered as infinitely valuable, /workspace
+as worthless, and /workspace/qai-repo as highly valuable:
+
+| Item | Effective registration | Value |
+| --- | --- | --- |
+| /bin | / | Infinite |
+| /workspace/foo.md | /workspace | Zero |
+| /workspace/qai-repo/README.md | /workspace/qai-repo | High |
+
+Partition the tree into maximal subtrees that do not contain a more
+specific registration. A directory with a more specific registered
+descendant is not itself a recursive deletion candidate; traverse
+its children instead. Thus /workspace/foo.md can be deleted without
+deleting /workspace/qai-repo. Even an infinitely valuable ancestor
+does not prevent discovery of a lower-valued nested override.
+For the initial implementation, do not combine multiple valuation
+regions into a single recursive deletion. A registration is a policy
+boundary, not necessarily a deletion unit.
+
+Evaluate a registration once per decision iteration, passing its
+registered path to the valuation script; its result applies to all
+candidates governed by that registration. Reevaluate as needed after
+deletion. Custom warning and notification hooks from that same
+registration apply to its candidates, receiving the actual affected
+path; a valuation timeout warns at the registered path itself.
+Do not fall back to an ancestor's hook when the effective registration
+does not provide one: use the default.
+
+The configured root itself is not a candidate. Stay on the measured
+filesystem; symlinks are entries, not directories to traverse.
+Do not descend into a homogeneous subtree just to discover candidates:
+the subtree is already a candidate. Infinite-value subtrees with no
+nested overrides need no further exploration.
+
+No special priority is assigned based on names such as bin or home.
+Janise is subject to the same registration rules as other applications.
+The operator registers the files needed for Janise to keep operating,
+or places them outside the managed filesystem. No implicit system-path
+allowlist or exemption is introduced.
 
 A directory containing only its own Janise deletion notice is treated
 as already cleared. A directory containing ordinary data again becomes
@@ -72,7 +109,7 @@ directory-specific warning and notice files apply only to directories.
 
 ## Valuation
 
-Run a registered valuation script with the item path as its argument.
+Run a registered valuation script with the registered path as its argument.
 Read one JSON object from stdout:
 
 ```json
@@ -101,9 +138,15 @@ remain lost even after practical recovery?
   UNKNOWN means the consequences cannot be reasonably assessed.
   These are ordered categories, not numerical damage units or deletion
   vetoes. Loss of irrelevant bytes is not permanent loss in this sense.
+- To express infinite value, return the JSON object `{"permanent_loss":
+  "INFINITE"}` with optional `text` and no recovery estimate. This
+  explicitly excludes the governed candidates from deletion in both
+  modes, including agent selection. A nested registration can override
+  this value. A failed script is not an infinite valuation.
 - `text`: optional but encouraged explanation of the recovery route,
   dependencies, uncertainty, upcoming uses, and consequences. Both
-  estimates are required; the explanation is not parsed into a score.
+  estimates are required for finite valuations; the explanation is not
+  parsed into a score.
 
 An equivalent replacement is sufficient: bitwise determinism is not a
 valuation criterion. A nondeterministic simulation may be replaceable
@@ -127,8 +170,9 @@ counts as a failed valuation. If deletion of the script fails, report
 that outcome in the warning and still use the default low value.
 Ordinary failures do not delete the script.
 
-The initial deterministic order is lexicographic: items without a
-successful valuation first, then successfully valued items by ascending
+Exclude infinitely valued candidates first. The deterministic order
+is lexicographic: items without a successful valuation first, then
+successfully valued finite items by ascending
 permanent loss (NONE, MINOR, MAJOR, CRITICAL, UNKNOWN), ascending
 recovery seconds (null after finite values), older access time, larger
 size, then path. Missing registration, missing script, nonzero exit,
@@ -151,22 +195,23 @@ The daemon wakes at the configured interval. Measure available space.
 At or above the light limit, do nothing. Below it, repeat:
 
 1. Discover current candidates and evaluate only as far as necessary
-   to make the next decision. In deterministic mode, an eligible
-   unregistered candidate suffices without running unrelated valuation
+   to make the next decision. In deterministic mode, an eligible candidate without an applicable registration suffices without running unrelated valuation
    scripts. If no such candidate exists, obtain fresh valuations as needed.
    When consulting the agent, supply fresh valuations for its candidates
    without eagerly measuring sizes or access times.
-2. If there are no candidates, stop this wake-up.
-3. Select the first candidate in deterministic order as the likely
-   deletion if pressure persists; issue its warning if it is a directory.
+2. If there are no eligible candidates, stop this wake-up.
+3. Under light pressure, select the first candidate in deterministic
+   order as the likely deletion if pressure persists; issue its warning
+   if it is a directory. Skip prospective warnings in emergency mode.
 4. If above the emergency limit and an agent is configured, consult it.
    Otherwise use deterministic order.
 5. An explicit agent abstention ends light collection for this wake-up.
    A failed, timed-out or malformed agent response uses the deterministic
    choice. Recheck free space before acting: at emergency pressure,
    disregard agent abstention and use deterministic order.
-6. Warn the selected directory if it has not been warned in this round.
-   Recheck free space, then delete that one candidate if still needed.
+6. Under light pressure, warn the selected directory if not already
+   warned in this round. Recheck free space, then delete that one
+   candidate if still needed. Emergency mode does not wait for warnings.
 7. Notify after successful deletion and measure available space again.
    Repeat only if more space is needed. Do not estimate reclaimed bytes
    by scanning an inexpensive candidate before deleting it.
@@ -188,9 +233,10 @@ measurements. Do not run a size scan or read access times solely to
 populate this input.
 It returns either `{"delete": "/path"}` or `{"abstain": true}` on stdout.
 Janise accepts a single candidate from the current list, not arbitrary
-commands. When candidates without a successful valuation exist, the agent may
-choose among those or abstain; it cannot promote a successfully valued
-item ahead of them. The agent is optional and never required for progress.
+commands. The deterministic ordering is advisory to the agent: it may select
+any eligible finite-value candidate or abstain. It cannot select an
+infinitely valued candidate or a path outside the candidate list.
+The agent is optional and never required for progress.
 
 A bounded invocation (initially 30 seconds) prevents a stuck agent from
 blocking the daemon. Valuation scripts have the separate one-second
@@ -201,8 +247,9 @@ limit specified above. Other hooks use the same bounded runner with the
 
 A warning is prospective and advisory, not a veto or mandatory grace
 period. During light pressure warn the first predicted victim even if
-the agent abstains. Warn a selected directory before deleting it when
-possible. Emergency deletion does not depend on successful warning. A valuation
+the agent abstains. Warn a selected directory before light-pressure
+deletion, without a mandatory grace period. Emergency deletion proceeds
+without a prospective warning. A valuation
 timeout also triggers the item's warning hook, with a reason explaining
 the one-second limit, script removal outcome and low default valuation.
 
@@ -222,10 +269,12 @@ Use LOW when permanent loss is NONE and recovery seconds are known;
 use HIGH for positive or unknown permanent loss or unknown recovery cost
 (including unregistered paths and failed valuations). Low valuation priority
 does not establish that an item is safe to delete. Hook failures do
-not undo successful deletions; report them as failures.
+not undo successful deletions or interrupt collection; report them as
+failures.
 
 ## Development boundary
 
-Test against isolated temporary trees. This design is not authorization
+Test against isolated temporary trees. Tests must assert that expensive
+operations are skipped when cheap information suffices. This design is not authorization
 to run a janitor on a live filesystem. Do not add speculative features,
 security policies, compatibility layers, or unrequested improvements.

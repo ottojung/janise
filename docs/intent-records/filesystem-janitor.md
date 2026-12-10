@@ -19,8 +19,9 @@ Paths and their valuation scripts are registered through the Janise CLI,
 not by manually editing the registration file. Items can have optional
 notification and warning scripts and metadata. Valuation scripts supply
 machine-readable hard estimates and are encouraged to supply explanatory
-text. Failed valuations and absence of registration have the same lowest
-semantic value, including unregistered system paths.
+text. Failed valuations and absence of any applicable registration have
+the same lowest semantic value, including system paths. Registrations
+are retained after deletion and may name nonexistent paths.
 
 $id-3071649825637084
 title: Optional agent under light pressure
@@ -31,7 +32,8 @@ kind: requirement
 When free space is below the light threshold but above the emergency
 threshold, Janise uses the configured agent script, if present, to evaluate what to
 delete, incorporating valuation output. The agent may decide not to delete
-anything. Its complete or partial failure must not block Janise. At
+anything or choose a different eligible candidate from the deterministic
+ordering. Its complete or partial failure must not block Janise. At
 emergency pressure the agent is not invoked.
 
 $id-1628594072836915
@@ -67,6 +69,8 @@ nothing changes except disk pressure, execute its warning script. In the
 absence of a custom warning script, create JANISE_WARNING.md inside the
 directory explaining the anticipated deletion to its owner. This applies
 to both registered and unregistered directories, including system paths.
+Warnings are informational, with no mandatory grace period. Emergency
+collection proceeds without advance warnings.
 
 $id-3659281470163825
 title: Post-deletion notice at the original path
@@ -102,3 +106,43 @@ access times or calculate its directory size to decide whether to
 delete it. Use cheap information first and perform additional work
 only when it is needed for the decision. Remeasure available space
 after deletion rather than predicting reclaimed bytes unnecessarily.
+Do not traverse the filesystem when space is sufficient or descend
+into a subtree merely to enumerate candidates when the whole subtree
+is a candidate. Avoid repeated failed deletions within a wake-up.
+Tests must verify that unnecessary expensive operations are skipped.
+
+$id-5839172460815397
+title: Nested registrations and inherited value
+date: 2026/12/10
+source: @ottojung
+kind: requirement
+
+Allow nested registrations including the filesystem root. Every path
+inherits the valuation of its most specific registered ancestor,
+including itself. A more specific registration overrides the inherited
+valuation. Recursive deletion must account for nested registrations
+and must not inadvertently delete a more valuable registered region.
+Support infinite value, inherited like other valuations, with more
+specific registrations able to override it.
+
+$id-2498063715268401
+title: Janise follows the ordinary valuation policy
+date: 2026/12/10
+source: @ottojung
+kind: requirement
+
+Janise's own files are subject to ordinary registration and valuation
+rules. Operators arrange their preservation by registration or by
+placing them outside the managed filesystem.
+
+$id-7164038295162078
+title: Configuration and registry lifecycle
+date: 2026/12/10
+source: @ottojung
+kind: requirement
+
+Use XDG configuration and data locations. Reload configuration and
+registrations at every wake-up. Only one daemon may operate on a
+registry. An unreadable registry must abort collection rather than
+being treated as an empty one. Failed notification hooks must not
+interrupt collection.
