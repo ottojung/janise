@@ -35,6 +35,37 @@ metadata = "/home"
 Proposed CLI: `janise register --path PATH --script SCRIPT`, with options
 for the additional registration fields.
 
+## Warning and notification lifecycle
+
+When a directory is likely to be deleted soon, run its warning hook.
+The default is to write `$DIRECTORY/JANISE_WARNING.md`, explaining the
+anticipated deletion. After successful recursive deletion, run its
+notification hook. The default is to recreate the directory with
+`$DIRECTORY/JANISE_NOTISE.md`, explaining the actual deletion. Both
+defaults also apply to unregistered directories.
+
+The global notification script remains independent and reports the
+deletion with `--urgency LOW` or `--urgency HIGH`.
+
+Proposed details, not yet requirements:
+
+- Warning is advisory, not a veto. Predict the likely victims of further
+  pressure before they have to be deleted. Do not assume a warning always
+  has a lead time: pressure may change abruptly.
+- Avoid repeated warnings when the prediction has not materially changed;
+  retract or clearly supersede stale warnings if a directory is no longer
+  threatened.
+- Treat a directory containing only Janise's notice as an already-cleared
+  tombstone, rather than selecting it repeatedly and recreating it.
+  If ordinary data appears there again, reconsider it normally.
+- Only emit a successful deletion notice after the deletion succeeds.
+  Preserve enough deletion context to explain the original reason. Notice
+  creation or notification failures must not be mistaken for deletion
+  failure or success; report their actual outcomes.
+- Default notice creation must not follow symlinks or overwrite unrelated
+  user files. If the path has been concurrently recreated, do not overwrite
+  the replacement. The contract for file and symlink items is still open.
+
 ## Proposed semantics (not yet requirements)
 
 - Registration assigns value, rather than granting deletion permission.
@@ -69,8 +100,10 @@ for the additional registration fields.
 
 - Should a registered path remain registered when it is deleted and later
   recreated? Retaining the registration is a proposed default.
-- Is the warning hook informational, a grace period, or a veto? When
-  should global and per-item notification hooks run and with what arguments?
+- How far ahead should Janise predict deletion, and how should it update
+  or withdraw warnings? What arguments and context should the hooks receive?
+- How should notices handle file and symlink items, directory ownership and
+  permissions, reserved notice filenames and failed notice creation?
 - What makes a deletion risky, including unregistered paths? How should
   missing or failed valuations be ranked during emergency collection?
 - Does emergency collection stop at the emergency threshold or continue to

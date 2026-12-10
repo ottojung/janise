@@ -54,5 +54,28 @@ kind: requirement
 An optional global notification script receives deletion notifications
 with --urgency LOW for ordinary deletions and --urgency HIGH for risky
 deletions. Registration may specify a per-item notification script and a
-warning script. The exact warning and notification hook contract remains
-to be specified.
+warning script.
+
+$id-7294160835271904
+title: Advance warning at the threatened directory
+date: 2026/12/10
+source: @ottojung
+kind: requirement
+
+When Janise predicts that a directory is likely to be deleted soon if
+nothing changes except disk pressure, execute its warning script. In the
+absence of a custom warning script, create JANISE_WARNING.md inside the
+directory explaining the anticipated deletion to its owner. This applies
+to both registered and unregistered directories, including system paths.
+
+$id-3659281470163825
+title: Post-deletion notice at the original path
+date: 2026/12/10
+source: @ottojung
+kind: requirement
+
+After deleting a directory, execute its notification script. By default,
+recreate the directory at its original path containing JANISE_NOTISE.md
+explaining why it was deleted. This applies to registered and unregistered
+directories alike. The per-item notice is distinct from the global
+notification with urgency.
