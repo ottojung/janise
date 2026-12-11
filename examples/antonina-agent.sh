@@ -53,7 +53,7 @@ fi
 mkdir -p /state/work
 # These permissions supplement, but do not replace, the container boundary.
 cat >/state/work/opencode.json <<'JSON'
-{"permissions":[{"action":"*","resource":"*","effect":"deny"}]}
+{"permission":{"*":"deny"}}
 JSON
 id=$(timeout 5s antonina agent new --cwd /state/work --title 'Janise storage adviser') || abstain
 case "$id" in ''|*[!a-zA-Z0-9_-]*) abstain ;; esac
@@ -76,6 +76,10 @@ PROMPT
     timeout 3s antonina agent stop --id "$id" >/dev/null 2>&1 || :
     abstain
 fi
-answer=$(sed -n 's/^[[:space:]]*JANISE_CHOICE //p' /state/answer | tail -n 1)
+# Antonina streams OpenCode events. Extract only model text, never tool output.
+answer=$(jq -Rrs '
+    split("\n") | map(fromjson? | select(.type == "text") | .part.text // empty)
+    | join("")
+' /state/answer | sed -n 's/^[[:space:]]*JANISE_CHOICE //p' | tail -n 1)
 [ -n "$answer" ] || abstain
 valid_choice "$answer" "$context" || abstain
