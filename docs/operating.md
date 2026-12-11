@@ -3,7 +3,8 @@
 This guide covers installing Janise, configuring it, writing valuations,
 registering paths and running the daemon. The [design](design.md) is the
 reference for the exact behavior. [Janise for AI agents](agents.md) explains
-Janise to agents working on a managed machine.
+to agents working on a managed machine how to describe their data so
+that Janise reclaims space where it costs least.
 
 Janise deletes data. Until a path is registered with a valuation, its
 permanent loss counts as `UNKNOWN`, which goes before anything valued
@@ -86,7 +87,9 @@ JSON object on stdout:
 ```
 
 Use `text` to explain recovery, uncertainty and, for a large item, what
-takes up its space and why it is kept; Janise's agent reads it.
+takes up its space and why it is kept. Janise's agent reads it, and
+Janise copies it into the warnings and deletion notices it writes about
+the registration's items.
 `permanent_loss` is one of `NONE`, `UNKNOWN`, `MINOR`, `MAJOR` and
 `CRITICAL`, in the order Janise deletes them; `recovery_seconds` is a nonnegative number or `null` when no
 estimate is possible. `{"permanent_loss": "INFINITE"}` protects
