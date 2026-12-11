@@ -19,6 +19,8 @@ const COPIES: [(&str, &str); 3] = [
 /// Copy the module and scripts into a fresh private store, run the stored
 /// valuation on the path, and only if it succeeds record the path, replacing
 /// any earlier registration of the same path. A failure records nothing.
+/// Once the record commits, its store is never removed; failing to remove
+/// the replaced store is only reported.
 pub fn register(paths: &Paths, args: &[OsString]) -> Result<(), String> {
     let options = Options::parse(args, &OPTIONS)?;
     let path = absolute(options.require("path")?)?;
@@ -38,12 +40,10 @@ pub fn register(paths: &Paths, args: &[OsString]) -> Result<(), String> {
         let failed = |e| format!("the valuation of {} failed: {e}", encode(&item.path));
         valuation::check(&module, &item.path, &config).map_err(failed)
     });
-    let written = checked.and_then(|_| {
-        let replaced = registry::replace(&paths.registry(), &item)?;
-        replaced.map_or(Ok(()), |old| registry::store::remove(&old.store))
-    });
-    if written.is_err() {
-        let _ = std::fs::remove_dir_all(&store);
+    let replaced = checked.and_then(|_| registry::replace(&paths.registry(), &item));
+    let replaced = replaced.inspect_err(|_| drop(std::fs::remove_dir_all(&store)))?;
+    if let Some(Err(e)) = replaced.map(|old| registry::store::remove(&old.store)) {
+        eprintln!("janise: registered {}, but {e}", encode(&item.path));
     }
-    written
+    Ok(())
 }

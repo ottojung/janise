@@ -33,10 +33,15 @@ pub fn copy_all(directory: &Path, files: &[(Option<&OsStr>, &str)]) -> Result<()
     Ok(())
 }
 
-/// Remove a store directory and everything in it.
+/// Remove a store directory and everything in it. A missing store is
+/// already gone.
 pub fn remove(store: &Path) -> Result<(), String> {
-    std::fs::remove_dir_all(store)
-        .map_err(|e| format!("cannot remove store {}: {e}", store.display()))
+    match std::fs::remove_dir_all(store) {
+        Err(e) if e.kind() != std::io::ErrorKind::NotFound => {
+            Err(format!("cannot remove store {}: {e}", store.display()))
+        }
+        _ => Ok(()),
+    }
 }
 
 pub fn random() -> u64 {
