@@ -66,10 +66,12 @@ date: 2026/12/10
 source: @ottojung
 kind: requirement
 
-Select one item at a time, recursively delete the selected path when it is
-a directory, check available space again, and reevaluate valuations as
-needed before selecting another item. Valuations can depend on the
-remaining filesystem state.
+Select one item at a time, delete the selected path, check available
+space again, and reevaluate valuations as needed before selecting
+another item. Valuations can depend on the remaining filesystem state.
+Deletion first moves the item into a bin on the same filesystem, so
+that it disappears from its path atomically, and then removes it from
+the bin, recursively when it is a directory.
 
 $id-7940156283719406
 title: Deletion notification urgency

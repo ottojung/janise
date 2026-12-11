@@ -13,6 +13,7 @@ space_limit_warning = "20GB"
 space_limit_light = "10GB"
 space_limit_emergency = "2GB"
 root = "/"
+bin = "/.janise-bin"
 valuation_instruction_limit = 1000000000
 agent_script = "/home/lubko/.local/share/janise/agent.sh"
 notification_script = "/home/lubko/.local/share/janise/notify.sh"
@@ -20,6 +21,7 @@ notification_script = "/home/lubko/.local/share/janise/notify.sh"
 
 Both scripts are optional. Thresholds refer to available bytes on the
 filesystem containing root. Require emergency < light < warning. GB denotes decimal gigabytes.
+`bin` must be on the filesystem containing root (see Deletion).
 `valuation_instruction_limit` counts executed WebAssembly instructions
 per valuation; the initial value is a starting point to be tuned.
 
@@ -71,8 +73,9 @@ Serialize registry modifications with the final deletion decision and
 operation using a shared registry lock protocol. Reload the registry
 before each decision and check again under the lock before deleting;
 if it changed, discard the decision and restart discovery. Hold the
-lock through removal of the selected item, but not while running hooks.
-This lets a completed registration affect the very next deletion.
+lock through the move of the selected item into the bin, but not while
+removing it from the bin or running hooks. This lets a completed
+registration affect the very next deletion.
 
 ## Candidates and inherited valuation
 
@@ -133,6 +136,25 @@ A directory containing only its own Janise deletion notice is treated
 as already cleared. A directory containing ordinary data again becomes
 a normal candidate. Files and symlinks can be removed as entries; the
 directory-specific warning and notice files apply only to directories.
+
+## Deletion
+
+Deleting an item takes two steps. First rename it into the bin under a
+fresh unique name. The rename removes the item from its path atomically,
+whether it is a file, a symlink or a directory tree; at that moment the
+item counts as deleted. Then remove the moved entry from the bin,
+recursively for a directory, and measure available space afterwards.
+
+A failed rename is a failed deletion: nothing has changed, and the item
+is not retried in the same wake-up. A bin on another filesystem makes
+every rename fail. After a successful rename the deletion stands even
+if removal from the bin fails partway: notify as for any deletion and
+report the removal failure. At the start of every wake-up, remove any
+leftover contents of the bin.
+
+The bin belongs to Janise. It is never a candidate, never explored
+during discovery, and never receives warnings or notices. Janise creates
+it when missing.
 
 ## Valuation
 
@@ -278,11 +300,12 @@ valuation modules. Below the light limit, repeat:
    disregard any agent decision and use deterministic order.
 6. Under light pressure, warn the selected directory if not already
    warned in this round. Recheck free space, then delete that one
-   candidate if still needed, after checking the latest registry under
-   the lock. If pressure crossed into emergency mode,
+   candidate if still needed (see Deletion), after checking the latest
+   registry under the lock. If pressure crossed into emergency mode,
    use deterministic order instead of the agent's choice. Emergency
    mode does not wait for warnings.
-7. Notify after successful deletion and measure available space again.
+7. Notify after successful deletion and measure available space again
+   once the item has been removed from the bin.
    Repeat only if more space is needed. Do not estimate reclaimed bytes
    by scanning an inexpensive candidate before deleting it.
 
@@ -372,7 +395,7 @@ Otherwise write `$DIRECTORY/JANISE_WARNING.md` with the reason.
 Update the file when the reason changes; an unchanged warning need
 not be rewritten. No separate warning history is required.
 
-After successful recursive deletion of a directory, run its custom
+After successfully deleting a directory, run its custom
 notification script with the original path and reason. Otherwise
 recreate the directory containing `JANISE_NOTISE.md` explaining why
 it was deleted. These defaults apply to unregistered directories too.
