@@ -108,7 +108,8 @@ No special priority is assigned based on names such as bin or home.
 Janise is subject to the same registration rules as other applications.
 The operator registers the files needed for Janise to keep operating,
 or places them outside the managed filesystem. No implicit system-path
-allowlist or exemption is introduced.
+allowlist or exemption is introduced. Deleting files that Janise, its
+hooks or the inputs of valuations depend on is an accepted risk.
 
 A directory containing only its own Janise deletion notice is treated
 as already cleared. A directory containing ordinary data again becomes
