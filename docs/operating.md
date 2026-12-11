@@ -32,9 +32,9 @@ space_limit_emergency = "2GB"
 root = "/"
 bin = "/.janise-bin"
 valuation_instruction_limit = 1000000000
-valuation_memory_limit = "256MB"
-output_limit = "1MB"
-invocation_timeout = "30 seconds"
+valuation_memory_limit = "32MB"
+output_limit = "8MB"
+invocation_timeout = "60 seconds"
 agent_script = "/home/me/.local/share/janise-hooks/agent.sh"
 notification_script = "/home/me/.local/share/janise-hooks/notify.sh"
 ```
