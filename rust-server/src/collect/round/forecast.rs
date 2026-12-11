@@ -1,11 +1,13 @@
 use super::{Candidate, Config, HashSet, Item, Session, World, discover, encode, select};
 use std::path::PathBuf;
 
-/// Warning-only band: warn the predicted next victim without deleting.
+/// Warning-only band: warn the predicted next victim, if it is a directory,
+/// without deleting.
 pub fn predict(world: &dyn World, config: &Config, items: &[Item], available: u64) {
     let mut session = Session::new(world, config, items);
     let candidates = discover(&config.root, &config.bin, items, &HashSet::new());
-    if let Some(index) = select::first(&mut session, &candidates) {
+    let first = select::first(&mut session, &candidates);
+    if let Some(index) = first.filter(|&i| candidates[i].directory) {
         let reason = forecast(&mut session, &candidates[index], available);
         session.warn(&candidates[index], &reason);
     }

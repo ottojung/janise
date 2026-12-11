@@ -30,25 +30,25 @@ fn infinitely_valued_candidates_survive_emergency_collection() {
 }
 
 #[test]
-fn the_warning_band_warns_without_deleting() {
+fn the_warning_band_warns_only_directories_without_deleting() {
     let env = Env::new();
     env.file("dir/data", 100);
     env.file("file", 100);
-    env.register("file", &wasm::value("MAJOR", "null"), &[]);
+    env.register("dir", &wasm::value("MAJOR", "null"), &[]);
     env.wake(&Fake::new(&env, 1000), &env.config(900, 700, 500));
-    assert!(env.at("dir/data").exists() && env.at("file").exists());
-    assert!(env.warnings("dir").iter().any(|w| w.contains("may delete")));
+    assert!(env.at("file").exists() && env.warnings("").is_empty());
+    env.register("file", &wasm::infinite(), &[]);
+    env.wake(&Fake::new(&env, 1000), &env.config(900, 700, 500));
+    let warned = env.warnings("dir").iter().any(|w| w.contains("may delete"));
+    assert!(warned && env.at("dir/data").exists() && env.at("file").exists());
 }
 
 #[test]
 fn default_warnings_keep_every_reason() {
     let env = Env::new();
     env.file("dir/data", 1);
-    let config = env.config(3, 2, 1);
-    for reason in ["first reason", "second reason"] {
-        warn(&env.at("dir"), None, reason, &config);
-    }
-    let warnings = env.warnings("dir");
-    let text = |reason| format!("# Janise warning\n\n{reason}\n");
-    assert_eq!(warnings, [text("first reason"), text("second reason")]);
+    let reasons = ["first reason", "second reason"];
+    reasons.map(|reason| warn(&env.at("dir"), None, reason, &env.config(3, 2, 1)));
+    let text = reasons.map(|reason| format!("# Janise warning\n\n{reason}\n"));
+    assert_eq!(env.warnings("dir"), text);
 }

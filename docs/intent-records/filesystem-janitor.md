@@ -106,7 +106,9 @@ unlikely and one warning does not overwrite another; this is
 probabilistic collision avoidance, not a filesystem safety guarantee.
 This applies to both registered and unregistered directories, including
 system paths.
-Between the warning and light thresholds, predict and warn without
+Prospective warnings apply only to directory candidates; a predicted
+file gets none, so a warning file never draws further warnings about
+itself. Between the warning and light thresholds, predict and warn without
 deleting storage candidates. Warnings are informational, with no
 mandatory grace period. Emergency
 collection proceeds without advance warnings.

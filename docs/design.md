@@ -318,9 +318,8 @@ or historical valuation database.
 The daemon wakes at the configured interval. Measure available space.
 At or above the warning limit, do not traverse the filesystem. At or
 above the light limit but below the warning limit, predict the next
-eligible deletion using deterministic ordering and warn its directory
-(or containing directory for a file candidate, identifying the file
-in the reason). Do not delete candidates or invoke the agent in this
+eligible deletion using deterministic ordering and, if it is a
+directory, warn it; a predicted file gets no prospective warning. Do not delete candidates or invoke the agent in this
 warning-only band. The instruction-limit policy still applies to stored
 valuation modules. Below the light limit, repeat:
 
@@ -432,8 +431,11 @@ failures. The service supervisor is responsible for log persistence.
 ## Warnings and notices
 
 A warning is prospective and advisory, not a veto or mandatory grace
-period. During warning-only and light pressure warn the first predicted victim
-even if the agent abstains. Warn a selected directory before light-pressure
+period. Prospective warnings go only to directory candidates: during
+warning-only and light pressure warn the first predicted victim if it is
+a directory, even if the agent abstains. Warnings about files (fuel
+exhaustion and agent negotiation) still go to their containing
+directory. Warn a selected directory before light-pressure
 deletion, without a mandatory grace period. Emergency deletion proceeds
 without a prospective warning. A valuation that exhausts its
 instructions also triggers the item's warning hook, with a reason
