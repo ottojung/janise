@@ -111,6 +111,12 @@ never runs or deletes your originals. To change them, register the path
 again. Registrations may be nested, may name paths that do not exist yet,
 and persist after their path is deleted.
 
+Janise keeps paths exact even when they are not valid UTF-8. In the
+registry, `janise list`, the agent's JSON and log messages, `%` is written
+`%25` and each byte that is not valid UTF-8 is written `%XX` in uppercase
+hexadecimal, so `caf\xE9` appears as `caf%E9`. `janise register` and
+`janise unregister` take the real path, not the encoded form.
+
 ## Hooks
 
 Hooks are executables run directly with the root as working directory,
@@ -129,7 +135,7 @@ their whole process group is killed.
   candidates on stdin and prints `{"delete": "/path"}` or
   `{"abstain": true}`, optionally with
   `"warn": [{"path": "/path", "reason": "..."}]` to ask owners about
-  their space. It is consulted only below the light limit and above the
+  their space. Paths in both directions use the `%XX` encoding above. It is consulted only below the light limit and above the
   emergency limit.
 
 ## Run the daemon

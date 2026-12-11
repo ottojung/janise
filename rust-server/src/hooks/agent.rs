@@ -1,4 +1,4 @@
-use super::{Config, Invocation, run_ok};
+use super::{Config, Invocation, decode, run_ok};
 use serde_json::Value;
 use std::path::{Path, PathBuf};
 
@@ -25,7 +25,7 @@ pub fn consult(script: &Path, input: &Value, config: &Config) -> Result<Answer, 
     let value: Value =
         serde_json::from_slice(&output).map_err(|e| format!("agent output is not JSON: {e}"))?;
     let choice = match (value.get("delete"), value.get("abstain")) {
-        (Some(Value::String(path)), None) => Choice::Delete(path.into()),
+        (Some(Value::String(path)), None) => Choice::Delete(decode(path)?),
         (None, Some(Value::Bool(true))) => Choice::Abstain,
         _ => return Err("agent output needs either delete or abstain: true".into()),
     };
@@ -40,7 +40,7 @@ pub fn consult(script: &Path, input: &Value, config: &Config) -> Result<Answer, 
 fn entry(value: &Value) -> Result<(PathBuf, String), String> {
     let text = |key| value.get(key).and_then(Value::as_str);
     match (text("path"), text("reason")) {
-        (Some(path), Some(reason)) => Ok((path.into(), reason.into())),
+        (Some(path), Some(reason)) => Ok((decode(path)?, reason.into())),
         _ => Err(format!("agent warning {value} needs path and reason")),
     }
 }

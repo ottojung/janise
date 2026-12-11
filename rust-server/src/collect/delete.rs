@@ -1,5 +1,5 @@
 use super::session::{Effective, Session};
-use super::{Candidate, Paths, bin, registry};
+use super::{Candidate, Paths, bin, encode, registry};
 
 pub enum Attempt {
     Deleted,
@@ -26,7 +26,7 @@ pub fn attempt(
         Ok(_) => return Attempt::Changed,
         Err(e) => return abort(&e),
     }
-    let path = candidate.path.display();
+    let path = encode(&candidate.path);
     let moved = match bin::move_in(&candidate.path, &session.config.bin) {
         Ok(moved) => moved,
         Err(e) => {

@@ -9,7 +9,7 @@ mod world;
 
 use super::config::{Config, Paths};
 use super::hooks::{self, Choice, NOTICE_FILE};
-use super::registry::{self, Item};
+use super::registry::{self, Item, encode};
 use super::valuation::{self, Loss, Raw, Valuation};
 pub use discover::{Candidate, discover};
 pub use world::{System, World};

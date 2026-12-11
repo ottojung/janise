@@ -1,4 +1,4 @@
-use super::{Raw, Session, Valuation, exhaust, valuation};
+use super::{Raw, Session, Valuation, encode, exhaust, valuation};
 
 impl Session<'_> {
     /// Evaluate a registration once per iteration; later calls reuse the result.
@@ -18,7 +18,7 @@ impl Session<'_> {
             },
         };
         if let Err(reason) = &outcome {
-            let path = item.path.display();
+            let path = encode(&item.path);
             eprintln!("janise: valuation of {path} failed: {reason}");
         }
         self.outcomes.insert(index, outcome.clone());

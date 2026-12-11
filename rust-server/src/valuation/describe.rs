@@ -1,4 +1,4 @@
-use super::Valuation;
+use super::{Valuation, encode};
 use std::path::Path;
 
 /// Explain an effective valuation to an item's owner.
@@ -13,7 +13,7 @@ pub fn describe(source: Option<(&Path, &Valuation)>, failures: usize) -> String 
         }
         Some(source) => source,
     };
-    let from = format!("The valuation registered for {}", registration.display());
+    let from = format!("The valuation registered for {}", encode(registration));
     match valuation {
         Valuation::Infinite { .. } => format!("{from} is infinite."),
         Valuation::Finite(finite) => {

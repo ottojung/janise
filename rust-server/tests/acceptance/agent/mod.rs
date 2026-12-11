@@ -1,5 +1,6 @@
 mod choice;
 mod order;
+mod raw;
 
 use super::support::{Env, Fake, JANISE, wasm};
 use janise::config::Config;

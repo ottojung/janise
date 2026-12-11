@@ -259,3 +259,16 @@ exclusion, termination when sufficient space is recovered, progress
 without the agent in emergency mode, short-circuiting expensive work,
 and behavior after failed deletions and scripts. All destructive tests
 operate on isolated temporary filesystem fixtures.
+
+$id-9957304316331907
+title: Lossless filesystem paths
+date: 2026/12/11
+source: @ottojung
+kind: requirement
+
+Janise handles every Linux path exactly, including names that are not
+valid UTF-8. Wherever a path crosses a text boundary (the registry, the
+agent's input and answer, listings and diagnostics), one simple reversible
+encoding keeps readable Unicode as it is and escapes the escape character
+and every byte that is not valid UTF-8. Paths the agent names decode to
+exact candidate paths and pass the same candidate checks as any other.

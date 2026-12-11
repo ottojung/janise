@@ -1,4 +1,4 @@
-use super::{Candidate, Config, HashSet, Item, Session, World, discover, select};
+use super::{Candidate, Config, HashSet, Item, Session, World, discover, encode, select};
 use std::path::PathBuf;
 
 /// Warning-only band: warn the predicted next victim without deleting.
@@ -30,7 +30,18 @@ fn forecast(session: &mut Session, candidate: &Candidate, available: u64) -> Str
     format!(
         "Janise may delete {} soon if free space on {} stays low: {available} \
          bytes are available, and Janise deletes below {} bytes. {valuation}",
-        candidate.path.display(),
+        encode(&candidate.path),
+        config.root.display(),
+        config.space_limit_light,
+    )
+}
+
+/// Why a candidate was deleted under light or emergency pressure.
+pub fn deleted(config: &Config, candidate: &Candidate, now: u64, valuation: &str) -> String {
+    format!(
+        "Janise deleted {} because only {now} bytes were available on {}, \
+         below the light limit of {} bytes. {valuation}",
+        encode(&candidate.path),
         config.root.display(),
         config.space_limit_light,
     )

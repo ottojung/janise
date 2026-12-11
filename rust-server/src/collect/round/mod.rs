@@ -2,9 +2,11 @@ mod forecast;
 
 use super::delete::{Attempt, attempt};
 use super::session::Session;
-use super::{Candidate, Config, Item, Paths, World, agent, discover, load, measure, select};
+use super::{
+    Candidate, Config, Item, Paths, World, agent, discover, encode, load, measure, select,
+};
 pub use forecast::predict;
-use forecast::warn_once;
+use forecast::{deleted, warn_once};
 use std::collections::HashSet;
 
 /// Delete one candidate at a time until available space reaches the light limit.
@@ -36,14 +38,7 @@ pub fn collect(world: &dyn World, config: &Config, paths: &Paths) {
         }
         let candidate = &candidates[choice];
         let effective = session.effective(candidate);
-        let reason = format!(
-            "Janise deleted {} because only {now} bytes were available on {}, \
-             below the light limit of {} bytes. {}",
-            candidate.path.display(),
-            config.root.display(),
-            config.space_limit_light,
-            effective.describe(&items)
-        );
+        let reason = deleted(config, candidate, now, &effective.describe(&items));
         match attempt(&session, candidate, paths, &effective, &reason) {
             Attempt::Failed => drop(failed.insert(candidate.path.clone())),
             Attempt::Abort => return,

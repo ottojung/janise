@@ -5,7 +5,7 @@ mod wait;
 mod warn;
 
 use super::config::Config;
-use super::registry::store::random;
+use super::registry::{decode, store::random};
 pub use agent::{Answer, Choice, consult};
 pub use notice::{NOTICE_FILE, global, notify};
 pub use run::{Invocation, run};

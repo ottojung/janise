@@ -1,4 +1,4 @@
-use super::{Config, Item, hooks};
+use super::{Config, Item, encode, hooks};
 
 /// Delete the exhausted module and warn at the registered path itself.
 pub fn exhausted(item: &Item, config: &Config) -> String {
@@ -10,7 +10,7 @@ pub fn exhausted(item: &Item, config: &Config) -> String {
         "The valuation registered for {} exceeded its limit of {} units of \
          metered WebAssembly work, so {removal}. Until the path is registered \
          again, it takes the valuation of its registered ancestors.",
-        item.path.display(),
+        encode(&item.path),
         config.valuation_instruction_limit
     );
     let directory = match item.path.is_file() {

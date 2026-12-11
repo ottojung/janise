@@ -3,7 +3,7 @@ mod notify;
 mod outcome;
 mod warn;
 
-use super::{Candidate, Config, Item, Raw, Valuation, World, hooks, valuation};
+use super::{Candidate, Config, Item, Raw, Valuation, World, encode, hooks, valuation};
 use std::collections::HashMap;
 
 /// One decision iteration: each registration is evaluated at most once.

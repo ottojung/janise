@@ -1,6 +1,7 @@
 mod input;
 mod negotiate;
 
+use super::registry::encode;
 use super::session::Effective;
 use super::session::Session;
 use super::{Candidate, Choice, Valuation, hooks, select};
@@ -45,7 +46,7 @@ pub fn consult(
         Choice::Delete(path) => find(&path).or_else(|| {
             eprintln!(
                 "janise: agent chose {}, not an eligible candidate; using deterministic order",
-                path.display()
+                encode(&path)
             );
             Some(fallback)
         }),

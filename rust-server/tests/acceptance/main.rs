@@ -5,6 +5,7 @@ mod cheap;
 mod collect;
 mod daemon;
 mod failures;
+mod paths;
 mod registration;
 mod support;
 mod valuation;

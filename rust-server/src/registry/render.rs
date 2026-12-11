@@ -1,11 +1,11 @@
-use super::Item;
+use super::{Item, encode};
 use std::path::Path;
 use toml::{Table, Value};
 
 /// One `[[item]]` table of the registry file.
 pub fn render(item: &Item) -> Value {
     let mut table = Table::new();
-    let text = |path: &Path| Value::String(path.to_string_lossy().into_owned());
+    let text = |path: &Path| Value::String(encode(path));
     table.insert("path".into(), text(&item.path));
     table.insert("store".into(), text(&item.store));
     for (key, set) in [

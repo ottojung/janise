@@ -60,6 +60,15 @@ string. Registering the same path replaces its record. Registration
 persists after deletion. Nonexistent paths can be registered. The registry
 is not edited manually.
 
+Paths are Linux byte strings and Janise keeps them exact. Where a path
+must be text (registry `path` and `store`, the agent's JSON in both
+directions, `janise list`, reasons and diagnostics), it is written in one
+encoding: valid UTF-8 stays as it is, `%` becomes `%25`, and every byte
+that is not part of valid UTF-8 becomes `%` followed by two uppercase
+hexadecimal digits. Decoding reverses this exactly; any other `%` is
+invalid. So `/data/caf\xE9` is written `/data/caf%E9`, and a name that
+really contains `%E9` is written `%25E9`.
+
 Registration copies the valuation module and any hook scripts into a
 fresh store directory owned by that registration, as `valuation.wasm`,
 `notify` and `warn`. Copies are never shared between registrations, even
@@ -344,6 +353,9 @@ times are included only if already needed and measured; omit unknown
 measurements. Do not run a size scan or read access times solely to
 populate this input. The agent may measure whatever it needs itself
 within its time limit.
+Paths in the input and the answer use the path encoding described under
+Configuration and registration; an answer path decodes to a candidate's
+exact path or is rejected like any other non-candidate.
 It returns either `{"delete": "/path"}` or `{"abstain": true}` on stdout,
 optionally with a list of space negotiation warnings:
 

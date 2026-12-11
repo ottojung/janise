@@ -1,9 +1,10 @@
 use super::{Paths, registry};
+use registry::encode;
 
 pub fn list(paths: &Paths) -> Result<(), String> {
     for item in registry::read(&paths.registry())? {
-        println!("{}", item.path.display());
-        println!("  store: {}", item.store.display());
+        println!("{}", encode(&item.path));
+        println!("  store: {}", encode(&item.store));
         if item.notification_script {
             println!("  notification script: yes");
         }

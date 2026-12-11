@@ -1,4 +1,4 @@
-use super::{Candidate, Effective, Session, Valuation};
+use super::{Candidate, Effective, Session, Valuation, encode};
 use serde_json::{Value, json};
 
 /// The agent's stdin: pressure and every eligible candidate with its valuation.
@@ -16,12 +16,12 @@ pub fn input(
             let failures: Vec<Value> = effective
                 .failures
                 .iter()
-                .map(|(i, reason)| json!({"registration": items[*i].path, "reason": reason}))
+                .map(|(i, reason)| json!({"registration": encode(&items[*i].path), "reason": reason}))
                 .collect();
             json!({
-                "path": candidates[*index].path,
+                "path": encode(&candidates[*index].path),
                 "directory": candidates[*index].directory,
-                "registration": effective.source.as_ref().map(|(i, _)| &items[*i].path),
+                "registration": effective.source.as_ref().map(|(i, _)| encode(&items[*i].path)),
                 "valuation": effective.source.as_ref().map(|(_, v)| valuation(v)),
                 "failures": failures,
             })

@@ -1,4 +1,5 @@
 use super::{Item, Options, Paths, normalize, registry};
+use registry::encode;
 use std::ffi::OsString;
 use std::path::PathBuf;
 
@@ -7,7 +8,7 @@ pub fn unregister(paths: &Paths, args: &[OsString]) -> Result<(), String> {
     let _lock = registry::exclusive(&paths.registry_lock())?;
     let mut items = registry::read(&paths.registry())?;
     let index = items.iter().position(|i| i.path == path);
-    let index = index.ok_or_else(|| format!("{} is not registered", path.display()))?;
+    let index = index.ok_or_else(|| format!("{} is not registered", encode(&path)))?;
     let old = items.remove(index);
     registry::write(&paths.registry(), &items)?;
     remove_store(&old)

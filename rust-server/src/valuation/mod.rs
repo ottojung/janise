@@ -4,6 +4,7 @@ mod parse;
 
 use super::config::Config;
 use super::hooks::{Invocation, run as run_process};
+use super::registry::encode;
 pub use child::{EXHAUSTED_EXIT, Raw, run};
 pub use describe::{describe, urgency};
 pub use parse::parse;

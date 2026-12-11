@@ -1,6 +1,8 @@
 use super::Env;
 use janise::collect::{World, wake_up};
 use janise::config::Config;
+use std::ffi::OsStr;
+use std::os::unix::ffi::OsStrExt;
 use std::path::PathBuf;
 use std::process::Command;
 
@@ -40,6 +42,11 @@ impl Env {
         let output = self.janise(&args);
         assert!(output.status.success(), "{output:?}");
         original
+    }
+
+    /// A path under the root whose name is raw bytes.
+    pub fn raw(&self, name: &[u8]) -> PathBuf {
+        self.root.join(OsStr::from_bytes(name))
     }
 
     pub fn wake(&self, world: &dyn World, config: &Config) {

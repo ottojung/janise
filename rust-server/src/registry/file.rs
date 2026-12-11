@@ -1,6 +1,6 @@
-use super::Item;
 use super::render::render;
-use std::path::{Path, PathBuf};
+use super::{Item, decode};
+use std::path::Path;
 use toml::{Table, Value};
 
 pub fn read(path: &Path) -> Result<Vec<Item>, String> {
@@ -23,8 +23,8 @@ fn item(value: &Value) -> Result<Item, String> {
     let text = |key: &str| table.get(key).and_then(Value::as_str);
     let flag = |key: &str| table.get(key).and_then(Value::as_bool).unwrap_or(false);
     Ok(Item {
-        path: PathBuf::from(text("path").ok_or("item without path")?),
-        store: PathBuf::from(text("store").ok_or("item without store")?),
+        path: decode(text("path").ok_or("item without path")?)?,
+        store: decode(text("store").ok_or("item without store")?)?,
         notification_script: flag("notification_script"),
         warning_script: flag("warning_script"),
         metadata: text("metadata").map(String::from),
