@@ -10,8 +10,15 @@ inherit from the most specific ancestor whose valuation succeeds. Items without
 any successful valuation in their ancestry have the lowest semantic value;
 infinite valuations exclude deletion.
 
-**Status:** scaffold only. No daemon, registration CLI, valuation hooks or
-filesystem deletion has been implemented. Do not deploy it as a janitor yet.
+**Status:** alpha. The daemon, the registration CLI, read-only
+instruction-bounded WebAssembly valuations, warning and notification hooks,
+the optional agent with space negotiation, and deletion through the bin are
+implemented and covered by acceptance tests on temporary directories. Janise
+has not yet been run against a live filesystem. It deletes real data: register
+everything you need to keep before pointing it at a root you care about.
+
+See [operating Janise](docs/operating.md) to install it, write valuations,
+register paths and run it as a service.
 
 ## Development
 

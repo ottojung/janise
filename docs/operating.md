@@ -1,0 +1,147 @@
+# Operating Janise
+
+This guide covers installing Janise, configuring it, writing valuations,
+registering paths and running the daemon. The [design](design.md) is the
+reference for the exact behavior.
+
+Janise deletes data. Until a path is registered with a valuation, it has
+the lowest value and is the first to go. Register what you need to keep,
+including Janise's own files and hooks, or keep them outside the managed
+filesystem.
+
+## Install
+
+Build with Rust 1.93.0 and install the binary somewhere on your `PATH`:
+
+```sh
+make build
+install -m 755 target/release/janise ~/.local/bin/janise
+```
+
+## Configure
+
+Write `$XDG_CONFIG_HOME/janise/config.toml` (by default
+`~/.config/janise/config.toml`). Every key is required except the two
+scripts:
+
+```toml
+wake_up_interval = "300 seconds"
+space_limit_warning = "20GB"
+space_limit_light = "10GB"
+space_limit_emergency = "2GB"
+root = "/"
+bin = "/.janise-bin"
+valuation_instruction_limit = 1000000000
+agent_script = "/home/me/.local/share/janise-hooks/agent.sh"
+notification_script = "/home/me/.local/share/janise-hooks/notify.sh"
+```
+
+Sizes take the decimal units `B`, `KB`, `MB`, `GB` and `TB`. The limits
+must satisfy emergency < light < warning; they refer to space available
+on the filesystem containing `root`. `bin` must be on that filesystem.
+Paths must be absolute. The configuration is reloaded at every wake-up.
+
+Then create the empty registry under `$XDG_DATA_HOME/janise` (by default
+`~/.local/share/janise`):
+
+```sh
+janise init
+```
+
+## Write a valuation
+
+A valuation is a WebAssembly module for WASI preview 1. Janise runs it
+with the registered path as its only argument, the root preopened
+read-only at its own absolute path, an empty environment and closed
+stdin. It must print one JSON object on stdout:
+
+```json
+{"recovery_seconds": 1200, "permanent_loss": "NONE", "text": "Rebuildable with cargo build.", "why_so_much_space": "target/ holds build outputs."}
+```
+
+`permanent_loss` is one of `NONE`, `MINOR`, `MAJOR`, `CRITICAL` and
+`UNKNOWN`; `recovery_seconds` is a nonnegative number or `null` when no
+estimate is possible. `{"permanent_loss": "INFINITE"}` protects
+everything the registration governs unless a nested registration says
+otherwise. A valuation that fails in any way takes the valuation of its
+nearest registered ancestor. One that exceeds
+`valuation_instruction_limit` executed instructions loses its stored
+module and its owner gets a warning.
+
+A Rust valuation can use the standard library to inspect the filesystem:
+
+```rust
+fn main() {
+    let path = std::env::args().nth(1).expect("registered path");
+    let has_git = std::path::Path::new(&path).join(".git").is_dir();
+    let loss = if has_git { "MINOR" } else { "MAJOR" };
+    println!(r#"{{"recovery_seconds": 3600, "permanent_loss": "{loss}"}}"#);
+}
+```
+
+```sh
+rustup target add wasm32-wasip1
+cargo build --release --target wasm32-wasip1
+```
+
+## Register paths
+
+```sh
+janise register --path /workspace/project --valuation project.wasm \
+    --warning-script warn.sh --notification-script notify.sh --metadata "main checkout"
+janise list
+janise unregister --path /workspace/project
+```
+
+Registration copies the module and scripts into a private store; Janise
+never runs or deletes your originals. To change them, register the path
+again. Registrations may be nested, may name paths that do not exist yet,
+and persist after their path is deleted.
+
+## Hooks
+
+Hooks are executables run directly with the root as working directory,
+the daemon's environment and a 30 second limit, after which their whole
+process group is killed.
+
+- A warning script receives the directory and the reason. Without one,
+  Janise writes `JANISE_WARNING.md` into the directory.
+- A notification script receives the deleted path and the reason.
+  Without one, a deleted directory is recreated holding only
+  `JANISE_NOTISE.md`.
+- The global notification script receives `--urgency LOW` or
+  `--urgency HIGH`, the deleted path and the reason.
+- The agent reads JSON describing the pressure and the eligible
+  candidates on stdin and prints `{"delete": "/path"}` or
+  `{"abstain": true}`, optionally with
+  `"warn": [{"path": "/path", "reason": "..."}]` to ask owners about
+  their space. It is consulted only below the light limit and above the
+  emergency limit.
+
+## Run the daemon
+
+`janise run` wakes at the configured interval until it is stopped. Only
+one daemon may run per registry. It logs to stdout and stderr, so let
+the service supervisor keep the logs. A systemd user unit, for example
+`~/.config/systemd/user/janise.service`:
+
+```ini
+[Unit]
+Description=Janise filesystem janitor
+
+[Service]
+ExecStart=%h/.local/bin/janise run
+Restart=on-failure
+
+[Install]
+WantedBy=default.target
+```
+
+```sh
+systemctl --user daemon-reload
+systemctl --user enable --now janise
+journalctl --user -u janise -f
+```
+
+The daemon can delete only what its user may rename. Running it for a
+whole system root requires a user with that access.
