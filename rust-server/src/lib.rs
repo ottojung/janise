@@ -1,1 +1,3 @@
-//! Janise filesystem janitor library (scaffold).
+//! Janise: a native filesystem janitor.
+
+pub mod config;

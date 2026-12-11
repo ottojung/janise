@@ -9,3 +9,6 @@ publish = false
 [[test]]
 name = "source_lints"
 path = "source_lints/mod.rs"
+
+[dependencies]
+toml = "1.2.3"
