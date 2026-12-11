@@ -87,8 +87,8 @@ estimate is possible. `{"permanent_loss": "INFINITE"}` protects
 everything the registration governs unless a nested registration says
 otherwise. A valuation that fails in any way, including by exceeding
 the instruction, memory, output or time limit, loses its stored module
-and its owner gets a warning. Its path then takes the valuation of its
-nearest valued ancestor, or `UNKNOWN` if there is none.
+and its owner gets a warning. Its path then counts as `UNKNOWN`, whatever its
+ancestors' valuations, until it is registered again.
 
 A Rust valuation can use the standard library to inspect the filesystem:
 

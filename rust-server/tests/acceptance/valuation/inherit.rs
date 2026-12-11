@@ -17,7 +17,7 @@ fn nested_registrations_override_ancestors_at_any_depth() {
 }
 
 #[test]
-fn failed_valuations_are_deleted_and_fall_through_to_the_nearest_valued_ancestor() {
+fn failed_valuations_are_deleted_and_count_as_unknown_whatever_their_ancestors() {
     let env = Env::new();
     for file in ["p/q/f", "m/n/f", "u/f", "z"] {
         env.file(file, 10);
@@ -32,13 +32,13 @@ fn failed_valuations_are_deleted_and_fall_through_to_the_nearest_valued_ancestor
     env.logging(&mut config);
     env.wake(&Fake::new(&env, 0), &config);
     let mut deleted = env.deleted();
-    let last = deleted.pop();
     deleted.sort();
-    assert_eq!(
-        (deleted, last),
-        (vec!["u".into(), "z".into()], Some("m/n".into()))
+    assert_eq!(deleted, ["m/n", "p/q", "u", "z"]);
+    let notice = std::fs::read_to_string(env.at("p/q/JANISE_NOTISE.md")).unwrap();
+    assert!(
+        notice.contains("p/q failed, so its permanent loss is UNKNOWN"),
+        "{notice}"
     );
-    assert!(env.at("p/q/f").exists() && env.warnings("p/q").len() == 1);
     let items = janise::registry::read(&env.paths.registry()).unwrap();
     let missing = items.iter().filter(|i| !i.valuation_module().exists());
     let missing: Vec<_> = missing

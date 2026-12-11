@@ -28,5 +28,5 @@ fn infinitely_valued_candidates_survive_emergency_collection() {
     assert_eq!(env.deleted(), ["gone"]);
     assert!(env.at("keep/data").exists());
     let notice = std::fs::read_to_string(env.at("gone").join(NOTICE_FILE)).unwrap();
-    assert!(notice.contains("No registered valuation applies to it"));
+    assert!(notice.contains("No registration applies to it"));
 }

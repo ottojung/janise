@@ -1,41 +1,39 @@
 use super::{Candidate, Item, Session, Valuation, valuation};
 
-/// The valuation a candidate takes from its nearest successful registration.
+/// The valuation of a candidate's nearest registration. Without a
+/// registration, or when its valuation failed, the candidate is UNKNOWN.
 pub struct Effective {
-    pub source: Option<(usize, Valuation)>,
-    pub failures: Vec<(usize, String)>,
+    pub registration: Option<usize>,
+    pub valuation: Option<Valuation>,
+    pub failure: Option<String>,
 }
 
 impl Effective {
     pub fn describe(&self, items: &[Item]) -> String {
-        let source = self.source.as_ref();
-        let source = source.map(|(i, v)| (items[*i].path.as_path(), v));
-        valuation::describe(source)
+        let registration = self.registration.map(|i| items[i].path.as_path());
+        valuation::describe(registration, self.valuation.as_ref())
     }
 
-    /// The valuation in force: a missing one is UNKNOWN permanent loss.
+    /// The valuation in force: a missing or failed one is UNKNOWN permanent loss.
     pub fn valuation(&self) -> Valuation {
-        let source = self.source.as_ref().map(|(_, v)| v.clone());
-        source.unwrap_or_else(Valuation::unknown)
+        self.valuation.clone().unwrap_or_else(Valuation::unknown)
     }
 }
 
 impl Session<'_> {
-    /// Skip registrations without a valuation, including failed ones,
-    /// to the nearest valued ancestor.
+    /// Value a candidate by its nearest registration alone, never an ancestor's.
     pub fn effective(&mut self, candidate: &Candidate) -> Effective {
-        let mut failures = Vec::new();
-        for &index in &candidate.chain {
-            match self.outcome(index) {
-                Ok(Some(valuation)) => {
-                    let source = Some((index, valuation));
-                    return Effective { source, failures };
-                }
-                Ok(None) => {}
-                Err(reason) => failures.push((index, reason)),
-            }
+        let registration = candidate.registration;
+        let outcome = registration.map(|index| self.outcome(index));
+        let (valuation, failure) = match outcome {
+            None => (None, None),
+            Some(Ok(valuation)) => (Some(valuation), None),
+            Some(Err(reason)) => (None, Some(reason)),
+        };
+        Effective {
+            registration,
+            valuation,
+            failure,
         }
-        let source = None;
-        Effective { source, failures }
     }
 }

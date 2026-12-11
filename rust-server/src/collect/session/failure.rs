@@ -9,8 +9,8 @@ pub fn failed(item: &Item, config: &Config, why: &str) -> String {
     };
     let reason = format!(
         "The valuation registered for {} failed: {why}. So {removal}. Until \
-         the path is registered again, it takes the valuation of its nearest \
-         valued registered ancestor, or UNKNOWN permanent loss if there is none.",
+         the path is registered again, everything it governs counts as UNKNOWN \
+         permanent loss, whatever its ancestors' valuations.",
         encode(&item.path),
     );
     let directory = match item.path.is_file() {

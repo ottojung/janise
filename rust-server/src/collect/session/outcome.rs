@@ -1,22 +1,25 @@
 use super::{Session, Valuation, encode, failure, valuation};
 
+/// Why a registration without a stored module has no valuation.
+pub const DELETED: &str = "it failed earlier, so Janise deleted its stored module";
+
 impl Session<'_> {
     /// Evaluate a registration once per iteration; later calls reuse the
-    /// result. A missing module is no valuation; a failure deletes the module.
-    pub(super) fn outcome(&mut self, index: usize) -> Result<Option<Valuation>, String> {
+    /// result. A missing module already failed; a new failure deletes it.
+    pub(super) fn outcome(&mut self, index: usize) -> Result<Valuation, String> {
         if let Some(outcome) = self.outcomes.get(&index) {
             return outcome.clone();
         }
         let item = &self.items[index];
         let module = item.valuation_module();
         let config = self.config;
-        let outcome = match module.exists() {
-            false => Ok(None),
+        let stored = module.exists();
+        let outcome = match stored {
+            false => Err(DELETED.to_string()),
             true => valuation::interpret(self.world.valuate(&module, &item.path, config), config)
-                .map(Some)
                 .map_err(|why| failure::failed(item, config, &why)),
         };
-        if let Err(reason) = &outcome {
+        if let (true, Err(reason)) = (stored, &outcome) {
             let path = encode(&item.path);
             eprintln!("janise: valuation of {path} failed: {reason}");
         }

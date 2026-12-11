@@ -1,4 +1,4 @@
-use super::{Candidate, Item, chain};
+use super::{Candidate, Item, nearest};
 use std::collections::HashSet;
 use std::os::unix::fs::MetadataExt;
 use std::path::{Path, PathBuf};
@@ -25,11 +25,11 @@ pub fn explore(scope: &Scope, directory: &Path, found: &mut Vec<Candidate>) {
         if meta.is_dir() && (inside(scope.bin) || scope.items.iter().any(|i| inside(&i.path))) {
             explore(scope, &path, found);
         } else if !scope.skip.contains(&path) {
-            let chain = chain::chain(scope.items, &path);
+            let registration = nearest::nearest(scope.items, &path);
             found.push(Candidate {
                 path,
                 directory: meta.is_dir(),
-                chain,
+                registration,
             });
         }
     }

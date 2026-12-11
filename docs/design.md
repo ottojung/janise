@@ -109,14 +109,14 @@ registration affect the very next deletion.
 
 Registrations may be nested, including at the configured root.
 An item's effective registration is its nearest registered ancestor,
-including the item itself. Its valuation is that of the nearest
-registration in this ancestry that has a valuation and whose valuation
-succeeds: a failed valuation falls through to the next registered
-ancestor. Only when no registration in the ancestry yields a valuation
-does the item count as unregistered. A missing registration means
-exactly `permanent_loss` UNKNOWN with a null `recovery_seconds`. Thus a nested registration can lower an inherited value,
-and its failure can raise it back to the ancestor's value, including
-infinity.
+including the item itself, and its valuation is that registration's
+valuation alone. A missing registration means exactly `permanent_loss`
+UNKNOWN with a null `recovery_seconds`. A registration whose valuation
+failed counts the same way: its items are UNKNOWN with a null
+`recovery_seconds`, whatever their ancestors' valuations, including
+infinity. Thus a nested registration can lower an inherited value, and
+its failure removes any protection its ancestors gave. The agent sees
+the failure and may weigh the ancestors more carefully.
 
 For example, if / is registered as infinitely valuable, /workspace
 as worthless, and /workspace/qai-repo as highly valuable:
@@ -139,13 +139,12 @@ boundary, not necessarily a deletion unit.
 
 Evaluate a registration once per decision iteration, passing its
 registered path to the valuation; its result applies to all
-candidates governed by that registration. Run an ancestor's valuation
-only when a descendant's failure makes it necessary. Reevaluate as
+candidates governed by that registration. An ancestor's valuation is
+never needed for a candidate it does not govern. Reevaluate as
 needed after deletion. Custom warning and notification hooks from the
 effective registration apply to its candidates, receiving the actual
-affected path, even when its valuation failed and the value came from an
-ancestor; exceeding the instruction limit warns at the registered path
-itself. Do not fall back to an ancestor's hook when the effective
+affected path, even when its valuation failed; exceeding the
+instruction limit warns at the registered path itself. Do not fall back to an ancestor's hook when the effective
 registration does not provide one: use the default.
 
 The configured root itself is not a candidate. Discovery skips any entry
@@ -245,8 +244,8 @@ remain lost even after practical recovery?
   "INFINITE"}` with optional `text` and no recovery estimate. This
   explicitly excludes the governed candidates from deletion in both
   modes, including agent selection. A nested registration can override
-  this value. A failed valuation is not itself infinite, though it may
-  inherit infinity from an ancestor.
+  this value. A failed valuation is never infinite and never inherits
+  infinity from an ancestor: its items are UNKNOWN.
 - `text`: optional but encouraged explanation of the recovery route,
   dependencies, uncertainty, upcoming uses, and consequences. Valuations
   are also encouraged to explain here what occupies the item's space and
@@ -279,8 +278,8 @@ Whenever a stored valuation fails, for any reason, delete its stored
 default warning notice) explaining the failure and its consequence. Do
 not immediately delete the registered item solely because of this.
 Keep the registration and its hooks; it no longer has a valuation, so
-its items take the valuation of the nearest valued ancestor, or UNKNOWN
-permanent loss when there is none. If deletion of the module fails,
+its items are UNKNOWN permanent loss with null recovery seconds until the
+path is registered again, whatever its ancestors' valuations. If deletion of the module fails,
 report that outcome in the warning and still treat the valuation as
 failed.
 
@@ -300,10 +299,11 @@ Exclude infinitely valued candidates first. Order the rest by their
 effective valuation's ascending permanent loss (NONE, UNKNOWN, MINOR,
 MAJOR, CRITICAL), ascending recovery seconds (null after finite values),
 older access time, larger size, then path. An unregistered item takes
-UNKNOWN with null recovery seconds. Trap, nonzero exit, malformed
-output, exhausted fuel, the memory and output limits and the wall-clock
-backstop are all failures; each deletes the stored module and falls
-through identically.
+UNKNOWN with null recovery seconds, and so does an item whose
+registration's valuation failed. Trap, nonzero exit, malformed output,
+exhausted fuel, the memory and output limits and the wall-clock backstop
+are all failures; each deletes the stored module and has the same
+consequence.
 
 NONE permanent loss with zero recovery seconds is the lowest possible
 rank, and items with it are ordered by path alone. Efficiency takes
@@ -373,9 +373,11 @@ does not maintain a persistent inventory or dependency graph.
 
 The agent receives JSON on stdin with pressure, candidate paths,
 effective valuations (including `text`), the
-registration each valuation came from (null for an unregistered item,
-whose valuation is UNKNOWN permanent loss with null recovery seconds),
-and valuation failures. It
+effective registration (null for an unregistered item, whose valuation
+is UNKNOWN permanent loss with null recovery seconds), and the failure
+of that registration's valuation (null when it succeeded). A failed
+registration's items are UNKNOWN too; the agent may weigh their
+ancestors itself. It
 contains no sizes or access times, even ones Janise already measured
 for its own ordering; the agent measures whatever it needs itself
 within its time limit.
@@ -450,7 +452,7 @@ deletion, without a mandatory grace period. Emergency deletion proceeds
 without a prospective warning. A failed valuation also triggers the
 item's warning hook, with a reason explaining the failure (for fuel,
 the instruction limit), the module removal outcome, and that the item
-now takes its nearest valued ancestor's valuation, or UNKNOWN. Agent negotiation warnings
+now counts as UNKNOWN whatever its ancestors' valuations. Agent negotiation warnings
 are described under Agent interface.
 
 Run the custom warning script with the directory path and reason.
@@ -472,8 +474,8 @@ it was deleted. These defaults apply to unregistered directories too.
 
 If configured, the global notification script receives
 `--urgency LOW|HIGH`, the path and the reason after a deletion.
-Judge by the effective valuation, including one inherited through a
-failed valuation. Use LOW when permanent loss is NONE and recovery is
+Judge by the effective valuation, which is UNKNOWN for a failed
+valuation. Use LOW when permanent loss is NONE and recovery is
 estimated to take at most 3600 seconds (one hour); use HIGH for longer
 or unknown recovery cost or positive or unknown permanent loss
 (including unregistered items, which are UNKNOWN). Low valuation priority
@@ -487,7 +489,7 @@ Test destructive behavior only on isolated temporary filesystem fixtures.
 Acceptance tests must establish that:
 
 - Nested inheritance works at arbitrary depth, including overrides of infinity.
-- A failed valuation falls through to the nearest ancestor with a valuation, including an infinite one.
+- A failed valuation makes its items UNKNOWN, even under an infinite ancestor, and the agent sees the failure.
 - Every valuation failure, including exhausted fuel, the memory and output limits and the backstop, deletes only that registration's stored module.
 - An unregistered item ranks as UNKNOWN permanent loss: above NONE and below MINOR, MAJOR and CRITICAL.
 - Registration runs the valuation; when it fails, nothing is recorded and an earlier registration stays.

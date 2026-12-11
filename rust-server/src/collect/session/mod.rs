@@ -13,7 +13,7 @@ pub struct Session<'a> {
     pub world: &'a dyn World,
     pub config: &'a Config,
     pub items: &'a [Item],
-    outcomes: HashMap<usize, Result<Option<Valuation>, String>>,
+    outcomes: HashMap<usize, Result<Valuation, String>>,
 }
 
 impl<'a> Session<'a> {

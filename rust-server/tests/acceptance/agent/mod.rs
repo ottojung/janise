@@ -1,4 +1,5 @@
 mod choice;
+mod failed;
 mod order;
 mod raw;
 

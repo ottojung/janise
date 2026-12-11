@@ -1,5 +1,5 @@
-mod chain;
 mod explore;
+mod nearest;
 
 use super::Item;
 use explore::{Scope, explore};
@@ -12,8 +12,8 @@ use std::path::{Path, PathBuf};
 pub struct Candidate {
     pub path: PathBuf,
     pub directory: bool,
-    /// Registrations governing this candidate, nearest first.
-    pub chain: Vec<usize>,
+    /// The nearest registration governing this candidate.
+    pub registration: Option<usize>,
 }
 
 /// Find candidates under root, staying on its filesystem and outside the bin.

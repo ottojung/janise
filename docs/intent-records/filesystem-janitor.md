@@ -35,17 +35,16 @@ between registrations. Janise runs and deletes only these copies,
 never the operator's originals.
 
 $id-0390895992103999
-title: Failed valuations fall through to ancestors
-date: 2026/12/10
+title: Failed valuations count as UNKNOWN
+date: 2026/12/11
 source: @ottojung
 kind: requirement
 
-A failed valuation counts as if that registration had no valuation:
-the path takes the valuation of the next registered ancestor, so a
-failing nested registration can gain protection from its ancestor.
-Registering a path may also lower its value below the inherited one.
-Only when no registration in the ancestry yields a valuation does the
-path count as unregistered, with a permanent loss of UNKNOWN.
+A path whose nearest registration's valuation failed has a permanent
+loss of UNKNOWN in the deterministic order, whatever its ancestors'
+valuations, infinite ones included. A failing nested registration
+therefore loses any protection its ancestors would give. The agent may
+weigh the ancestors more carefully.
 
 $id-3071649825637084
 title: Optional agent under light pressure
@@ -293,9 +292,8 @@ kind: requirement
 
 A permanent loss of UNKNOWN is ordered above NONE and below every other
 permanent loss. A missing registration means exactly a permanent loss
-of UNKNOWN. A valuation that failed is deleted, so its path is valued
-as if that registration were missing: by the nearest valued ancestor,
-or as UNKNOWN through this rule when there is none.
+of UNKNOWN. A valuation that failed is deleted, so its path counts as
+UNKNOWN through this rule, whatever its ancestors' valuations.
 
 $id-1365357692741979
 title: Registration runs its valuation

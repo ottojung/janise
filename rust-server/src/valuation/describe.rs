@@ -2,11 +2,14 @@ use super::{Valuation, encode};
 use std::path::Path;
 
 /// Explain an effective valuation to an item's owner.
-pub fn describe(source: Option<(&Path, &Valuation)>) -> String {
-    let Some((registration, valuation)) = source else {
-        return "No registered valuation applies to it, so its permanent loss is UNKNOWN \
-                and its recovery time unknown."
-            .into();
+pub fn describe(registration: Option<&Path>, valuation: Option<&Valuation>) -> String {
+    let unknown = "its permanent loss is UNKNOWN and its recovery time unknown.";
+    let Some(registration) = registration else {
+        return format!("No registration applies to it, so {unknown}");
+    };
+    let Some(valuation) = valuation else {
+        let path = encode(registration);
+        return format!("The valuation registered for {path} failed, so {unknown}");
     };
     let from = format!("The valuation registered for {}", encode(registration));
     match valuation {

@@ -90,9 +90,12 @@ it is not deleted as a whole; Janise looks at its children instead, so
 it can delete `/workspace/notes.md` without touching a registered
 `/workspace/project`. Files and symlinks are deleted as entries.
 
-Each candidate takes the valuation of its nearest registered ancestor
-(including itself) whose valuation works. With no such ancestor, it is
-`UNKNOWN` with an unknown recovery time.
+Each candidate takes the valuation of its nearest registered ancestor,
+including itself. Without a registration, or when that registration's
+valuation has failed, it is `UNKNOWN` with an unknown recovery time.
+A failed valuation never borrows an ancestor's value, so in Janise's
+own order a failing registration inside an `INFINITE` one is no longer
+protected.
 
 Janise excludes `INFINITE` candidates and deletes the rest in this order:
 
@@ -161,9 +164,10 @@ written into the file's directory. Warnings come in three kinds:
   would delete. Free space is low but nothing has been deleted yet.
 - **Failed valuation**: "The valuation registered for X failed: ...".
   The registration's program crashed, printed invalid output or ran
-  past a limit. Janise deleted the stored program, so the path now
-  takes its nearest valued ancestor's valuation, or `UNKNOWN`. Fix the
-  program and register the path again.
+  past a limit. Janise deleted the stored program, so everything the
+  registration governs now counts as `UNKNOWN`, even under an
+  `INFINITE` ancestor. Fix the program and register the path again
+  soon.
 - **Space question**: "Janise's agent asks about the space used by X:
   ...". Janise's own agent thinks X is too valuable to delete but too
   large. See [Answering a space question](#answering-a-space-question).
@@ -176,7 +180,7 @@ When Janise deletes a directory, it recreates the directory holding only
 ```markdown
 # Deleted by Janise
 
-Janise deleted /workspace/scratch because only 9000000000 bytes were available on /, below the light limit of 20000000000 bytes. No registered valuation applies to it, so its permanent loss is UNKNOWN and its recovery time unknown.
+Janise deleted /workspace/scratch because only 9000000000 bytes were available on /, below the light limit of 20000000000 bytes. No registration applies to it, so its permanent loss is UNKNOWN and its recovery time unknown.
 ```
 
 The notice says why and with which valuation. A directory holding only
@@ -216,8 +220,10 @@ Some cautions:
   registrations. Anyone who registers a path inside yours with a lower
   value makes that part deletable.
 - Protection depends on the valuation working. A valuation that fails
-  is deleted, and the path falls back to its nearest valued ancestor or
-  to `UNKNOWN`. Check for failure warnings.
+  is deleted, and the path counts as `UNKNOWN` until it is registered
+  again, even inside an `INFINITE` registration. A nested registration
+  with a fragile valuation can therefore expose data its ancestor
+  protects. Check for failure warnings.
 - Do not mark everything `INFINITE`. If Janise can free no space, the
   disk fills up and everything on it stops working.
 - Register only what is yours or what you were asked to look after.
@@ -455,22 +461,32 @@ only under light pressure, with JSON on stdin:
       "directory": true,
       "registration": "/workspace/project/target",
       "valuation": {"recovery_seconds": 1200, "permanent_loss": "NONE", "text": "Rust build outputs..."},
-      "failures": []
+      "failure": null
     },
     {
       "path": "/workspace/scratch",
       "directory": true,
       "registration": null,
       "valuation": {"recovery_seconds": null, "permanent_loss": "UNKNOWN", "text": null},
-      "failures": []
+      "failure": null
+    },
+    {
+      "path": "/home/me/archive/photos",
+      "directory": true,
+      "registration": "/home/me/archive/photos",
+      "valuation": {"recovery_seconds": null, "permanent_loss": "UNKNOWN", "text": null},
+      "failure": "The valuation registered for /home/me/archive/photos failed: ..."
     }
   ]
 }
 ```
 
 Candidates are listed in the order Janise found them, not ranked, and `INFINITE` items are left out. A
-`null` registration means nobody registered the item. `failures` lists
-registrations whose valuation failed while valuing this candidate. Sizes
+`null` registration means nobody registered the item. `failure` is set
+when the item's registration has no working valuation; such an item is
+`UNKNOWN` however valuable its ancestors are. Janise's own order ignores
+the ancestors, but you need not: look at the registration's parents with
+`janise list` and the files themselves before choosing a failed item. Sizes
 and access times are not included; measure what you need yourself
 within `invocation_timeout`. Paths are exact except that `%` is written
 `%25` and bytes that are not valid UTF-8 are written `%XX`.

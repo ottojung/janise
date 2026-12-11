@@ -13,17 +13,12 @@ pub fn input(
     let entries: Vec<Value> = listed
         .iter()
         .map(|(index, effective)| {
-            let failures: Vec<Value> = effective
-                .failures
-                .iter()
-                .map(|(i, reason)| json!({"registration": encode(&items[*i].path), "reason": reason}))
-                .collect();
             json!({
                 "path": encode(&candidates[*index].path),
                 "directory": candidates[*index].directory,
-                "registration": effective.source.as_ref().map(|(i, _)| encode(&items[*i].path)),
+                "registration": effective.registration.map(|i| encode(&items[i].path)),
                 "valuation": valuation(&effective.valuation()),
-                "failures": failures,
+                "failure": effective.failure,
             })
         })
         .collect();
