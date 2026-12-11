@@ -82,8 +82,9 @@ Use `$XDG_CONFIG_HOME/janise/config.toml` (default `~/.config`) and
 `$XDG_DATA_HOME/janise/registry.toml` (default `~/.local/share`), with
 the store at `$XDG_DATA_HOME/janise/store/`. The registry is shared by the CLI and daemon; CLI edits replace the file
 atomically. Reload configuration and registry at each wake-up. An
-unreadable or invalid registry aborts collection for that wake-up;
-an intentionally empty registry is valid. `janise init` explicitly creates an empty registry if absent; it must
+registry that cannot be read or does not parse as TOML aborts collection
+for that wake-up. A readable TOML registry with no item entries is an
+empty registry and is valid; there is no stricter schema check. `janise init` explicitly creates an empty registry if absent; it must
 never replace an existing registry. Other commands do not implicitly
 initialize it. Only one daemon may run for a given registry.
 
@@ -137,8 +138,12 @@ ancestor; exceeding the instruction limit warns at the registered path
 itself. Do not fall back to an ancestor's hook when the effective
 registration does not provide one: use the default.
 
-The configured root itself is not a candidate. Stay on the measured
-filesystem; symlinks are entries, not directories to traverse.
+The configured root itself is not a candidate. Discovery skips any entry
+it meets directly that lives on another device than the root, and
+symlinks are entries, not directories to traverse. Janise does not look
+inside a selected subtree for mount points: deleting a directory removes
+everything beneath it, including anything mounted there. Nested
+registrations still bound what a deletion may select.
 Do not descend into a homogeneous subtree just to discover candidates:
 the subtree is already a candidate. Infinite-value subtrees with no
 nested overrides need no further exploration.
@@ -172,7 +177,9 @@ leftover contents of the bin.
 
 The bin belongs to Janise. It is never a candidate, never explored
 during discovery, and never receives warnings or notices. Janise creates
-it when missing.
+it when missing. Janise trusts the configured bin: everything in it is
+disposable, and Janise does not check its ownership, location or
+contents. Configuring it on the root's filesystem is the operator's job.
 
 ## Valuation
 
@@ -320,7 +327,9 @@ valuation modules. Below the light limit, repeat:
 1. Discover current candidates and evaluate only as far as necessary
    to make the next decision. In deterministic mode, an eligible
    candidate without an applicable registration suffices without
-   running unrelated valuations. If no such candidate exists, obtain fresh valuations as needed.
+   running unrelated valuations. If no such candidate exists, obtain
+   fresh valuations in path order, stopping at the first default-lowest
+   candidate.
    When consulting the agent, supply fresh valuations for its candidates
    without eagerly measuring sizes or access times.
 2. If there are no eligible candidates, stop this wake-up.
@@ -329,16 +338,20 @@ valuation modules. Below the light limit, repeat:
    if it is a directory. Skip prospective warnings in emergency mode.
 4. If above the emergency limit and an agent is configured, consult it.
    Otherwise use deterministic order.
-5. An explicit agent abstention ends light collection for this wake-up.
-   A failed, timed-out or malformed agent response uses the deterministic
-   choice. Recheck free space before acting: at emergency pressure,
-   disregard any agent decision and use deterministic order.
+5. An explicit agent abstention ends this wake-up, even if pressure
+   reaches emergency while the agent runs. Janise sleeps for the
+   configured interval and measures again at the next wake-up, which
+   bypasses the agent if pressure is then at emergency. There is no
+   immediate recheck. A failed, timed-out or malformed agent response
+   uses the deterministic choice. After any other agent response,
+   measure free space once: at emergency pressure, disregard the agent's
+   choice and use deterministic order.
 6. Under light pressure, warn the selected directory if not already
-   warned in this round. Recheck free space, then delete that one
-   candidate if still needed (see Deletion), after checking the latest
-   registry under the lock. If pressure crossed into emergency mode,
-   use deterministic order instead of the agent's choice. Emergency
-   mode does not wait for warnings.
+   warned in this wake-up, then delete that one candidate (see
+   Deletion) after checking the latest registry under the lock. The
+   decision stands even if pressure changes while that warning is
+   delivered; there is no further measurement before deleting.
+   Emergency mode does not wait for warnings.
 7. Notify after successful deletion and measure available space again
    once the item has been removed from the bin.
    Repeat only if more space is needed. Do not estimate reclaimed bytes
@@ -356,10 +369,9 @@ does not maintain a persistent inventory or dependency graph.
 
 The agent receives JSON on stdin with pressure, candidate paths,
 effective valuations (including `text` and `why_so_much_space`), the
-registration each valuation came from, and valuation failures. Sizes and access
-times are included only if already needed and measured; omit unknown
-measurements. Do not run a size scan or read access times solely to
-populate this input. The agent may measure whatever it needs itself
+registration each valuation came from, and valuation failures. It
+contains no sizes or access times, even ones Janise already measured
+for its own ordering; the agent measures whatever it needs itself
 within its time limit.
 Paths in the input and the answer use the path encoding described under
 Configuration and registration; an answer path decodes to a candidate's
@@ -467,9 +479,15 @@ Acceptance tests must establish that:
 - Collection stops when the applicable threshold is satisfied.
 - Warning-only mode does not remove candidates.
 - Agent failure cannot prevent emergency collection; the agent is not invoked there.
-- Cheap decisions skip unnecessary discovery, valuations, atime and size measurements.
+- Cheap decisions skip unnecessary discovery, valuations, atime and size measurements; a known default-lowest candidate is selected without unrelated valuations.
+- Paths that are not valid UTF-8 survive the registry, listings and the agent exchange exactly and stay distinct.
 - Failed deletions and hooks do not prevent progress on other candidates; timeout behavior follows the specified contract.
 - A completed registration change is observed before the next deletion.
+
+Deliberately out of scope for the alpha: revalidating filesystem
+identity, hardening store permissions, a reserved system-path allowlist,
+bin collision protection, measuring allocated instead of apparent size,
+and a registration prefix trie.
 
 This design is not authorization to run a janitor on a live filesystem.
 Do not add speculative features, security policies, compatibility layers,

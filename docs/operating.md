@@ -48,7 +48,10 @@ valuation in wall-clock time.
 
 Sizes take the decimal units `B`, `KB`, `MB`, `GB` and `TB`. The limits
 must satisfy emergency < light < warning; they refer to space available
-on the filesystem containing `root`. `bin` must be on that filesystem.
+on the filesystem containing `root`. `bin` must be on that filesystem;
+Janise treats everything in it as disposable. Janise skips entries on
+other filesystems while looking for candidates, but deleting a selected
+directory also removes anything mounted beneath it.
 Paths must be absolute. The configuration is reloaded at every wake-up.
 
 Then create the empty registry under `$XDG_DATA_HOME/janise` (by default
@@ -135,8 +138,10 @@ their whole process group is killed.
   candidates on stdin and prints `{"delete": "/path"}` or
   `{"abstain": true}`, optionally with
   `"warn": [{"path": "/path", "reason": "..."}]` to ask owners about
-  their space. Paths in both directions use the `%XX` encoding above. It is consulted only below the light limit and above the
-  emergency limit.
+  their space. Paths in both directions use the `%XX` encoding above.
+  It is consulted only below the light limit and above the emergency
+  limit. If it abstains, Janise does nothing more until the next
+  wake-up.
 
 ## Run the daemon
 

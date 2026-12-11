@@ -58,7 +58,9 @@ threshold, Janise uses the configured agent script, if present, to evaluate what
 delete, incorporating valuation output. The agent may decide not to delete
 anything or choose a different eligible candidate from the deterministic
 ordering. Its complete or partial failure must not block Janise. At
-emergency pressure the agent is not invoked.
+emergency pressure the agent is not invoked. An explicit abstention ends
+the wake-up; the next wake-up measures again and skips the agent if
+pressure has reached emergency by then.
 
 $id-1628594072836915
 title: Iterative recursive deletion
@@ -71,7 +73,10 @@ space again, and reevaluate valuations as needed before selecting
 another item. Valuations can depend on the remaining filesystem state.
 Deletion first moves the item into a bin on the same filesystem, so
 that it disappears from its path atomically, and then removes it from
-the bin, recursively when it is a directory.
+the bin, recursively when it is a directory. The operator configures the
+bin and Janise treats its contents as disposable. Discovery skips entries
+on other devices, but recursive deletion of a selected directory may
+cross into filesystems mounted beneath it.
 
 $id-7940156283719406
 title: Deletion notification urgency
@@ -236,8 +241,9 @@ kind: requirement
 Use XDG configuration and data locations. Reload configuration and
 registrations at every wake-up. Only one daemon may operate on a
 registry. Initialize the registry explicitly with `janise init`.
-An unreadable registry must abort collection rather than being treated
-as an empty one. Completed registration changes take effect before the
+An unreadable or unparseable registry must abort collection rather
+than being treated as an empty one; a readable registry with no items is
+empty. Completed registration changes take effect before the
 next deletion. Failed notification hooks must not interrupt collection.
 
 $id-6318407251926384

@@ -10,8 +10,8 @@ inherit from the most specific ancestor whose valuation succeeds. Items without
 any successful valuation in their ancestry have the lowest semantic value;
 infinite valuations exclude deletion.
 
-**Status:** alpha. The daemon, the registration CLI, read-only
-fuel-metered WebAssembly valuations, warning and notification hooks,
+**Status:** alpha. The daemon, the registration CLI, read-only, root-confined
+WebAssembly valuations with fuel, memory and output limits, warning and notification hooks,
 the optional agent with space negotiation, and deletion through the bin are
 implemented and covered by acceptance tests on temporary directories. Janise
 has not yet been run against a live filesystem. It deletes real data: register
