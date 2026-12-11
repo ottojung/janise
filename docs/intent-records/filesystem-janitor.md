@@ -127,6 +127,17 @@ of registration. A valuation that blocks without exhausting its
 instructions is stopped by a wall-clock backstop; that counts as an
 ordinary failure, without deleting the valuation.
 
+$id-9408020836093692
+title: Space negotiation through the agent
+date: 2026/12/10
+source: @ottojung
+kind: requirement
+
+Valuations may explain why their item occupies so much space, for
+example a checkout whose rebuildable build outputs are large. The agent
+receives these explanations and may ask Janise to warn an item's owner,
+opening a negotiation about its footprint.
+
 $id-6628401066299622
 title: Self-damage is an accepted risk
 date: 2026/12/10
