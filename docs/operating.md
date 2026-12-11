@@ -179,11 +179,12 @@ their whole process group is killed.
   limit. If it abstains, collection on that filesystem ends until the
   next wake-up; other filesystems remain independent.
 
-## Run the daemon
+## Run Janise
 
-`janise run` wakes at the configured interval until it is stopped. Only
-one daemon may run per registry. It logs to stdout and stderr, so let
-the service supervisor keep the logs. A systemd user unit, for example
+`janise run` performs one live wake-up and exits. Add `--daemon` to
+repeat at the configured interval. Only one live run may use a registry at
+a time. The daemon logs to stdout and stderr, so let the service supervisor
+keep the logs. A systemd user unit, for example
 `~/.config/systemd/user/janise.service`:
 
 ```ini
@@ -191,7 +192,7 @@ the service supervisor keep the logs. A systemd user unit, for example
 Description=Janise filesystem janitor
 
 [Service]
-ExecStart=%h/.local/bin/janise run
+ExecStart=%h/.local/bin/janise run --daemon
 Restart=on-failure
 
 [Install]
@@ -210,9 +211,10 @@ To see what one wake-up would do without changing anything, run
 janise run --dry
 ```
 
-It wakes up once with the current configuration and registry, prints
+It wakes up once with the current configuration and registry. Use
+`janise run --daemon --dry` for repeating previews. Each preview prints
 the available space for each filesystem and each deletion and warning as a `janise: would
-...` line, and exits. A deletion line names the path, its size, the
+...` line. A deletion line names the path, its size, the
 pressure, and the permanent loss and recovery time of the valuation
 that applies to it. Under light pressure it reports when the daemon
 would consult an agent, but does not execute it; the forecast uses

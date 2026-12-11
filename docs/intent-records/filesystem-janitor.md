@@ -454,3 +454,13 @@ bins and remove a record when its bin is confirmed absent, including when
 creation was interrupted. Retain records for recoverable cleanup failures.
 Never adopt unrelated directories or remove data on replacement mounts as
 bin contents. Dry runs leave bins and their records unchanged.
+
+$id-9695726030377343
+title: One wake-up unless daemon mode is requested
+date: 2026/12/11
+source: @ottojung
+kind: requirement
+
+`janise run` performs one wake-up and exits. `--daemon` repeats wake-ups
+at the configured interval. `--dry` is independent of `--daemon` and
+previews each wake-up without making changes.

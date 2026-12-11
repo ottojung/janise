@@ -65,8 +65,7 @@ of a registration whose path Janise deleted, and are null otherwise.
 SQLite is embedded through rusqlite with its bundled SQLite build. The
 registry is not edited manually.
 
-Commands: `janise init`, `janise run` (with optional `--dry`, see Dry
-run), `janise register --path PATH --valuation MODULE`
+Commands: `janise init`, `janise run [--daemon] [--dry]`, `janise register --path PATH --valuation MODULE`
 (with optional `--notification-script`, `--warning-script`, `--metadata`),
 `janise unregister --path PATH`, and `janise list`. Metadata is an opaque
 string. Registering the same path replaces its record and its retention
@@ -429,12 +428,14 @@ invokes the agent while in that mode. If free space rises above the
 emergency limit, return to light-mode behavior. A failed deletion is
 not retried during the same wake-up.
 
-The loop has no periodic work other than the configured wake-up, and
-does not maintain a persistent filesystem inventory or dependency graph.
+`janise run` performs one wake-up and exits. With `--daemon`, it repeats
+at the configured interval and reloads the configuration every wake-up.
+The loop maintains no persistent filesystem inventory or dependency graph.
 
 ## Dry run
 
-`janise run --dry` performs one wake-up as described above and exits.
+`janise run --dry` previews one wake-up and exits. Adding `--daemon`
+repeats the preview at the configured interval.
 It changes nothing: it deletes nothing, creates, empties or removes no
 bins, writes no warning files or notices, runs no warning, notification or agent
 hooks, keeps a failed valuation's stored module, and leaves the
