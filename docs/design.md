@@ -149,7 +149,8 @@ object from stdout:
 {
   "recovery_seconds": 3600,
   "permanent_loss": "NONE",
-  "text": "The source is committed; rebuilding restores equivalent functionality."
+  "text": "The source is committed; rebuilding restores equivalent functionality.",
+  "why_so_much_space": "target/ holds Rust build outputs for three toolchains; they rebuild in about 20 minutes."
 }
 ```
 
@@ -181,6 +182,12 @@ remain lost even after practical recovery?
   dependencies, uncertainty, upcoming uses, and consequences. Both
   estimates are required for finite valuations; the explanation is not
   parsed into a score.
+- `why_so_much_space`: optional but encouraged explanation of what
+  occupies the item's space and why it is kept, for example large
+  rebuildable build outputs inside a valuable checkout. It is the
+  registrant's side of a space negotiation (see Agent interface). It is
+  not parsed into a score, does not affect deterministic order, and does
+  not oblige Janise to measure sizes.
 
 An equivalent replacement is sufficient: bitwise determinism is not a
 valuation criterion. A nondeterministic simulation may be replaceable
@@ -281,16 +288,41 @@ does not maintain a persistent inventory or dependency graph.
 ## Agent interface
 
 The agent receives JSON on stdin with pressure, candidate paths,
-valuations (including text) and valuation failures. Sizes and access
+effective valuations (including `text` and `why_so_much_space`), the
+registration each valuation came from, and valuation failures. Sizes and access
 times are included only if already needed and measured; omit unknown
 measurements. Do not run a size scan or read access times solely to
-populate this input.
-It returns either `{"delete": "/path"}` or `{"abstain": true}` on stdout.
+populate this input. The agent may measure whatever it needs itself
+within its time limit.
+It returns either `{"delete": "/path"}` or `{"abstain": true}` on stdout,
+optionally with a list of space negotiation warnings:
+
+```json
+{
+  "abstain": true,
+  "warn": [
+    {"path": "/workspace/skrynia", "reason": "target/ is 180 GB; register it separately as rebuildable or clean it."}
+  ]
+}
+```
+
 Janise accepts a single candidate from the current list, not arbitrary
 commands. The deterministic ordering is advisory to the agent: it may select
 any eligible finite-value candidate or abstain. It cannot select an
 infinitely valued candidate or a path outside the candidate list.
 The agent is optional and never required for progress.
+
+Space negotiation is the agent's tool for an item that is too valuable
+to delete as a whole but occupies more space than it should. Each `warn`
+entry must name a current candidate. Janise delivers it like any
+prospective warning (custom warning script of the effective
+registration, otherwise `JANISE_WARNING.md`; for a file candidate, its
+containing directory), with the agent's reason. The owner answers by
+reducing the footprint, registering the large part separately with a
+lower value, or improving `why_so_much_space`. Negotiation warnings are
+advisory: they neither delete nor protect anything, and they do not
+replace the warning for the selected deletion. Invalid entries are
+reported and skipped without invalidating the decision.
 
 ## Hook execution
 
@@ -323,7 +355,8 @@ deletion, without a mandatory grace period. Emergency deletion proceeds
 without a prospective warning. A valuation that exhausts its
 instructions also triggers the item's warning hook, with a reason
 explaining the instruction limit, the module removal outcome, and that
-the item now takes its ancestors' valuation.
+the item now takes its ancestors' valuation. Agent negotiation warnings
+are described under Agent interface.
 
 Run the custom warning script with the directory path and reason.
 Otherwise write `$DIRECTORY/JANISE_WARNING.md` with the reason.
