@@ -32,9 +32,19 @@ space_limit_emergency = "2GB"
 root = "/"
 bin = "/.janise-bin"
 valuation_instruction_limit = 1000000000
+valuation_memory_limit = "256MB"
+output_limit = "1MB"
+invocation_timeout = "30 seconds"
 agent_script = "/home/me/.local/share/janise-hooks/agent.sh"
 notification_script = "/home/me/.local/share/janise-hooks/notify.sh"
 ```
+
+`valuation_instruction_limit` bounds each valuation's metered
+WebAssembly work (wasmi fuel, roughly one unit per executed instruction).
+`valuation_memory_limit` bounds each valuation's whole process, and
+`output_limit` bounds the output Janise accepts from a valuation or the
+agent. `invocation_timeout` limits every hook, the agent and each
+valuation in wall-clock time.
 
 Sizes take the decimal units `B`, `KB`, `MB`, `GB` and `TB`. The limits
 must satisfy emergency < light < warning; they refer to space available
@@ -68,8 +78,8 @@ estimate is possible. `{"permanent_loss": "INFINITE"}` protects
 everything the registration governs unless a nested registration says
 otherwise. A valuation that fails in any way takes the valuation of its
 nearest registered ancestor. One that exceeds
-`valuation_instruction_limit` executed instructions loses its stored
-module and its owner gets a warning.
+`valuation_instruction_limit` loses its stored module and its owner gets
+a warning; exceeding the memory, output or time limit keeps the module.
 
 A Rust valuation can use the standard library to inspect the filesystem:
 
@@ -104,8 +114,8 @@ and persist after their path is deleted.
 ## Hooks
 
 Hooks are executables run directly with the root as working directory,
-the daemon's environment and a 30 second limit, after which their whole
-process group is killed.
+the daemon's environment and the `invocation_timeout` limit, after which
+their whole process group is killed.
 
 - A warning script receives the directory and the reason. Without one,
   Janise writes `JANISE_WARNING.md` into the directory.

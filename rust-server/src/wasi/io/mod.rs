@@ -12,8 +12,15 @@ pub fn link(linker: &mut Linker<State>) -> Result<(), Error> {
     linker.func_wrap(
         MODULE,
         "fd_write",
-        |mut c: Ctx, fd: i32, v: i32, n: i32, out: i32| {
-            code(fd_write(&mut c, fd, v, n).and_then(|count| write_u32(&mut c, out, count)))
+        |mut c: Ctx, fd: i32, v: i32, n: i32, out: i32| -> Result<i32, Error> {
+            let written = fd_write(&mut c, fd, v, n);
+            let limit = c.data().output;
+            if c.data().stdout.len() as u64 > limit {
+                return Err(Error::new(format!("output exceeds {limit} bytes")));
+            }
+            Ok(code(
+                written.and_then(|count| write_u32(&mut c, out, count)),
+            ))
         },
     )?;
     linker.func_wrap(

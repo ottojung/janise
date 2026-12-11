@@ -1,4 +1,4 @@
-use super::{HOOK_TIMEOUT, Invocation, run_ok};
+use super::{Config, Invocation, run_ok};
 use serde_json::Value;
 use std::path::{Path, PathBuf};
 
@@ -13,14 +13,14 @@ pub struct Answer {
     pub warn: Vec<Result<(PathBuf, String), String>>,
 }
 
-pub fn consult(script: &Path, input: &Value, cwd: &Path) -> Result<Answer, String> {
+pub fn consult(script: &Path, input: &Value, config: &Config) -> Result<Answer, String> {
     let output = run_ok(Invocation {
         program: script,
         args: Vec::new(),
         stdin: Some(input.to_string().into_bytes()),
-        cwd,
-        capture: true,
-        timeout: HOOK_TIMEOUT,
+        cwd: &config.root,
+        capture: Some(config.output_limit),
+        timeout: config.invocation_timeout,
     })?;
     let value: Value =
         serde_json::from_slice(&output).map_err(|e| format!("agent output is not JSON: {e}"))?;

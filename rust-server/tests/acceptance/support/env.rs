@@ -47,12 +47,11 @@ impl Env {
             root: self.root.clone(),
             bin: self.root.join(".bin"),
             valuation_instruction_limit: 1_000_000,
+            valuation_memory_limit: 256_000_000,
+            output_limit: 1_000_000,
+            invocation_timeout: Duration::from_secs(5),
             agent_script: None,
             notification_script: None,
         }
-    }
-
-    pub fn at(&self, relative: &str) -> PathBuf {
-        self.root.join(relative)
     }
 }

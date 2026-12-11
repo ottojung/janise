@@ -9,10 +9,9 @@ impl Session<'_> {
         let item = &self.items[index];
         let module = item.valuation_module();
         let config = self.config;
-        let limit = config.valuation_instruction_limit;
         let outcome = match module.exists() {
             false => Err(format!("{} is missing", module.display())),
-            true => match self.world.valuate(&module, &item.path, &config.root, limit) {
+            true => match self.world.valuate(&module, &item.path, config) {
                 Raw::Output(output) => valuation::parse(&output),
                 Raw::Failed(reason) => Err(reason),
                 Raw::Exhausted => Err(exhaust::exhausted(item, config)),

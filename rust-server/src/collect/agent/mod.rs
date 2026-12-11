@@ -24,7 +24,7 @@ pub fn consult(
         .filter(|(_, effective)| select::eligible(effective))
         .collect();
     let input = input::input(session, candidates, &listed, available);
-    let answer = match hooks::consult(script, &input, &config.root) {
+    let answer = match hooks::consult(script, &input, config) {
         Ok(answer) => answer,
         Err(e) => {
             eprintln!("janise: agent failed, using deterministic order: {e}");

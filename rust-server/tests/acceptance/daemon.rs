@@ -12,7 +12,9 @@ fn the_daemon_collects_from_its_configuration_and_runs_alone() {
     let config = format!(
         "wake_up_interval = \"3600 seconds\"\nspace_limit_warning = \"1000TB\"\n\
          space_limit_light = \"999TB\"\nspace_limit_emergency = \"1B\"\nroot = \"{0}\"\n\
-         bin = \"{0}/.bin\"\nvaluation_instruction_limit = 1000000\n",
+         bin = \"{0}/.bin\"\nvaluation_instruction_limit = 1000000\n\
+         valuation_memory_limit = \"256MB\"\noutput_limit = \"1MB\"\n\
+         invocation_timeout = \"30 seconds\"\n",
         env.root.display()
     );
     std::fs::write(env.paths.config_file(), config).unwrap();

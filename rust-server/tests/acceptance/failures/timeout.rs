@@ -17,7 +17,7 @@ fn a_timed_out_hook_loses_its_whole_process_group() {
         args: vec![temp.path().join("hook.sh").into()],
         stdin: None,
         cwd: temp.path(),
-        capture: true,
+        capture: Some(1000),
         timeout: Duration::from_millis(300),
     });
     assert!(result.is_err() && start.elapsed() < Duration::from_secs(3));

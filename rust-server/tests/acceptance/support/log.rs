@@ -1,7 +1,12 @@
 use super::Env;
 use janise::config::Config;
+use std::path::PathBuf;
 
 impl Env {
+    pub fn at(&self, relative: &str) -> PathBuf {
+        self.root.join(relative)
+    }
+
     /// A global notification script that logs each deleted path.
     pub fn logging(&self, config: &mut Config) {
         let log = self.temp.path().join("deleted.log");

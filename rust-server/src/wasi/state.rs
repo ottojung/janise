@@ -17,25 +17,26 @@ pub struct State {
     pub root: PathBuf,
     pub fds: Vec<Option<Handle>>,
     pub stdout: Vec<u8>,
+    pub output: u64,
     pub start: Instant,
 }
 
 impl State {
     /// Stdin is closed; descriptor 3 is the root, preopened read-only.
-    pub fn new(args: Vec<Vec<u8>>, root: PathBuf, dir: File) -> State {
+    pub fn new(args: Vec<Vec<u8>>, root: PathBuf, dir: File, output: u64) -> State {
         let fds = vec![
             None,
             Some(Handle::Stdout),
             Some(Handle::Stderr),
             Some(Handle::Dir(dir)),
         ];
-        let start = Instant::now();
         State {
             args,
             root,
             fds,
             stdout: Vec::new(),
-            start,
+            output,
+            start: Instant::now(),
         }
     }
     pub fn handle(&mut self, fd: i32) -> Result<&mut Handle, i32> {

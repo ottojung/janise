@@ -1,9 +1,8 @@
 mod measure;
 
-use super::{Raw, valuation};
+use super::{Config, Raw, valuation};
 use std::os::unix::fs::MetadataExt;
 use std::path::{Path, PathBuf};
-use std::time::Duration;
 
 /// Janise's measurements and valuation runs, replaceable in tests.
 pub trait World {
@@ -12,13 +11,12 @@ pub trait World {
     /// Access time in nanoseconds; unreadable times sort as newest.
     fn atime(&self, path: &Path) -> i128;
     fn size(&self, path: &Path) -> u64;
-    fn valuate(&self, module: &Path, path: &Path, root: &Path, limit: u64) -> Raw;
+    fn valuate(&self, module: &Path, path: &Path, config: &Config) -> Raw;
 }
 
 /// The real system. `janise` is the executable that runs valuation children.
 pub struct System {
     pub janise: PathBuf,
-    pub backstop: Duration,
 }
 
 impl World for System {
@@ -33,7 +31,7 @@ impl World for System {
     fn size(&self, path: &Path) -> u64 {
         measure::size(path)
     }
-    fn valuate(&self, module: &Path, path: &Path, root: &Path, limit: u64) -> Raw {
-        valuation::run(&self.janise, module, path, root, limit, self.backstop)
+    fn valuate(&self, module: &Path, path: &Path, config: &Config) -> Raw {
+        valuation::run(&self.janise, module, path, config)
     }
 }

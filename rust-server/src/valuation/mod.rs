@@ -2,6 +2,7 @@ mod child;
 mod describe;
 mod parse;
 
+use super::config::Config;
 use super::hooks::{Invocation, run as run_process};
 pub use child::{EXHAUSTED_EXIT, Raw, run};
 pub use describe::{describe, urgency};

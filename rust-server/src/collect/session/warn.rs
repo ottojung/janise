@@ -11,6 +11,6 @@ impl Session<'_> {
             true => candidate.path.as_path(),
             false => candidate.path.parent().unwrap_or(root),
         };
-        hooks::warn(directory, script.as_deref(), reason, root);
+        hooks::warn(directory, script.as_deref(), reason, self.config);
     }
 }

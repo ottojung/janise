@@ -7,8 +7,8 @@ pub fn exhausted(item: &Item, config: &Config) -> String {
         Err(e) => format!("deleting its stored module failed: {e}"),
     };
     let reason = format!(
-        "The valuation registered for {} exceeded the limit of {} executed \
-         WebAssembly instructions, so {removal}. Until the path is registered \
+        "The valuation registered for {} exceeded its limit of {} units of \
+         metered WebAssembly work, so {removal}. Until the path is registered \
          again, it takes the valuation of its registered ancestors.",
         item.path.display(),
         config.valuation_instruction_limit
@@ -18,6 +18,6 @@ pub fn exhausted(item: &Item, config: &Config) -> String {
         false => item.path.as_path(),
     };
     let script = item.warn_script();
-    hooks::warn(directory, script.as_deref(), &reason, &config.root);
+    hooks::warn(directory, script.as_deref(), &reason, config);
     reason
 }

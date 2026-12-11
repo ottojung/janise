@@ -1,10 +1,10 @@
 use super::usage::used;
 use super::{Env, JANISE};
 use janise::collect::{System, World};
+use janise::config::Config;
 use janise::valuation::Raw;
 use std::cell::Cell;
 use std::path::{Path, PathBuf};
-use std::time::Duration;
 
 /// The real system, except that available space is a fixed capacity minus
 /// the bytes of the files under the root. Counts expensive measurements.
@@ -20,9 +20,8 @@ pub struct Fake {
 impl Fake {
     pub fn new(env: &Env, capacity: u64) -> Fake {
         let janise = PathBuf::from(JANISE);
-        let backstop = Duration::from_secs(5);
         Fake {
-            system: System { janise, backstop },
+            system: System { janise },
             capacity,
             root: env.root.clone(),
             valuations: Cell::new(0),
@@ -44,8 +43,8 @@ impl World for Fake {
         self.sizes.set(self.sizes.get() + 1);
         self.system.size(path)
     }
-    fn valuate(&self, module: &Path, path: &Path, root: &Path, limit: u64) -> Raw {
+    fn valuate(&self, module: &Path, path: &Path, config: &Config) -> Raw {
         self.valuations.set(self.valuations.get() + 1);
-        self.system.valuate(module, path, root, limit)
+        self.system.valuate(module, path, config)
     }
 }

@@ -25,11 +25,11 @@ fn agent_failure_falls_back_and_abstention_deletes_nothing() {
     let (env, config) = light(r#"echo '{"abstain": true}'"#);
     env.wake(&Fake::new(&env, 900), &config);
     assert!(env.deleted().is_empty());
-    let failing = env.script("failing", "exit 1");
-    let config = Config {
-        agent_script: Some(failing),
-        ..config
-    };
-    env.wake(&Fake::new(&env, 900), &config);
-    assert_eq!(env.deleted(), ["a"]);
+    let oversized = r#"printf '%200s{"abstain": true}' ''"#;
+    for failing in ["exit 1", oversized] {
+        let (env, mut config) = light(failing);
+        config.output_limit = 100;
+        env.wake(&Fake::new(&env, 900), &config);
+        assert_eq!(env.deleted(), ["a"]);
+    }
 }

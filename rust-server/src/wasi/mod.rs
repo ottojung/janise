@@ -25,8 +25,9 @@ pub enum Exit {
 }
 
 /// Run `module` with `arg` as its sole argument and `root` preopened
-/// read-only, executing at most `fuel` instructions. Returns its stdout.
-pub fn run(module: &[u8], arg: &[u8], root: &Path, fuel: u64) -> (Exit, Vec<u8>) {
+/// read-only, with `fuel` units of metered work. Printing more than
+/// `output` bytes on stdout is an error. Returns its stdout.
+pub fn run(module: &[u8], arg: &[u8], root: &Path, fuel: u64, output: u64) -> (Exit, Vec<u8>) {
     let mut options = File::options();
     let dir = match options
         .read(true)
@@ -45,7 +46,7 @@ pub fn run(module: &[u8], arg: &[u8], root: &Path, fuel: u64) -> (Exit, Vec<u8>)
     config.consume_fuel(true);
     let engine = Engine::new(&config);
     let args = vec![b"valuation".to_vec(), arg.to_vec()];
-    let mut store = Store::new(&engine, State::new(args, root.to_path_buf(), dir));
+    let mut store = Store::new(&engine, State::new(args, root.to_path_buf(), dir, output));
     let exit = match engine::execute(&engine, &mut store, module, fuel) {
         Ok(()) => Exit::Code(0),
         Err(error) => match (error.i32_exit_status(), error.as_trap_code()) {

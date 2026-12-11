@@ -2,7 +2,7 @@
 
 Janise is a native Rust daemon for reclaiming space on a unified filesystem.
 It periodically measures available space, consults registered path valuations
-(instruction-bounded WebAssembly modules), warns of likely deletions, and deletes
+(fuel-metered WebAssembly modules), warns of likely deletions, and deletes
 selected filesystem items under pressure. An optional agent can advise the
 light-pressure collector and negotiate oversized items with their owners;
 emergency collection does not invoke that agent. Nested path registrations
@@ -11,7 +11,7 @@ any successful valuation in their ancestry have the lowest semantic value;
 infinite valuations exclude deletion.
 
 **Status:** alpha. The daemon, the registration CLI, read-only
-instruction-bounded WebAssembly valuations, warning and notification hooks,
+fuel-metered WebAssembly valuations, warning and notification hooks,
 the optional agent with space negotiation, and deletion through the bin are
 implemented and covered by acceptance tests on temporary directories. Janise
 has not yet been run against a live filesystem. It deletes real data: register

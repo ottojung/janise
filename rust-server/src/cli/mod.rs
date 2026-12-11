@@ -2,6 +2,7 @@ mod args;
 mod daemon;
 mod help;
 mod init;
+mod limits;
 mod list;
 mod register;
 mod unregister;
@@ -9,7 +10,6 @@ mod valuate;
 
 use super::collect::{System, wake_up};
 use super::config::{self, Paths, normalize};
-use super::hooks::HOOK_TIMEOUT;
 use super::registry::{self, Item};
 use super::valuation::EXHAUSTED_EXIT;
 use super::wasi::{self, Exit};

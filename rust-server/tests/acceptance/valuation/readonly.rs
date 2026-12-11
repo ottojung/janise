@@ -1,29 +1,27 @@
-use super::{JANISE, Temp};
+use super::{Env, JANISE};
 use janise::collect::{System, World};
 use janise::valuation::Raw;
-use std::time::Duration;
 
 const VANDAL: &str = include_str!("vandal.wat");
 
 #[test]
 fn a_valuation_cannot_modify_the_filesystem() {
-    let temp = Temp::new();
-    let root = temp.path().join("root");
+    let env = Env::new();
+    let root = &env.root;
     std::fs::create_dir_all(root.join("subdir")).unwrap();
     std::fs::write(root.join("victim"), "keep").unwrap();
     let before = std::fs::metadata(root.join("victim"))
         .unwrap()
         .modified()
         .unwrap();
-    let module = temp.path().join("vandal.wasm");
+    let module = env.temp.path().join("vandal.wasm");
     std::fs::write(&module, wat::parse_str(VANDAL).unwrap()).unwrap();
     let world = System {
         janise: JANISE.into(),
-        backstop: Duration::from_secs(5),
     };
-    let raw = world.valuate(&module, &root.join("victim"), &root, 1_000_000);
+    let raw = world.valuate(&module, &root.join("victim"), &env.config(3, 2, 1));
     assert!(matches!(raw, Raw::Output(ref out) if out == b"done"));
-    let mut names: Vec<_> = std::fs::read_dir(&root)
+    let mut names: Vec<_> = std::fs::read_dir(root)
         .unwrap()
         .flatten()
         .map(|e| e.file_name())

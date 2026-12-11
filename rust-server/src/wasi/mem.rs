@@ -15,6 +15,21 @@ fn range(at: i32, length: usize) -> Result<std::ops::Range<usize>, i32> {
     Ok(start..start.checked_add(length).ok_or(FAULT)?)
 }
 
+/// The size of the module's memory in bytes.
+pub fn size(ctx: &Ctx) -> Result<usize, i32> {
+    Ok(memory(ctx)?.data(ctx).len())
+}
+
+/// Fail unless `length` bytes at `at` lie in the module's memory.
+pub fn check(ctx: &Ctx, at: i32, length: i32) -> Result<(), i32> {
+    let end = range(at, length as u32 as usize)?.end;
+    if end <= size(ctx)? {
+        Ok(())
+    } else {
+        Err(FAULT)
+    }
+}
+
 pub fn read(ctx: &Ctx, at: i32, length: i32) -> Result<Vec<u8>, i32> {
     let data = memory(ctx)?.data(ctx);
     let bytes = data.get(range(at, length as u32 as usize)?).ok_or(FAULT)?;

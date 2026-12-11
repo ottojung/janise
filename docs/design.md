@@ -15,6 +15,9 @@ space_limit_emergency = "2GB"
 root = "/"
 bin = "/.janise-bin"
 valuation_instruction_limit = 1000000000
+valuation_memory_limit = "256MB"
+output_limit = "1MB"
+invocation_timeout = "30 seconds"
 agent_script = "/home/lubko/.local/share/janise/agent.sh"
 notification_script = "/home/lubko/.local/share/janise/notify.sh"
 ```
@@ -22,8 +25,14 @@ notification_script = "/home/lubko/.local/share/janise/notify.sh"
 Both scripts are optional. Thresholds refer to available bytes on the
 filesystem containing root. Require emergency < light < warning. GB denotes decimal gigabytes.
 `bin` must be on the filesystem containing root (see Deletion).
-`valuation_instruction_limit` counts executed WebAssembly instructions
-per valuation; the initial value is a starting point to be tuned.
+`valuation_instruction_limit` bounds each valuation's computational work,
+measured as wasmi fuel: metered WebAssembly execution, roughly but not
+exactly one unit per executed instruction. `valuation_memory_limit` bounds
+each valuation's whole child process, module memory included, and
+`output_limit` bounds the stdout Janise captures from a valuation or the
+agent. `invocation_timeout` is the wall-clock limit for every hook, the
+agent and the valuation backstop. The initial values are starting points
+to be tuned.
 
 The CLI owns the TOML registry. Example format (illustrative paths only):
 
@@ -159,9 +168,9 @@ it when missing.
 ## Valuation
 
 A valuation is a WebAssembly module targeting WASI preview 1, so that
-its work can be counted in executed instructions on any host without
-hardware performance counters. Janise runs the stored copy in an
-embedded interpreter with instruction (fuel) metering, such as wasmi,
+its work can be metered on any host without hardware performance
+counters. Janise runs the stored copy in an embedded interpreter with
+fuel metering, wasmi,
 with the registered path as its sole argument after the program name,
 the configured root preopened read-only at the same absolute path, an
 empty environment, closed stdin and no other capabilities.
@@ -236,9 +245,9 @@ not prerequisites for deletion or promises of reclaimed bytes. The script
 need not report them. Discovery may still read metadata needed to identify
 entries and respect filesystem and registration boundaries.
 
-A valuation must complete within `valuation_instruction_limit` executed
-instructions. Time spent waiting on the filesystem consumes no
-instructions, so load does not count against a valuation. When the
+A valuation must complete within `valuation_instruction_limit` units of
+fuel. Time spent waiting on the filesystem consumes no fuel, so load
+does not count against a valuation. When the
 limit is exhausted, stop the valuation, delete its stored
 `valuation.wasm`, and execute the affected item's warning hook (or
 default warning notice) explaining the limit and its consequence. Do
@@ -248,12 +257,17 @@ a failed valuation, which falls through to the ancestors. If deletion
 of the module fails, report that outcome in the warning and still treat
 the valuation as failed.
 
-A valuation blocked in a host call consumes no instructions. A
-30-second wall-clock backstop stops it; this is an ordinary failure and
-does not delete the module. Ordinary failures never delete the module.
-To make the backstop enforceable even inside a blocking host call, run
-each valuation in a child `janise` process and terminate that process
-on expiry.
+A valuation blocked in a host call consumes no fuel. The
+`invocation_timeout` wall-clock backstop stops it. Each valuation runs in
+a child `janise` process, so the backstop can terminate it even inside a
+blocking host call. The child limits its own address space to
+`valuation_memory_limit` with `RLIMIT_AS`, so module memory, host buffers
+and module compilation are all bounded; host reads never allocate more
+than the module's memory. Printing more than `output_limit` bytes traps
+the module, and the parent never captures more than that. Exceeding the
+memory or output limit, or the backstop, is an ordinary failure: it keeps
+the stored module and falls through like any other failure. Only fuel
+exhaustion deletes the module.
 
 Exclude infinitely valued candidates first. The deterministic order
 is lexicographic: items without a successful valuation anywhere in
@@ -261,8 +275,8 @@ their ancestry first, then finite items by their effective valuation's
 ascending permanent loss (NONE, MINOR, MAJOR, CRITICAL, UNKNOWN),
 ascending recovery seconds (null after finite values), older access
 time, larger size, then path. Missing module, trap, nonzero exit,
-malformed output, exhausted instructions and the wall-clock backstop
-are all failures and fall through identically. Within the lowest-value
+malformed output, exhausted fuel, the memory and output limits and the
+wall-clock backstop are all failures and fall through identically. Within the lowest-value
 group, select by path alone. The same shortcut
 applies to successfully valued items with NONE permanent loss and zero
 recovery seconds, after the default-lowest group is exhausted. Do not
@@ -375,8 +389,9 @@ runs. Read valuation and agent JSON from stdout; send diagnostics and
 other output to ordinary stdout/stderr. Do not introduce a logging
 database.
 
-Hooks have a 30-second wall-clock limit, the same as the valuation
-backstop. Start each invocation, including each valuation's child
+Hooks and the agent have the `invocation_timeout` wall-clock limit, the
+same as the valuation backstop. The agent's captured stdout is bounded by
+`output_limit`; more is an agent failure. Start each invocation, including each valuation's child
 process, in a separate process group; on timeout terminate it and its
 subprocesses, reap the child, and apply the specified failure behavior.
 Treat unavailable hooks, nonzero exits and invalid required JSON as
@@ -422,7 +437,7 @@ Acceptance tests must establish that:
 
 - Nested inheritance works at arbitrary depth, including overrides of infinity.
 - A failed valuation falls through to the nearest ancestor with a valuation, including an infinite one.
-- Exhausting the instruction limit deletes only that registration's stored module; the backstop deletes nothing.
+- Exhausting fuel deletes only that registration's stored module; the memory and output limits and the backstop are ordinary failures that delete nothing.
 - Registered scripts run from private store copies; originals are never run or deleted.
 - A valuation, including one compiled from ordinary source, reads beneath the root but cannot modify the filesystem or reach outside the root, including through symlinks.
 - Infinitely valued candidates cannot be deleted in either mode.

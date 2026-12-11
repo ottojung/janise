@@ -133,15 +133,29 @@ date: 2026/12/10
 source: @ottojung
 kind: requirement
 
-Valuations are bounded by the number of executed instructions, not by
-wall-clock time, so that slowness under load does not count against
-them. The instruction limit is configurable. A valuation that exceeds
-it must be terminated and its stored copy deleted. Execute the item's
-warning script or default warning notice with a message explaining what
-happened. Treat the resulting failed valuation identically to absence
-of registration. A valuation that blocks without exhausting its
-instructions is stopped by a wall-clock backstop; that counts as an
-ordinary failure, without deleting the valuation.
+Valuations are bounded by metered computational work (interpreter fuel,
+approximately executed instructions), not by wall-clock time, so that
+slowness under load does not count against them. The limit is
+configurable. A valuation that exceeds it must be terminated and its
+stored copy deleted. Execute the item's warning script or default warning
+notice with a message explaining what happened. Treat the resulting
+failed valuation identically to absence of registration. A valuation
+that blocks without exhausting its fuel is stopped by a wall-clock
+backstop; that counts as an ordinary failure, without deleting the
+valuation.
+
+$id-2777555455886857
+title: Bounded valuation memory and output
+date: 2026/12/11
+source: @ottojung
+kind: requirement
+
+Each valuation's memory, including the native process that runs it, and
+its output are bounded by configurable limits, and Janise never captures
+unbounded output from a valuation or the agent. Exceeding the memory or
+output limit is an ordinary failure: the stored module is kept and the
+valuation falls through to its ancestors. Resource failures are never
+treated as fuel exhaustion.
 
 $id-9408020836093692
 title: Space negotiation through the agent
@@ -223,7 +237,8 @@ date: 2026/12/10
 source: @ottojung
 kind: requirement
 
-Specify hook working directory, arguments, environment and timeouts.
+Specify hook working directory, arguments, environment and a configurable
+wall-clock timeout shared by hooks, the agent and the valuation backstop.
 Terminate timed-out invocations together with their subprocesses.
 Log to ordinary stdout/stderr, leaving persistence to the service
 supervisor.

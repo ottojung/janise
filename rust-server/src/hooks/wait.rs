@@ -1,4 +1,6 @@
-use std::process::{Child, ExitStatus, Stdio};
+use std::io::Read;
+use std::process::{Child, ChildStdout, ExitStatus, Stdio};
+use std::sync::mpsc::{Receiver, channel};
 use std::time::{Duration, Instant};
 
 /// Poll until the child exits or the deadline passes.
@@ -31,4 +33,15 @@ pub fn stdout(captured: bool) -> Stdio {
     } else {
         Stdio::inherit()
     }
+}
+
+/// Read up to one byte past `limit` from `pipe` on a thread, then close it.
+pub fn drain(pipe: Option<ChildStdout>, limit: u64) -> Receiver<Vec<u8>> {
+    let (send, receive) = channel();
+    std::thread::spawn(move || {
+        let mut output = Vec::new();
+        pipe.map(|pipe| pipe.take(limit + 1).read_to_end(&mut output));
+        send.send(output)
+    });
+    receive
 }

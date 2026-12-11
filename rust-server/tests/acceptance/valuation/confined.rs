@@ -1,10 +1,9 @@
-use super::{JANISE, Temp};
+use super::{Env, JANISE};
 use janise::collect::{System, World};
 use janise::valuation::Raw;
 use std::os::unix::fs::symlink;
 use std::path::{Path, PathBuf};
 use std::process::Command;
-use std::time::Duration;
 
 const GUEST: &str = include_str!("guest.rs");
 const REPORT: &str = "inside=ok near=ok list=ok readlink=ok far=denied absolute=denied \
@@ -26,9 +25,8 @@ fn compile(dir: &Path) -> PathBuf {
 
 #[test]
 fn a_compiled_valuation_reads_only_beneath_the_root() {
-    let temp = Temp::new();
-    let (root, outside) = (temp.path().join("root"), temp.path().join("outside"));
-    let item = root.join("item");
+    let env = Env::new();
+    let (item, outside) = (env.at("item"), env.temp.path().join("outside"));
     std::fs::create_dir_all(item.join("sub")).unwrap();
     std::fs::create_dir(&outside).unwrap();
     std::fs::write(outside.join("secret"), "secret").unwrap();
@@ -40,9 +38,9 @@ fn a_compiled_valuation_reads_only_beneath_the_root() {
     symlink("../../outside", item.join("outside")).unwrap();
     let world = System {
         janise: JANISE.into(),
-        backstop: Duration::from_secs(5),
     };
-    let raw = world.valuate(&compile(temp.path()), &item, &root, 1_000_000_000);
+    let module = compile(env.temp.path());
+    let raw = world.valuate(&module, &item, &env.config(3, 2, 1));
     assert!(matches!(raw, Raw::Output(ref out) if out == REPORT.as_bytes()));
     assert_eq!(std::fs::read_dir(&item).unwrap().count(), 6);
     assert_eq!(std::fs::read_to_string(item.join("inside")).unwrap(), "in");

@@ -7,10 +7,7 @@ pub fn run(paths: &Paths) -> Result<(), String> {
     let lock = registry::try_exclusive(&paths.daemon_lock())?;
     let _lock = lock.ok_or("another janise daemon is running for this registry")?;
     let janise = std::env::current_exe().map_err(|e| format!("cannot locate janise: {e}"))?;
-    let world = System {
-        janise,
-        backstop: super::HOOK_TIMEOUT,
-    };
+    let world = System { janise };
     let mut interval: Option<Duration> = None;
     loop {
         match config::load(&paths.config_file()) {
