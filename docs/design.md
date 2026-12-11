@@ -403,7 +403,10 @@ reducing the footprint, registering the large part separately with a
 lower value, or improving `why_so_much_space`. Negotiation warnings are
 advisory: they neither delete nor protect anything, and they do not
 replace the warning for the selected deletion. Invalid entries are
-reported and skipped without invalidating the decision.
+reported and skipped without invalidating the decision. Janise delivers
+at most one negotiation warning per path in a wake-up and silently skips
+later requests for the same path, so an agent that asks every round
+cannot keep writing warning files that collection then deletes.
 
 ## Hook execution
 

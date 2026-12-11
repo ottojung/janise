@@ -178,7 +178,9 @@ kind: requirement
 Valuations may explain why their item occupies so much space, for
 example a checkout whose rebuildable build outputs are large. The agent
 receives these explanations and may ask Janise to warn an item's owner,
-opening a negotiation about its footprint.
+opening a negotiation about its footprint. Each path receives at most one
+such warning per wake-up, so repeated requests cannot keep producing
+warning files that collection then deletes instead of making progress.
 
 $id-6628401066299622
 title: Self-damage is an accepted risk

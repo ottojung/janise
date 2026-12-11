@@ -5,6 +5,7 @@ use super::registry::encode;
 use super::session::Effective;
 use super::session::Session;
 use super::{Candidate, Choice, Valuation, hooks, select};
+use std::collections::HashSet;
 use std::path::PathBuf;
 
 /// Ask the agent under light pressure. `None` means it abstained; any
@@ -14,6 +15,7 @@ pub fn consult(
     candidates: &[Candidate],
     fallback: usize,
     available: u64,
+    asked: &mut HashSet<PathBuf>,
 ) -> Option<usize> {
     let config = session.config;
     let Some(script) = &config.agent_script else {
@@ -38,9 +40,7 @@ pub fn consult(
             .map(|l| l.0)
             .find(|&i| candidates[i].path == *path)
     };
-    for request in answer.warn {
-        negotiate::negotiate(session, candidates, &find, request);
-    }
+    negotiate::negotiate(session, candidates, &find, answer.warn, asked);
     match answer.choice {
         Choice::Abstain => None,
         Choice::Delete(path) => find(&path).or_else(|| {

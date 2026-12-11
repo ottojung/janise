@@ -138,7 +138,7 @@ their whole process group is killed.
   candidates on stdin and prints `{"delete": "/path"}` or
   `{"abstain": true}`, optionally with
   `"warn": [{"path": "/path", "reason": "..."}]` to ask owners about
-  their space. Paths in both directions use the `%XX` encoding above.
+  their space (at most once per path in a wake-up). Paths in both directions use the `%XX` encoding above.
   It is consulted only below the light limit and above the emergency
   limit. If it abstains, Janise does nothing more until the next
   wake-up.

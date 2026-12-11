@@ -11,7 +11,7 @@ use std::collections::HashSet;
 
 /// Delete one candidate at a time until available space reaches the light limit.
 pub fn collect(world: &dyn World, config: &Config, paths: &Paths) {
-    let (mut failed, mut warned) = (HashSet::new(), HashSet::new());
+    let (mut failed, mut warned, mut asked) = (HashSet::new(), HashSet::new(), HashSet::new());
     let below_light = |a: &u64| *a < config.space_limit_light;
     while let Some(available) = measure(world, config).filter(below_light) {
         let Some(items) = load(paths) else { return };
@@ -23,7 +23,7 @@ pub fn collect(world: &dyn World, config: &Config, paths: &Paths) {
         let mut choice = first;
         if available > config.space_limit_emergency {
             warn_once(&mut session, &candidates[first], available, &mut warned);
-            let agent = agent::consult(&mut session, &candidates, first, available);
+            let agent = agent::consult(&mut session, &candidates, first, available, &mut asked);
             let Some(chosen) = agent else {
                 return println!("janise: the agent abstained");
             };
