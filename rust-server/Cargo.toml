@@ -11,4 +11,5 @@ name = "source_lints"
 path = "source_lints/mod.rs"
 
 [dependencies]
+libc = "0.2.191"
 toml = "1.2.3"
