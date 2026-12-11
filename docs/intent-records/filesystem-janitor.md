@@ -5,23 +5,45 @@ source: @ottojung
 kind: requirement
 
 Janise is a native daemon operating on a configured filesystem root, with no
-container execution system. It periodically checks available space, initially
-every 300 seconds. Warning, light and emergency free-space limits are configurable,
-initially 20 GB, 10 GB and 2 GB respectively.
+container execution system. It periodically checks available space.
 
-$id-9503784152067291
-title: CLI-managed path valuation registration
+$id-0366818549622209
+title: Configurable free-space limits
 date: 2026/12/10
 source: @ottojung
 kind: requirement
 
-Paths and their valuations are registered through the Janise CLI,
-not by manually editing the registration file. Items can have optional
-notification and warning scripts and metadata. Valuations supply
-machine-readable hard estimates and are encouraged to supply explanatory
-text. Absence of any applicable registration means exactly a permanent
-loss of UNKNOWN, including for system paths. Registrations are retained after
-deletion and may name nonexistent paths.
+Warning, light and emergency free-space limits are configurable.
+
+$id-9503784152067291
+title: CLI-managed path registration
+date: 2026/12/10
+source: @ottojung
+kind: requirement
+
+Paths are registered through the Janise CLI, not by manually editing the
+registration file. A registration names a path and its valuation, and
+optionally a notification script, a warning script and metadata.
+
+$id-3573029065589462
+title: Registrations outlive their paths
+date: 2026/12/10
+source: @ottojung
+kind: requirement
+
+Registrations are retained after their path is deleted and may name
+paths that do not exist.
+
+$id-1384549279047045
+title: Valuation output
+date: 2026/12/11
+source: @ottojung
+kind: requirement
+
+Valuations supply machine-readable hard estimates and are encouraged to
+supply explanatory text. That text is also where a valuation explains
+why its item occupies so much space, for example a checkout whose
+rebuildable build outputs are large; there is no separate field for it.
 
 $id-7130090656175662
 title: Registered scripts are private copies
@@ -34,6 +56,26 @@ store. Each registration owns its copies; copies are never shared
 between registrations. Janise runs and deletes only these copies,
 never the operator's originals.
 
+$id-1365357692741979
+title: Registration runs its valuation
+date: 2026/12/11
+source: @ottojung
+kind: requirement
+
+`janise register` runs the valuation on the path during the register
+call. If the valuation fails, registration fails completely and records
+nothing.
+
+$id-4805065812257921
+title: Unknown loss and missing registrations
+date: 2026/12/11
+source: @ottojung
+kind: requirement
+
+A permanent loss of UNKNOWN is ordered above NONE and below every other
+permanent loss. A missing registration means exactly a permanent loss
+of UNKNOWN, including for system paths.
+
 $id-0390895992103999
 title: Failed valuations count as UNKNOWN
 date: 2026/12/11
@@ -42,9 +84,19 @@ kind: requirement
 
 A path whose nearest registration's valuation failed has a permanent
 loss of UNKNOWN in the deterministic order, whatever its ancestors'
-valuations, infinite ones included. A failing nested registration
-therefore loses any protection its ancestors would give. The agent may
-weigh the ancestors more carefully.
+valuations, infinite ones included, so its ancestors give it no
+protection there. The agent may weigh the ancestors more carefully.
+
+$id-0835203114797817
+title: Failed valuations are deleted and reported
+date: 2026/12/10
+source: @ottojung
+kind: requirement
+
+Every failed valuation has its stored copy deleted, which leaves that
+registration without a valuation. Janise executes the item's warning
+script or default warning notice with a message explaining what
+happened.
 
 $id-3071649825637084
 title: Optional agent under light pressure
@@ -62,7 +114,7 @@ the wake-up; the next wake-up measures again and skips the agent if
 pressure has reached emergency by then.
 
 $id-1628594072836915
-title: Iterative recursive deletion
+title: Iterative deletion
 date: 2026/12/10
 source: @ottojung
 kind: requirement
@@ -70,12 +122,26 @@ kind: requirement
 Select one item at a time, delete the selected path, check available
 space again, and reevaluate valuations as needed before selecting
 another item. Valuations can depend on the remaining filesystem state.
+
+$id-0777749426163231
+title: Deletion through a bin
+date: 2026/12/10
+source: @ottojung
+kind: requirement
+
 Deletion first moves the item into a bin on the same filesystem, so
 that it disappears from its path atomically, and then removes it from
 the bin, recursively when it is a directory. The operator configures the
-bin and Janise treats its contents as disposable. Discovery skips entries
-on other devices, but recursive deletion of a selected directory may
-cross into filesystems mounted beneath it.
+bin and Janise treats its contents as disposable.
+
+$id-4223707758291056
+title: Discovery stays on the root's filesystem
+date: 2026/12/10
+source: @ottojung
+kind: requirement
+
+Discovery skips entries on other devices, but recursive deletion of a
+selected directory may cross into filesystems mounted beneath it.
 
 $id-7940156283719406
 title: Deletion notification urgency
@@ -86,8 +152,16 @@ kind: requirement
 An optional global notification script receives deletion notifications
 with --urgency LOW for ordinary deletions and --urgency HIGH for risky
 deletions. Urgency accounts for both permanent loss and reconstruction
-cost. Registration may specify a per-item notification script and a
-warning script.
+cost.
+
+$id-1129314239559631
+title: Warning-only pressure band
+date: 2026/12/10
+source: @ottojung
+kind: requirement
+
+Between the warning and light thresholds, Janise predicts and warns
+without deleting storage candidates.
 
 $id-7294160835271904
 title: Advance warning at the threatened directory
@@ -98,18 +172,23 @@ kind: requirement
 When Janise predicts that a directory is likely to be deleted soon if
 nothing changes except disk pressure, execute its warning script. In the
 absence of a custom warning script, create a warning file inside the
-directory explaining the anticipated deletion to its owner. Default
-warnings accumulate, deduplicated: a distinct warning never overwrites
-another, and a repeated one adds nothing. Each warning message includes
-its date.
+directory explaining the anticipated deletion to its owner.
 This applies to both registered and unregistered directories, including
 system paths.
 Prospective warnings apply only to directory candidates; a predicted
 file gets none, so a warning file never draws further warnings about
-itself. Between the warning and light thresholds, predict and warn without
-deleting storage candidates. Warnings are informational, with no
-mandatory grace period. Emergency
-collection proceeds without advance warnings.
+itself. Warnings are informational, with no mandatory grace period.
+Emergency collection proceeds without advance warnings.
+
+$id-6290864100770480
+title: Default warnings accumulate without duplicates
+date: 2026/12/11
+source: @ottojung
+kind: requirement
+
+Default warning files accumulate, deduplicated: a distinct warning never
+overwrites another, and a repeated one adds nothing. Each warning
+message includes its date.
 
 $id-3659281470163825
 title: Post-deletion notice at the original path
@@ -133,9 +212,16 @@ Valuations are computational queries. They may read files, directories,
 links and file status beneath the configured root, but they cannot modify
 filesystem contents or obtain access to anything outside the root,
 including through symlinks. Ordinary incidental effects of reading, such
-as kernel-managed access times, are not modifications. Warning,
-notification and agent scripts are trusted native programs with ordinary
-process permissions and are not confined.
+as kernel-managed access times, are not modifications.
+
+$id-2160570879896905
+title: Hooks are trusted programs
+date: 2026/12/11
+source: @ottojung
+kind: requirement
+
+Warning, notification and agent scripts are trusted native programs with
+ordinary process permissions and are not confined.
 
 $id-7840180234629381
 title: Instruction-bounded valuations
@@ -146,12 +232,9 @@ kind: requirement
 Valuations are bounded by metered computational work (interpreter fuel,
 approximately executed instructions), not by wall-clock time, so that
 slowness under load does not count against them. The limit is
-configurable. A valuation that exceeds it must be terminated. A
-valuation that blocks without exhausting its fuel is stopped by a
-wall-clock backstop. Both are failures, and every failed valuation has
-its stored copy deleted, which leaves that registration without a
-valuation. Execute the item's warning script or default warning notice
-with a message explaining what happened.
+configurable. A valuation that exceeds it is terminated and has failed.
+A valuation that blocks without exhausting its fuel is stopped by a
+wall-clock backstop, which is also a failure.
 
 $id-2777555455886857
 title: Bounded valuation memory and output
@@ -162,8 +245,8 @@ kind: requirement
 Each valuation's memory, including the native process that runs it, and
 its output are bounded by configurable limits, and Janise never captures
 unbounded output from a valuation or the agent. Exceeding the memory or
-output limit is a failure like any other, so the stored module is
-deleted. Resource failures are never reported as fuel exhaustion.
+output limit is a failure like any other. Resource failures are never
+reported as fuel exhaustion.
 
 $id-9408020836093692
 title: Space negotiation through the agent
@@ -171,13 +254,11 @@ date: 2026/12/10
 source: @ottojung
 kind: requirement
 
-Valuations are encouraged to explain in their text why their item
-occupies so much space, for example a checkout whose rebuildable build
-outputs are large; there is no separate field for it. The agent
-receives these explanations and may ask Janise to warn an item's owner,
-opening a negotiation about its footprint. Each path receives at most one
-such warning per wake-up, so repeated requests cannot keep producing
-warning files that collection then deletes instead of making progress.
+The agent receives the valuations' explanations and may ask Janise to
+warn an item's owner, opening a negotiation about its footprint. Each
+path receives at most one such warning per wake-up, so repeated requests
+cannot keep producing warning files that collection then deletes
+without making progress.
 
 $id-6628401066299622
 title: Self-damage is an accepted risk
@@ -245,10 +326,10 @@ registry. Initialize the registry explicitly with `janise init`.
 An unreadable or unparseable registry must abort collection rather
 than being treated as an empty one; a readable registry with no items is
 empty. Completed registration changes take effect before the
-next deletion. Failed notification hooks must not interrupt collection.
+next deletion.
 
 $id-6318407251926384
-title: Bounded hook execution and ordinary logging
+title: Bounded hook execution
 date: 2026/12/10
 source: @ottojung
 kind: requirement
@@ -256,6 +337,14 @@ kind: requirement
 Specify hook working directory, arguments, environment and a configurable
 wall-clock timeout shared by hooks, the agent and the valuation backstop.
 Terminate timed-out invocations together with their subprocesses.
+Failed notification hooks must not interrupt collection.
+
+$id-3599393449071588
+title: Ordinary logging
+date: 2026/12/10
+source: @ottojung
+kind: requirement
+
 Log to ordinary stdout/stderr, leaving persistence to the service
 supervisor.
 
@@ -283,24 +372,3 @@ agent's input and answer, listings and diagnostics), one simple reversible
 encoding keeps readable Unicode as it is and escapes the escape character
 and every byte that is not valid UTF-8. Paths the agent names decode to
 exact candidate paths and pass the same candidate checks as any other.
-
-$id-4805065812257921
-title: Unknown loss and missing registrations
-date: 2026/12/11
-source: @ottojung
-kind: requirement
-
-A permanent loss of UNKNOWN is ordered above NONE and below every other
-permanent loss. A missing registration means exactly a permanent loss
-of UNKNOWN. A valuation that failed is deleted, so its path counts as
-UNKNOWN through this rule, whatever its ancestors' valuations.
-
-$id-1365357692741979
-title: Registration runs its valuation
-date: 2026/12/11
-source: @ottojung
-kind: requirement
-
-`janise register` runs the valuation on the path during the register
-call. If the valuation fails, registration fails completely and records
-nothing.
