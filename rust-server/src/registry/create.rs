@@ -7,7 +7,6 @@ const SCHEMA: &str = "CREATE TABLE registration (
     store BLOB NOT NULL,
     notification_script INTEGER NOT NULL,
     warning_script INTEGER NOT NULL,
-    metadata TEXT,
     idle_since INTEGER,
     observed TEXT
 );

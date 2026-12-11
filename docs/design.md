@@ -50,7 +50,6 @@ CREATE TABLE registration (
     store BLOB NOT NULL,
     notification_script INTEGER NOT NULL,
     warning_script INTEGER NOT NULL,
-    metadata TEXT,
     idle_since INTEGER,
     observed TEXT
 )
@@ -65,13 +64,13 @@ of a registration whose path Janise deleted, and are null otherwise.
 SQLite is embedded through rusqlite with its bundled SQLite build. The
 registry is not edited manually.
 
-Commands: `janise init`, `janise run [--daemon] [--dry]`, `janise register --path PATH --valuation MODULE`
-(with optional `--notification-script`, `--warning-script`, `--metadata`),
-`janise unregister --path PATH`, and `janise list`. Metadata is an opaque
-string. Registering the same path replaces its record and its retention
+Commands: `janise init`, `janise run [--daemon] [--dry]`,
+`janise register --path PATH --valuation MODULE` (with optional
+`--notification-script` and `--warning-script`), `janise unregister --path PATH`,
+and `janise list`. Registering the same path replaces its record and retention
 clock. Nonexistent paths can be registered. `janise list` prints every
-registration with its store, its scripts, its metadata and, for a
-deleted path, when its path became idle.
+registration with its store, scripts, and, for a deleted path, the time it
+became idle.
 
 `janise register` runs the copied valuation on the path once, under the
 configured limits, before recording anything, so it needs a valid

@@ -25,7 +25,7 @@ kind: requirement
 
 Paths are registered through the Janise CLI, not by manually editing the
 registry. A registration names a path and its valuation, and
-optionally a notification script, a warning script and metadata.
+optional notification and warning scripts.
 
 $id-3573029065589462
 title: Registrations may name missing paths

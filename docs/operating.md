@@ -123,7 +123,7 @@ cargo build --release --target wasm32-wasip1
 
 ```sh
 janise register --path /workspace/project --valuation project.wasm \
-    --warning-script warn.sh --notification-script notify.sh --metadata "main checkout"
+    --warning-script warn.sh --notification-script notify.sh
 janise list
 janise unregister --path /workspace/project
 ```
