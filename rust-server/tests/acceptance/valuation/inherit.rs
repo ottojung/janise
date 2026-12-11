@@ -19,7 +19,7 @@ fn nested_registrations_override_ancestors_at_any_depth() {
 #[test]
 fn failed_valuations_fall_through_to_the_nearest_valued_ancestor() {
     let env = Env::new();
-    for file in ["p/q/f", "m/n/f", "u/f"] {
+    for file in ["p/q/f", "m/n/f", "u/f", "z"] {
         env.file(file, 10);
     }
     env.register("p", &wasm::infinite(), &[]);
@@ -31,6 +31,6 @@ fn failed_valuations_fall_through_to_the_nearest_valued_ancestor() {
     config.valuation_instruction_limit = 10_000;
     env.logging(&mut config);
     env.wake(&Fake::new(&env, 0), &config);
-    assert_eq!(env.deleted(), ["u", "m/n"]);
+    assert_eq!(env.deleted(), ["u", "z", "m/n"]);
     assert!(env.at("p/q/f").exists());
 }

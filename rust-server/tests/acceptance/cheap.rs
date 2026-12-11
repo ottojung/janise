@@ -17,14 +17,14 @@ fn nothing_is_measured_above_the_warning_limit() {
 #[test]
 fn an_unregistered_candidate_needs_no_valuation_or_measurement() {
     let env = Env::new();
-    env.file("r", 10);
+    env.file("v", 10);
     env.file("u", 10);
-    env.register("r", &wasm::value("NONE", "0"), &[]);
+    env.register("v", &wasm::value("NONE", "0"), &[]);
     let world = Fake::new(&env, 1500);
     env.wake(&world, &env.config(3000, 1485, 1000));
     let counts = [&world.valuations, &world.atimes, &world.sizes].map(|c| c.get());
     assert_eq!(counts, [0, 0, 0]);
-    assert!(!env.at("u").exists() && env.at("r").exists());
+    assert!(!env.at("u").exists() && env.at("v").exists());
 }
 
 #[test]

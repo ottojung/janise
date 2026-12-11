@@ -10,6 +10,10 @@ pub struct Rank {
 }
 
 impl Rank {
+    pub fn valued(&self) -> bool {
+        self.valued
+    }
+
     /// No successful valuation, or no loss and immediate recovery: path decides.
     pub fn negligible(&self) -> bool {
         !self.valued
