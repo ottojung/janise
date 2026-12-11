@@ -19,7 +19,7 @@ pub fn step(ctx: &mut Ctx, bins: &mut Bins) -> Outcome {
     };
     let bin_paths = bins.paths();
     let mut session = Session::new(ctx.world, config, &items, dry, &mut *bins);
-    let candidates = discover(
+    let mut candidates = discover(
         &config.root,
         ctx.mounts,
         &pool.targets,
@@ -27,7 +27,7 @@ pub fn step(ctx: &mut Ctx, bins: &mut Bins) -> Outcome {
         &items,
         &ctx.skip,
     );
-    let Some(first) = select::first(&mut session, &candidates) else {
+    let Some(first) = select::first(&mut session, &mut candidates) else {
         println!(
             "janise: no eligible candidates remain on {}",
             pool.rep.display()
@@ -36,7 +36,7 @@ pub fn step(ctx: &mut Ctx, bins: &mut Bins) -> Outcome {
     };
     let chosen = super::choose::choose(
         &mut session,
-        &candidates,
+        &mut candidates,
         first,
         available,
         pool,

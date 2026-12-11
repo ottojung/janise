@@ -25,7 +25,7 @@ kind: requirement
 
 Paths are registered through the Janise CLI, not by manually editing the
 registry. A registration names a path and its valuation, and
-optionally a notification script, a warning script and metadata.
+optional notification and warning scripts.
 
 $id-3573029065589462
 title: Registrations may name missing paths
@@ -454,3 +454,26 @@ bins and remove a record when its bin is confirmed absent, including when
 creation was interrupted. Retain records for recoverable cleanup failures.
 Never adopt unrelated directories or remove data on replacement mounts as
 bin contents. Dry runs leave bins and their records unchanged.
+
+$id-9695726030377343
+title: One wake-up unless daemon mode is requested
+date: 2026/12/11
+source: @ottojung
+kind: requirement
+
+`janise run` performs one wake-up and exits. `--daemon` repeats wake-ups
+at the configured interval. `--dry` is independent of `--daemon` and
+previews each wake-up without making changes.
+
+$id-2156924630390397
+title: Valuations can propose one relative deletion target
+date: 2026/12/11
+source: @ottojung
+kind: requirement
+
+A finite valuation may provide one `subpath` relative to its input path.
+Omitting it or returning "." proposes the whole item subject to existing
+boundaries. Its recovery time and permanent loss describe only the
+proposed target. An invalid proposal is UNKNOWN for the ordinary parent
+region and does not remove any protections. Janise reevaluates after
+each live deletion, with no special cases for particular paths.

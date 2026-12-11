@@ -1,4 +1,5 @@
 mod input;
+mod listed;
 mod negotiate;
 
 use super::registry::encode;
@@ -12,7 +13,7 @@ use std::path::PathBuf;
 /// failure or invalid choice falls back to the deterministic candidate.
 pub fn consult(
     session: &mut Session,
-    candidates: &[Candidate],
+    candidates: &mut [Candidate],
     fallback: usize,
     available: u64,
     available_on: &std::path::Path,
@@ -21,11 +22,7 @@ pub fn consult(
     let Some(script) = &session.config.agent_script else {
         return Some(fallback);
     };
-    let listed: Vec<(usize, Effective)> = (0..candidates.len())
-        .filter(|&i| !select::cleared(&candidates[i]))
-        .map(|i| (i, session.effective(&candidates[i])))
-        .filter(|(_, effective)| select::eligible(effective))
-        .collect();
+    let listed = listed::eligible(session, candidates);
     let input = input::input(session, candidates, &listed, available, available_on);
     let answer = match hooks::consult(script, &input, session.config) {
         Ok(answer) => answer,

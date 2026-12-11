@@ -31,8 +31,7 @@ pub fn main(args: Vec<OsString>) -> ExitCode {
         Some("register") => paths().and_then(|p| register::register(&p, rest)),
         Some("unregister") => paths().and_then(|p| unregister::unregister(&p, rest)),
         Some("list") if rest.is_empty() => paths().and_then(|p| list::list(&p)),
-        Some("run") if rest.is_empty() => paths().and_then(|p| daemon::run(&p)),
-        Some("run") if rest == ["--dry"] => paths().and_then(|p| daemon::dry(&p)),
+        Some("run") => paths().and_then(|p| daemon::run(&p, rest)),
         _ => Err(format!("unknown command\n\n{HELP}")),
     };
     match result {

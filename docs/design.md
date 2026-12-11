@@ -50,7 +50,6 @@ CREATE TABLE registration (
     store BLOB NOT NULL,
     notification_script INTEGER NOT NULL,
     warning_script INTEGER NOT NULL,
-    metadata TEXT,
     idle_since INTEGER,
     observed TEXT
 )
@@ -65,14 +64,13 @@ of a registration whose path Janise deleted, and are null otherwise.
 SQLite is embedded through rusqlite with its bundled SQLite build. The
 registry is not edited manually.
 
-Commands: `janise init`, `janise run` (with optional `--dry`, see Dry
-run), `janise register --path PATH --valuation MODULE`
-(with optional `--notification-script`, `--warning-script`, `--metadata`),
-`janise unregister --path PATH`, and `janise list`. Metadata is an opaque
-string. Registering the same path replaces its record and its retention
+Commands: `janise init`, `janise run [--daemon] [--dry]`,
+`janise register --path PATH --valuation MODULE` (with optional
+`--notification-script` and `--warning-script`), `janise unregister --path PATH`,
+and `janise list`. Registering the same path replaces its record and retention
 clock. Nonexistent paths can be registered. `janise list` prints every
-registration with its store, its scripts, its metadata and, for a
-deleted path, when its path became idle.
+registration with its store, scripts, and, for a deleted path, the time it
+became idle.
 
 `janise register` runs the copied valuation on the path once, under the
 configured limits, before recording anything, so it needs a valid
@@ -281,7 +279,21 @@ Read one JSON object from stdout:
 }
 ```
 
-The valuation answers a counterfactual: if this item were deleted now,
+A finite result can add `"subpath":"cache/obsolete"` to propose one
+descendant relative to the path Janise passed to the module. Omit
+`subpath` or use `"."` to propose the whole item, subject to the usual
+boundaries. An explicit relative proposal narrows the eligible discovery
+region; it never makes a larger region eligible.
+Only ordinary path segments are allowed, using the path encoding below
+for non-UTF-8 bytes and literal percent signs. An absolute path, an
+empty segment, a dot or parent segment inside a path, a symlink ancestor,
+or a proposal crossing a mount, another registration, or a bin is
+invalid. The ordinary parent region then ranks as UNKNOWN.
+A proposed entry that is no longer present or was already cleared is
+not selected. A live pass reevaluates after a successful deletion; a
+dry preview does not remove entries and will not repeat a proposal.
+
+The valuation answers a counterfactual: if this proposed item were deleted now,
 given everything else currently available, what would it cost to restore
 its useful information or functionality, and what useful value would
 remain lost even after practical recovery?
@@ -312,8 +324,9 @@ remain lost even after practical recovery?
   valuable checkout: this is the registrant's side of a space
   negotiation (see Agent interface). Both estimates are required for
   finite valuations; the explanation is not parsed into a score and
-  does not oblige Janise to measure sizes. There is no separate field
-  for the space explanation; other fields are ignored.
+  does not oblige Janise to measure sizes. Put all descriptive information
+  about the path in `text`, including fixed context and facts discovered at
+  runtime. Other fields are ignored.
 
 An equivalent replacement is sufficient: bitwise determinism is not a
 valuation criterion. A nondeterministic simulation may be replaceable
@@ -429,12 +442,14 @@ invokes the agent while in that mode. If free space rises above the
 emergency limit, return to light-mode behavior. A failed deletion is
 not retried during the same wake-up.
 
-The loop has no periodic work other than the configured wake-up, and
-does not maintain a persistent filesystem inventory or dependency graph.
+`janise run` performs one wake-up and exits. With `--daemon`, it repeats
+at the configured interval and reloads the configuration every wake-up.
+The loop maintains no persistent filesystem inventory or dependency graph.
 
 ## Dry run
 
-`janise run --dry` performs one wake-up as described above and exits.
+`janise run --dry` previews one wake-up and exits. Adding `--daemon`
+repeats the preview at the configured interval.
 It changes nothing: it deletes nothing, creates, empties or removes no
 bins, writes no warning files or notices, runs no warning, notification or agent
 hooks, keeps a failed valuation's stored module, and leaves the

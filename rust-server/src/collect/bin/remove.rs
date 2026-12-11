@@ -1,12 +1,5 @@
 use super::mount_id::mount_id;
-use super::registry;
-use std::path::{Path, PathBuf};
-
-/// Atomically move an item out of its path into the bin.
-pub fn move_in(path: &Path, bin: &Path) -> std::io::Result<PathBuf> {
-    let moved = bin.join(format!("{:016x}", registry::store::random()));
-    std::fs::rename(path, &moved).map(|()| moved)
-}
+use std::path::Path;
 
 /// Remove a moved entry from the bin, recursively for a directory,
 /// without ever crossing into another filesystem.

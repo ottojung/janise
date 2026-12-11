@@ -11,18 +11,13 @@ fn registered_scripts_run_from_private_store_copies() {
     env.file("d/data", 10);
     let log = env.temp.path().join("ran.log");
     let script = env.script("notify", &format!("echo \"$0\" >> '{}'", log.display()));
-    let options = [
-        "--notification-script",
-        script.to_str().unwrap(),
-        "--metadata",
-        "owner",
-    ];
+    let options = ["--notification-script", script.to_str().unwrap()];
     let module = env.register("d", &wasm::value("NONE", "0"), &options);
     let item = items(&env).remove(0);
     assert!(item.store.starts_with(env.paths.store()));
     let listing = String::from_utf8(env.janise(&["list"]).stdout).unwrap();
     assert!(listing.contains(&format!("{}\n", env.at("d").display())));
-    assert!(listing.contains("metadata: owner"));
+    assert!(listing.contains("notification script: yes"));
     env.wake(&Fake::new(&env, 0), &env.config(3000, 2000, 1000));
     assert!(!env.at("d").exists());
     let ran = std::fs::read_to_string(&log).unwrap();

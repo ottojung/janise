@@ -1,3 +1,5 @@
+mod subpaths;
+
 use super::{Env, Fake, wasm};
 
 #[test]

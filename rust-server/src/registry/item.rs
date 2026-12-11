@@ -7,7 +7,6 @@ pub struct Item {
     pub store: PathBuf,
     pub notification_script: bool,
     pub warning_script: bool,
-    pub metadata: Option<String>,
 }
 
 /// A Janise-owned bin directory. The record is committed before the

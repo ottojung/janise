@@ -5,6 +5,7 @@ mod mount_id;
 mod place;
 mod recover;
 mod remove;
+mod rename;
 mod sibling;
 
 use super::delete::Attempt;
@@ -16,7 +17,8 @@ use std::path::{Path, PathBuf};
 
 pub use place::initialize;
 pub use recover::recover;
-pub use remove::{move_in, remove};
+pub use remove::remove;
+pub use rename::move_in;
 
 /// The bin immediately beneath a mount root is `.janise-bin`; numbered
 /// variants follow when that name is taken by something Janise does not own.

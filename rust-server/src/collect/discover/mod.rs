@@ -16,6 +16,7 @@ use std::path::{Path, PathBuf};
 pub struct Candidate {
     pub path: PathBuf,
     pub directory: bool,
+    pub proposed: bool,
     /// The nearest registration governing this candidate.
     pub registration: Option<usize>,
     /// The mount containing the candidate: its bin and rename boundary.

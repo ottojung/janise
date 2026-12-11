@@ -16,7 +16,7 @@ pub fn predict(
 ) -> bool {
     let bin_paths = bins.paths();
     let mut session = Session::new(world, config, items, dry, &mut *bins);
-    let candidates = discover(
+    let mut candidates = discover(
         &config.root,
         mounts,
         &pool.targets,
@@ -25,7 +25,7 @@ pub fn predict(
         &HashSet::new(),
     );
     if let Some(index) =
-        select::first(&mut session, &candidates).filter(|&i| candidates[i].directory)
+        select::first(&mut session, &mut candidates).filter(|&i| candidates[i].directory)
     {
         let reason = forecast(&mut session, &candidates[index]);
         session.warn(&candidates[index], &reason);

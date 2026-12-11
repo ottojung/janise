@@ -28,7 +28,7 @@ pub fn attempt(
         if registry::read(database)? != session.items {
             return Ok(Attempt::Changed);
         }
-        match bin::move_in(&candidate.path, &bin) {
+        match bin::move_in(candidate, &bin) {
             Ok(entry) => moved = Some(entry),
             Err(e) => {
                 eprintln!("janise: cannot delete {path}: {e}");

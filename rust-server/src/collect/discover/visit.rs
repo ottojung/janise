@@ -19,6 +19,7 @@ pub fn visit(
         found.push(Candidate {
             path: path.to_path_buf(),
             directory: meta.is_dir(),
+            proposed: false,
             registration: nearest::nearest(scope.items, path),
             mount: mount.to_path_buf(),
             pool: scope.mounts.get(mount).map_or(0, |m| m.pool),

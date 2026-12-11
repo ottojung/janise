@@ -1,4 +1,4 @@
-use super::{Finite, Loss, Valuation};
+use super::{Finite, Loss, Valuation, target};
 use serde_json::{Map, Value};
 
 /// Parse the JSON object a valuation printed on stdout.
@@ -33,6 +33,7 @@ pub fn parse(output: &[u8]) -> Result<Valuation, String> {
         recovery_seconds,
         permanent_loss: loss,
         text,
+        target: target::parse(object.get("subpath")),
     }))
 }
 

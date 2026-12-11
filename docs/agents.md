@@ -687,12 +687,16 @@ whose `XDG_CONFIG_HOME` and `XDG_DATA_HOME` hold Janise's configuration
 and registry, and the configuration must exist.
 
 ```sh
-janise register --path /workspace/billing --valuation checkout.wasm \
-    --metadata "main checkout of the billing service"
+janise register --path /workspace/billing --valuation checkout.wasm
 ```
 
 - `--path` and `--valuation` are required. `--warning-script`,
-  `--notification-script` and `--metadata` are optional.
+  `--notification-script` is optional. Put any descriptive information
+  about the path in the valuation’s `text` field.
+- To nominate one descendant, return its relative `subpath`. Use `"."`
+  or omit it to nominate the whole item. Recovery and loss describe only
+  the nominated target. Janise checks the regular boundaries before
+  considering it for deletion.
 - Janise copies the module and scripts into its own store, so later
   changes to your files have no effect. To change anything, register the
   same path again; that replaces the old registration.

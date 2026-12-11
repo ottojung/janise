@@ -4,6 +4,8 @@ mod effective;
 mod failure;
 mod notify;
 mod outcome;
+mod scope;
+mod target;
 mod warn;
 
 use super::bin::Bins;

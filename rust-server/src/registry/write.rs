@@ -10,13 +10,12 @@ pub fn replace(registry: &Path, item: &Item) -> Result<Option<Item>, String> {
         let replaced = find(database, &item.path)?;
         database
             .execute(
-                "INSERT OR REPLACE INTO registration VALUES (?1, ?2, ?3, ?4, ?5, NULL, NULL)",
+                "INSERT OR REPLACE INTO registration VALUES (?1, ?2, ?3, ?4, NULL, NULL)",
                 params![
                     bytes(&item.path),
                     bytes(&item.store),
                     item.notification_script,
                     item.warning_script,
-                    item.metadata,
                 ],
             )
             .map_err(|e| e.to_string())?;

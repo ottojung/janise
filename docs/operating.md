@@ -90,10 +90,11 @@ JSON object on stdout:
 {"recovery_seconds": 1200, "permanent_loss": "NONE", "text": "Rebuildable with cargo build. target/ holds build outputs."}
 ```
 
-Use `text` to explain recovery, uncertainty and, for a large item, what
-takes up its space and why it is kept. Janise's agent reads it, and
-Janise copies successful finite valuations' text into prospective
-warnings and deletion notices about the registration's items.
+Put any descriptive information about the path in the valuation’s `text`
+field. Explain what takes up space, why it is kept, what recovery would
+involve, and what is uncertain. Janise’s agent reads this text, and Janise
+copies it from successful finite valuations into warnings and deletion notices.
+
 `permanent_loss` is one of `NONE`, `UNKNOWN`, `MINOR`, `MAJOR` and
 `CRITICAL`, in the order Janise deletes them; `recovery_seconds` is a nonnegative number or `null` when no
 estimate is possible. `{"permanent_loss": "INFINITE"}` protects
@@ -102,6 +103,15 @@ otherwise. A valuation that fails in any way, including by exceeding
 the instruction, memory, output or time limit, loses its stored module
 and its owner gets a warning. Its path then counts as `UNKNOWN`, whatever its
 ancestors' valuations, until it is registered again.
+
+To propose just one descendant, output a relative `subpath` along with
+the recovery time and loss rating for that descendant. For example,
+`{"subpath":"cache/obsolete","recovery_seconds":20,"permanent_loss":"NONE"}`
+proposes only `cache/obsolete`. Omit `subpath` or use `"."` to propose the
+whole item. An invalid proposal rates the normal parent region as
+`UNKNOWN`; normal mount, registration, bin, and symlink boundaries still
+apply. Janise asks the valuation again after a live deletion if more
+space is needed.
 
 A Rust valuation can use the standard library to inspect the filesystem:
 
@@ -123,7 +133,7 @@ cargo build --release --target wasm32-wasip1
 
 ```sh
 janise register --path /workspace/project --valuation project.wasm \
-    --warning-script warn.sh --notification-script notify.sh --metadata "main checkout"
+    --warning-script warn.sh --notification-script notify.sh
 janise list
 janise unregister --path /workspace/project
 ```
@@ -179,11 +189,12 @@ their whole process group is killed.
   limit. If it abstains, collection on that filesystem ends until the
   next wake-up; other filesystems remain independent.
 
-## Run the daemon
+## Run Janise
 
-`janise run` wakes at the configured interval until it is stopped. Only
-one daemon may run per registry. It logs to stdout and stderr, so let
-the service supervisor keep the logs. A systemd user unit, for example
+`janise run` performs one live wake-up and exits. Add `--daemon` to
+repeat at the configured interval. Only one live run may use a registry at
+a time. The daemon logs to stdout and stderr, so let the service supervisor
+keep the logs. A systemd user unit, for example
 `~/.config/systemd/user/janise.service`:
 
 ```ini
@@ -191,7 +202,7 @@ the service supervisor keep the logs. A systemd user unit, for example
 Description=Janise filesystem janitor
 
 [Service]
-ExecStart=%h/.local/bin/janise run
+ExecStart=%h/.local/bin/janise run --daemon
 Restart=on-failure
 
 [Install]
@@ -210,9 +221,10 @@ To see what one wake-up would do without changing anything, run
 janise run --dry
 ```
 
-It wakes up once with the current configuration and registry, prints
+It wakes up once with the current configuration and registry. Use
+`janise run --daemon --dry` for repeating previews. Each preview prints
 the available space for each filesystem and each deletion and warning as a `janise: would
-...` line, and exits. A deletion line names the path, its size, the
+...` line. A deletion line names the path, its size, the
 pressure, and the permanent loss and recovery time of the valuation
 that applies to it. Under light pressure it reports when the daemon
 would consult an agent, but does not execute it; the forecast uses

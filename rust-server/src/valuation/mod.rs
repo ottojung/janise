@@ -2,14 +2,16 @@ mod check;
 mod child;
 mod describe;
 mod parse;
+mod target;
 
 use super::config::Config;
 use super::hooks::{Invocation, run as run_process};
-use super::registry::encode;
+use super::registry::{decode, encode};
 pub use check::{check, interpret};
 pub use child::{EXHAUSTED_EXIT, Raw, run};
 pub use describe::{describe, urgency};
 pub use parse::parse;
+pub use target::Target;
 
 /// Expected residual harm after practical recovery, in ascending order:
 /// UNKNOWN is above NONE and below every known loss.
@@ -33,6 +35,7 @@ pub struct Finite {
     pub recovery_seconds: Option<f64>,
     pub permanent_loss: Loss,
     pub text: Option<String>,
+    pub target: Target,
 }
 
 /// A successful valuation's answer.
@@ -49,6 +52,7 @@ impl Valuation {
             recovery_seconds: None,
             permanent_loss: Loss::Unknown,
             text: None,
+            target: Target::Whole,
         })
     }
 }
