@@ -18,7 +18,6 @@ pub struct Config {
     pub space_limit_light: u64,
     pub space_limit_emergency: u64,
     pub root: PathBuf,
-    pub bin: PathBuf,
     pub valuation_instruction_limit: u64,
     pub valuation_memory_limit: u64,
     pub output_limit: u64,

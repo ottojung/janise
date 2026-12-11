@@ -1,3 +1,4 @@
+mod covered;
 mod dry;
 mod effective;
 mod failure;
@@ -5,6 +6,7 @@ mod notify;
 mod outcome;
 mod warn;
 
+use super::bin::Bins;
 use super::{Candidate, Config, Item, Valuation, World, encode, hooks, valuation};
 pub use dry::Dry;
 pub use effective::Effective;
@@ -17,6 +19,8 @@ pub struct Session<'a> {
     pub items: &'a [Item],
     /// Set in a dry run, which reports warnings instead of delivering them.
     pub dry: Option<&'a Dry>,
+    /// The automatic bins: recorded paths, per-mount and fallback bins.
+    pub bins: &'a mut Bins,
     outcomes: HashMap<usize, Result<Valuation, String>>,
 }
 
@@ -26,6 +30,7 @@ impl<'a> Session<'a> {
         config: &'a Config,
         items: &'a [Item],
         dry: Option<&'a Dry>,
+        bins: &'a mut Bins,
     ) -> Self {
         let outcomes = HashMap::new();
         Session {
@@ -33,6 +38,7 @@ impl<'a> Session<'a> {
             config,
             items,
             dry,
+            bins,
             outcomes,
         }
     }

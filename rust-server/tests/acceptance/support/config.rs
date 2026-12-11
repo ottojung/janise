@@ -4,7 +4,7 @@ use serde_json::json;
 use std::time::Duration;
 
 impl Env {
-    /// Limits in bytes; the bin lives inside the root.
+    /// Limits in bytes for the single test filesystem.
     pub fn config(&self, warning: u64, light: u64, emergency: u64) -> Config {
         Config {
             wake_up_interval: Duration::from_secs(1),
@@ -12,7 +12,6 @@ impl Env {
             space_limit_light: light,
             space_limit_emergency: emergency,
             root: self.root.clone(),
-            bin: self.root.join(".bin"),
             valuation_instruction_limit: 1_000_000,
             valuation_memory_limit: 256_000_000,
             output_limit: 1_000_000,
@@ -32,7 +31,6 @@ impl Env {
             "space_limit_light": "2KB",
             "space_limit_emergency": "1KB",
             "root": self.root,
-            "bin": self.root.join(".bin"),
             "valuation_instruction_limit": 1_000_000,
             "valuation_memory_limit": "64MB",
             "output_limit": "1MB",

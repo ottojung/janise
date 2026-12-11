@@ -11,10 +11,10 @@ pub struct Lock {
 pub fn try_exclusive(path: &Path) -> Result<Option<Lock>, String> {
     let file = OpenOptions::new()
         .create(true)
-        .write(true)
         .truncate(false)
+        .write(true)
         .open(path)
-        .map_err(|e| format!("cannot open lock {}: {e}", path.display()))?;
+        .map_err(|e| e.to_string())?;
     // SAFETY: flock only reads the descriptor, which `file` keeps open.
     if unsafe { libc::flock(file.as_raw_fd(), libc::LOCK_EX | libc::LOCK_NB) } == 0 {
         return Ok(Some(Lock { _file: file }));

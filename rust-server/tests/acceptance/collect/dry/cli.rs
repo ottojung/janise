@@ -14,7 +14,6 @@ pub fn run(env: &Env, warning: &str, light: &str, emergency: &str, agent: Option
         "space_limit_light": light,
         "space_limit_emergency": emergency,
         "root": env.root,
-        "bin": env.root.join(".bin"),
         "valuation_instruction_limit": 1_000_000,
         "valuation_memory_limit": "64MB",
         "output_limit": "1MB",

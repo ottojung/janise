@@ -3,6 +3,7 @@ use janise::hooks::NOTICE_FILE;
 
 mod dry;
 mod incomplete;
+mod mounts;
 mod retention;
 mod warnings;
 

@@ -10,6 +10,15 @@ pub struct Item {
     pub metadata: Option<String>,
 }
 
+/// A Janise-owned bin directory. The record is committed before the
+/// directory is created; `identity` (device, inode) is filled in right
+/// after creation and proves ownership at recovery.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Bin {
+    pub path: PathBuf,
+    pub identity: Option<(u64, u64)>,
+}
+
 impl Item {
     pub fn valuation_module(&self) -> PathBuf {
         self.store.join("valuation.wasm")

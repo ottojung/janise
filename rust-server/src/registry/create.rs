@@ -10,6 +10,11 @@ const SCHEMA: &str = "CREATE TABLE registration (
     metadata TEXT,
     idle_since INTEGER,
     observed TEXT
+);
+CREATE TABLE bin (
+    path BLOB PRIMARY KEY NOT NULL,
+    device INTEGER,
+    inode INTEGER
 )";
 
 /// Create the database with an empty registry. Returns false if it exists.
@@ -22,7 +27,7 @@ pub fn create(path: &Path) -> Result<bool, String> {
             .map_err(|e| e.to_string())?;
         let missing = tables == 0;
         if missing {
-            database.execute(SCHEMA, []).map_err(|e| e.to_string())?;
+            database.execute_batch(SCHEMA).map_err(|e| e.to_string())?;
         }
         Ok(missing)
     });

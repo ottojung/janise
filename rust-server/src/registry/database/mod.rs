@@ -1,3 +1,5 @@
+mod lock;
+pub use lock::{Lock, try_exclusive};
 use rusqlite::{Connection, OpenFlags, TransactionBehavior};
 use std::path::Path;
 use std::time::Duration;
@@ -18,8 +20,7 @@ pub fn exclusively<T>(
     path: &Path,
     work: impl FnOnce(&Connection) -> Result<T, String>,
 ) -> Result<T, String> {
-    let result = exclusively_on(&mut open(path)?, work);
-    result.map_err(|e| format!("registry {}: {e}", path.display()))
+    exclusively_on(&mut open(path)?, work).map_err(|e| format!("registry {}: {e}", path.display()))
 }
 
 pub fn exclusively_on<T>(
@@ -35,9 +36,10 @@ pub fn exclusively_on<T>(
 }
 
 pub fn connect(path: &Path, flags: OpenFlags) -> Result<Connection, String> {
-    let opened = Connection::open_with_flags(path, flags);
-    let connection = opened.map_err(|e| format!("cannot open {}: {e}", path.display()))?;
-    let wait = Duration::from_millis(i32::MAX as u64);
-    connection.busy_timeout(wait).map_err(|e| e.to_string())?;
+    let connection = Connection::open_with_flags(path, flags)
+        .map_err(|e| format!("cannot open {}: {e}", path.display()))?;
+    connection
+        .busy_timeout(Duration::from_millis(i32::MAX as u64))
+        .map_err(|e| e.to_string())?;
     Ok(connection)
 }

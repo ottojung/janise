@@ -1,0 +1,25 @@
+use super::{Candidate, Config, Session, encode};
+
+pub fn forecast(session: &mut Session, candidate: &Candidate) -> String {
+    let config = session.config;
+    let valuation = session.effective(candidate).describe(session.items);
+    format!(
+        "Janise may delete {} soon if free space on {} stays low: it is below \
+         {} bytes, and Janise deletes below {} bytes. {valuation}",
+        encode(&candidate.path),
+        candidate.mount.display(),
+        config.space_limit_warning,
+        config.space_limit_light,
+    )
+}
+
+/// Why a candidate was deleted under light or emergency pressure.
+pub fn deleted(config: &Config, candidate: &Candidate, now: u64, valuation: &str) -> String {
+    format!(
+        "Janise deleted {} because only {now} bytes were available on {}, \
+         below the light limit of {} bytes. {valuation}",
+        encode(&candidate.path),
+        candidate.mount.display(),
+        config.space_limit_light,
+    )
+}

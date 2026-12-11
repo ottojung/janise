@@ -20,7 +20,6 @@ pub fn parse(text: &str) -> Result<Config, String> {
         space_limit_light: size("space_limit_light")?,
         space_limit_emergency: size("space_limit_emergency")?,
         root: fields::path(table, "root")?,
-        bin: fields::path(table, "bin")?,
         valuation_instruction_limit: fields::integer(table, "valuation_instruction_limit")?,
         valuation_memory_limit: size("valuation_memory_limit")?,
         output_limit: size("output_limit")?,
