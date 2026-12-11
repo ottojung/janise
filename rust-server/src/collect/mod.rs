@@ -42,7 +42,7 @@ fn measure(world: &dyn World, config: &Config) -> Option<u64> {
 }
 
 fn load(paths: &Paths) -> Option<Vec<Item>> {
-    registry::read(&paths.registry())
+    registry::load(&paths.registry())
         .map_err(|e| eprintln!("janise: {e}; skipping collection"))
         .ok()
 }

@@ -39,7 +39,7 @@ fn failed_valuations_are_deleted_and_count_as_unknown_whatever_their_ancestors()
         notice.contains("p/q failed, so its permanent loss is UNKNOWN"),
         "{notice}"
     );
-    let items = janise::registry::read(&env.paths.registry()).unwrap();
+    let items = janise::registry::load(&env.paths.registry()).unwrap();
     let missing = items.iter().filter(|i| !i.valuation_module().exists());
     let missing: Vec<_> = missing
         .map(|i| i.path.strip_prefix(&env.root).unwrap())

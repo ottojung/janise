@@ -2,7 +2,7 @@ use super::{Paths, registry};
 use registry::encode;
 
 pub fn list(paths: &Paths) -> Result<(), String> {
-    for item in registry::read(&paths.registry())? {
+    for item in registry::load(&paths.registry())? {
         println!("{}", encode(&item.path));
         println!("  store: {}", encode(&item.store));
         if item.notification_script {

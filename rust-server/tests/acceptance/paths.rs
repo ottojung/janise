@@ -21,7 +21,7 @@ fn registry_and_listing_keep_distinct_raw_bytes() {
             .status();
         assert!(status.unwrap().success());
     }
-    let items = registry::read(&env.paths.registry()).unwrap();
+    let items = registry::load(&env.paths.registry()).unwrap();
     let stored: Vec<_> = items.iter().map(|i| i.path.clone()).collect();
     let mut expected: Vec<_> = names.iter().map(|n| env.raw(n)).collect();
     expected.sort();

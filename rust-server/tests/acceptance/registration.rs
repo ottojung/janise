@@ -2,7 +2,7 @@ use super::support::{Env, Fake, wasm};
 use janise::registry::{self, Item};
 
 fn items(env: &Env) -> Vec<Item> {
-    registry::read(&env.paths.registry()).unwrap()
+    registry::load(&env.paths.registry()).unwrap()
 }
 
 #[test]

@@ -33,6 +33,12 @@ pub fn copy_all(directory: &Path, files: &[(Option<&OsStr>, &str)]) -> Result<()
     Ok(())
 }
 
+/// Remove a store directory and everything in it.
+pub fn remove(store: &Path) -> Result<(), String> {
+    std::fs::remove_dir_all(store)
+        .map_err(|e| format!("cannot remove store {}: {e}", store.display()))
+}
+
 pub fn random() -> u64 {
     RandomState::new().hash_one(std::time::SystemTime::now())
 }

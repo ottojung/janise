@@ -19,7 +19,7 @@ impl Env {
     /// copy with `module`, as when a valuation starts failing after registration.
     pub fn register_failing(&self, relative: &str, module: &[u8]) -> PathBuf {
         let original = self.register(relative, &super::wasm::value("NONE", "0"), &[]);
-        let items = registry::read(&self.paths.registry()).unwrap();
+        let items = registry::load(&self.paths.registry()).unwrap();
         let item = items.iter().find(|i| i.path == self.at(relative)).unwrap();
         std::fs::write(item.valuation_module(), module).unwrap();
         original

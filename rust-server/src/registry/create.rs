@@ -1,0 +1,28 @@
+use super::database::{connect, exclusively_on};
+use rusqlite::OpenFlags;
+use std::path::Path;
+
+const SCHEMA: &str = "CREATE TABLE registration (
+    path BLOB PRIMARY KEY NOT NULL,
+    store BLOB NOT NULL,
+    notification_script INTEGER NOT NULL,
+    warning_script INTEGER NOT NULL,
+    metadata TEXT
+)";
+
+/// Create the database with an empty registry. Returns false if it exists.
+pub fn create(path: &Path) -> Result<bool, String> {
+    let flags = OpenFlags::SQLITE_OPEN_READ_WRITE | OpenFlags::SQLITE_OPEN_CREATE;
+    let mut connection = connect(path, flags)?;
+    let created = exclusively_on(&mut connection, |database| {
+        let tables: i64 = database
+            .query_row("SELECT count(*) FROM sqlite_schema", [], |row| row.get(0))
+            .map_err(|e| e.to_string())?;
+        let missing = tables == 0;
+        if missing {
+            database.execute(SCHEMA, []).map_err(|e| e.to_string())?;
+        }
+        Ok(missing)
+    });
+    created.map_err(|e| format!("cannot create {}: {e}", path.display()))
+}

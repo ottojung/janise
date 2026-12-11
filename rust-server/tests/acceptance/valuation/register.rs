@@ -5,7 +5,7 @@ use janise::registry;
 fn registration_fails_completely_when_its_valuation_fails() {
     let env = Env::new();
     env.register("d", &wasm::value("MINOR", "5"), &[]);
-    let items = || registry::read(&env.paths.registry()).unwrap();
+    let items = || registry::load(&env.paths.registry()).unwrap();
     let before = items();
     let broken = env.temp.path().join("broken.wasm");
     std::fs::write(&broken, wasm::broken()).unwrap();

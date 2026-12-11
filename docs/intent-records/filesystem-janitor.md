@@ -22,7 +22,7 @@ source: @ottojung
 kind: requirement
 
 Paths are registered through the Janise CLI, not by manually editing the
-registration file. A registration names a path and its valuation, and
+registry. A registration names a path and its valuation, and
 optionally a notification script, a warning script and metadata.
 
 $id-3573029065589462
@@ -33,6 +33,23 @@ kind: requirement
 
 Registrations are retained after their path is deleted and may name
 paths that do not exist.
+
+$id-2039625825726006
+title: SQLite state database
+date: 2026/12/11
+source: @ottojung
+kind: requirement
+
+Janise keeps its registrations in a SQLite state database, shared by
+the CLI and the daemon.
+
+$id-3688126159301529
+title: Registration listing
+date: 2026/12/11
+source: @ottojung
+kind: requirement
+
+The CLI lists the registrations in the state database.
 
 $id-1384549279047045
 title: Valuation output
@@ -323,7 +340,7 @@ kind: requirement
 Use XDG configuration and data locations. Reload configuration and
 registrations at every wake-up. Only one daemon may operate on a
 registry. Initialize the registry explicitly with `janise init`.
-An unreadable or unparseable registry must abort collection rather
+A registry that cannot be opened or read must abort collection rather
 than being treated as an empty one; a readable registry with no items is
 empty. Completed registration changes take effect before the
 next deletion.
@@ -367,8 +384,8 @@ source: @ottojung
 kind: requirement
 
 Janise handles every Linux path exactly, including names that are not
-valid UTF-8. Wherever a path crosses a text boundary (the registry, the
-agent's input and answer, listings and diagnostics), one simple reversible
+valid UTF-8. Wherever a path crosses a text boundary (the agent's input
+and answer, listings and diagnostics), one simple reversible
 encoding keeps readable Unicode as it is and escapes the escape character
 and every byte that is not valid UTF-8. Paths the agent names decode to
 exact candidate paths and pass the same candidate checks as any other.

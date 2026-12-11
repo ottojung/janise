@@ -1,4 +1,4 @@
-use super::unregister::{absolute, remove_store};
+use super::unregister::absolute;
 use super::{Item, Options, Paths, config, registry, valuation};
 use registry::encode;
 use std::ffi::OsString;
@@ -39,8 +39,8 @@ pub fn register(paths: &Paths, args: &[OsString]) -> Result<(), String> {
         valuation::check(&module, &item.path, &config).map_err(failed)
     });
     let written = checked.and_then(|_| {
-        let replaced = registry::replace(&paths.registry(), &paths.registry_lock(), item)?;
-        replaced.map_or(Ok(()), |old| remove_store(&old))
+        let replaced = registry::replace(&paths.registry(), &item)?;
+        replaced.map_or(Ok(()), |old| registry::store::remove(&old.store))
     });
     if written.is_err() {
         let _ = std::fs::remove_dir_all(&store);

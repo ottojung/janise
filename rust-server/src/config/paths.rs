@@ -25,10 +25,7 @@ impl Paths {
         self.config.join("config.json")
     }
     pub fn registry(&self) -> PathBuf {
-        self.data.join("registry.toml")
-    }
-    pub fn registry_lock(&self) -> PathBuf {
-        self.data.join("registry.lock")
+        self.data.join("registry.sqlite")
     }
     pub fn daemon_lock(&self) -> PathBuf {
         self.data.join("daemon.lock")

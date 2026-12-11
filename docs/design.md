@@ -40,31 +40,31 @@ agent. `invocation_timeout` is the wall-clock limit for every hook, the
 agent and the valuation backstop. The initial values are starting points
 to be tuned.
 
-The CLI owns the TOML registry. Example format (illustrative paths only):
+The CLI and the daemon share the registry, a SQLite database with one
+table:
 
-```toml
-[[item]]
-path = "/workspace/qai-repo"
-store = "/home/lubko/.local/share/janise/store/5091733618"
-
-[[item]]
-path = "/workspace/ivanka"
-store = "/home/lubko/.local/share/janise/store/8126640257"
-notification_script = true
-warning_script = true
-
-[[item]]
-path = "/home"
-store = "/home/lubko/.local/share/janise/store/3348170926"
-metadata = "/home"
+```sql
+CREATE TABLE registration (
+    path BLOB PRIMARY KEY NOT NULL,
+    store BLOB NOT NULL,
+    notification_script INTEGER NOT NULL,
+    warning_script INTEGER NOT NULL,
+    metadata TEXT
+)
 ```
+
+`path` and `store` hold the exact bytes of their paths. The two script
+columns say whether the registration has its own notification and
+warning scripts. SQLite is embedded through rusqlite with its bundled
+SQLite build. The registry is not edited manually.
 
 Commands: `janise init`, `janise run`, `janise register --path PATH --valuation MODULE`
 (with optional `--notification-script`, `--warning-script`, `--metadata`),
 `janise unregister --path PATH`, and `janise list`. Metadata is an opaque
 string. Registering the same path replaces its record. Registration
-persists after deletion. Nonexistent paths can be registered. The registry
-is not edited manually.
+persists after deletion. Nonexistent paths can be registered.
+`janise list` prints every registration with its store, its scripts and
+its metadata.
 
 `janise register` runs the copied valuation on the path once, under the
 configured limits, before recording anything, so it needs a valid
@@ -74,8 +74,8 @@ any earlier registration of the path is left as it was. A nonexistent
 path's valuation still runs; it receives the path like any other.
 
 Paths are Linux byte strings and Janise keeps them exact. Where a path
-must be text (registry `path` and `store`, the agent's JSON in both
-directions, `janise list`, reasons and diagnostics), it is written in one
+must be text (the agent's JSON in both directions, `janise list`,
+reasons and diagnostics), it is written in one
 encoding: valid UTF-8 stays as it is, `%` becomes `%25`, and every byte
 that is not part of valid UTF-8 becomes `%` followed by two uppercase
 hexadecimal digits. Decoding reverses this exactly; any other `%` is
@@ -92,22 +92,22 @@ hook, register the path again. A registration whose stored
 `valuation.wasm` is missing has no valuation.
 
 Use `$XDG_CONFIG_HOME/janise/config.json` (default `~/.config`) and
-`$XDG_DATA_HOME/janise/registry.toml` (default `~/.local/share`), with
-the store at `$XDG_DATA_HOME/janise/store/`. The registry is shared by the CLI and daemon; CLI edits replace the file
-atomically. Reload configuration and registry at each wake-up. An
-registry that cannot be read or does not parse as TOML aborts collection
-for that wake-up. A readable TOML registry with no item entries is an
-empty registry and is valid; there is no stricter schema check. `janise init` explicitly creates an empty registry if absent; it must
-never replace an existing registry. Other commands do not implicitly
-initialize it. Only one daemon may run for a given registry.
+`$XDG_DATA_HOME/janise/registry.sqlite` (default `~/.local/share`), with
+the store at `$XDG_DATA_HOME/janise/store/`. Reload configuration and
+registry at each wake-up. A registry that cannot be opened or read
+aborts collection for that wake-up. `janise init` explicitly creates the
+database with an empty registry if absent; it must never replace an
+existing registry. Other commands do not implicitly initialize it. Only
+one daemon may run for a given registry.
 
-Serialize registry modifications with the final deletion decision and
-operation using a shared registry lock protocol. Reload the registry
-before each decision and check again under the lock before deleting;
-if it changed, discard the decision and restart discovery. Hold the
-lock through the move of the selected item into the bin, but not while
-removing it from the bin or running hooks. This lets a completed
-registration affect the very next deletion.
+Every change to the registry, by the CLI or the daemon, runs in an
+immediate SQLite transaction, which excludes other writers until it
+commits; a writer waits for the one before it. Reload the registry
+before each decision, and in the transaction that deletes, check that
+it is unchanged; if it changed, discard the decision and restart
+discovery. The transaction lasts through the move of the selected item
+into the bin, but not removing it from the bin or running hooks. This
+lets a completed registration affect the very next deletion.
 
 ## Candidates and inherited valuation
 
@@ -356,7 +356,7 @@ valuation modules. Below the light limit, repeat:
    choice and use deterministic order.
 6. Under light pressure, warn the selected directory if not already
    warned in this wake-up, then delete that one candidate (see
-   Deletion) after checking the latest registry under the lock. The
+   Deletion) after checking the latest registry in its transaction. The
    decision stands even if pressure changes while that warning is
    delivered; there is no further measurement before deleting.
    Emergency mode does not wait for warnings.

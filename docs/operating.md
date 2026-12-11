@@ -60,8 +60,9 @@ other filesystems while looking for candidates, but deleting a selected
 directory also removes anything mounted beneath it.
 Paths must be absolute. The configuration is reloaded at every wake-up.
 
-Then create the empty registry under `$XDG_DATA_HOME/janise` (by default
-`~/.local/share/janise`):
+Then create the registry, a SQLite database at
+`$XDG_DATA_HOME/janise/registry.sqlite` (by default
+`~/.local/share/janise/registry.sqlite`):
 
 ```sh
 janise init
@@ -125,8 +126,9 @@ and records nothing. To change them, register the path
 again. Registrations may be nested, may name paths that do not exist yet,
 and persist after their path is deleted.
 
-Janise keeps paths exact even when they are not valid UTF-8. In the
-registry, `janise list`, the agent's JSON and log messages, `%` is written
+Janise keeps paths exact even when they are not valid UTF-8; the
+registry stores their bytes. In `janise list`, the agent's JSON and log
+messages, `%` is written
 `%25` and each byte that is not valid UTF-8 is written `%XX` in uppercase
 hexadecimal, so `caf\xE9` appears as `caf%E9`. `janise register` and
 `janise unregister` take the real path, not the encoded form.

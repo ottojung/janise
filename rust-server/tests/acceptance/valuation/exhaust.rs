@@ -17,7 +17,7 @@ fn every_failed_valuation_deletes_its_stored_module() {
     config.valuation_memory_limit = 64_000_000;
     config.output_limit = 100;
     env.wake(&Fake::new(&env, 2500), &config);
-    let items = registry::read(&env.paths.registry()).unwrap();
+    let items = registry::load(&env.paths.registry()).unwrap();
     let module = |path| items.iter().find(|i| i.path == env.at(path)).unwrap();
     for failed in ["e/f", "e/h", "e/c"] {
         assert!(!module(failed).valuation_module().exists(), "{failed}");
