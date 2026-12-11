@@ -201,16 +201,40 @@ recommendation, and validates the answer against the shortlist. The
 agent does not perform cleanup. Invalid replies, missing configuration,
 and timeouts return `{"abstain":true}`.
 
-Set `JANISE_ANTONINA_IMAGE` in Janise’s service environment to a trusted,
-locally available Podman image containing `antonina`, its configured model
-backend, `jq`, and GNU `timeout`. The example does not pull images or
-mount the host workspace, credentials, or daemon sockets. The container
-root is read-only, with temporary writable state for Antonina. All the
-context it needs comes from Janise’s candidate JSON. To use a hosted
-model, supply a restricted network with `JANISE_ANTONINA_NETWORK` and
-configure credentials inside that isolated environment; review what
-candidate paths and valuation descriptions the provider will receive
-before enabling it. Networking is off by default.
+For a normal deployment, set `JANISE_ANTONINA_IMAGE` to a trusted,
+locally available Podman image containing `antonina`, its model backend,
+`jq` and GNU `timeout`. `JANISE_ANTONINA_NETWORK` controls the container
+network and defaults to `none`. The launcher does not pull images or
+mount the host workspace or host service sockets. Its root is read-only,
+with writable temporary state for the local Antonina and OpenCode services.
+
+#### Use the free OpenCode Go models
+
+Point `agent_script` at [`antonina-go-agent.sh`](../examples/antonina-go-agent.sh),
+alongside the generic launcher and [free model list](../examples/antonina-go-models.json).
+The example uses only the listed Go models and lets Antonina skip unavailable
+ones. It does not use the operator’s normal Antonina model list or fall back
+to paid models. Free availability is set by OpenCode and can change.
+
+Supply the Go bootstrap as `antonina` on the image’s PATH; put the packaged
+Antonina release under `/opt/antonina` and provide Node.js and OpenCode in
+the image. Set `JANISE_ANTONINA_IMAGE` and a container network that can reach
+OpenCode Go, such as `JANISE_ANTONINA_NETWORK=pasta` for rootless Podman.
+On the host, the launcher reads only the existing Go login from Antonina’s
+managed OpenCode profile. Override that profile directory with
+`JANISE_ANTONINA_OPENCODE_STATE` if needed. Its single credential bundle
+is placed in a private runtime directory for this invocation, mounted
+read-only, and removed when the launcher exits. The bootstrap imports it
+into the container’s temporary OpenCode profile; it never connects to
+the host OpenCode service from the container or writes its database.
+
+The provider sees numeric pressure and candidate aliases with ratings,
+recovery estimates and coarse descriptions. Actual paths, arbitrary
+valuation text and host files are not sent. Optional
+`JANISE_ANTONINA_PROTECTED_PATH` excludes one path and its descendants
+from the advisor’s shortlist. To verify the integration without deleting
+data, run `janise run --dry --one --with-agent` and check the recommendation
+and reason in the log.
 
 ## Run Janise
 
