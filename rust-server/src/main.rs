@@ -1,19 +1,3 @@
-use std::process::ExitCode;
-
-fn main() -> ExitCode {
-    match std::env::args().nth(1).as_deref() {
-        Some("--version") => {
-            println!("janise {}", env!("CARGO_PKG_VERSION"));
-            ExitCode::SUCCESS
-        }
-        Some("--help") | Some("-h") => {
-            println!("Janise: filesystem janitor (scaffold)");
-            println!("Options: --help, --version");
-            ExitCode::SUCCESS
-        }
-        _ => {
-            eprintln!("Filesystem cleanup is not implemented yet. Use --help.");
-            ExitCode::FAILURE
-        }
-    }
+fn main() -> std::process::ExitCode {
+    janise::cli::main(std::env::args_os().skip(1).collect())
 }

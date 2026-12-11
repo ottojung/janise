@@ -1,0 +1,43 @@
+mod args;
+mod daemon;
+mod help;
+mod init;
+mod list;
+mod register;
+mod unregister;
+mod valuate;
+
+use super::collect::{System, wake_up};
+use super::config::{self, Paths, normalize};
+use super::hooks::HOOK_TIMEOUT;
+use super::registry::{self, Item};
+use super::valuation::EXHAUSTED_EXIT;
+use super::wasi::{self, Exit};
+use args::Options;
+use help::{HELP, print};
+use std::ffi::OsString;
+use std::process::ExitCode;
+
+pub fn main(args: Vec<OsString>) -> ExitCode {
+    let command = args.first().map(|a| a.to_string_lossy().into_owned());
+    let rest = args.get(1..).unwrap_or_default();
+    let paths = || Paths::from_env();
+    let result = match command.as_deref() {
+        Some("--version") => print(&format!("janise {}", env!("CARGO_PKG_VERSION"))),
+        Some("--help") | Some("-h") => print(HELP),
+        Some("valuate") => return valuate::valuate(rest),
+        Some("init") if rest.is_empty() => paths().and_then(|p| init::init(&p)),
+        Some("register") => paths().and_then(|p| register::register(&p, rest)),
+        Some("unregister") => paths().and_then(|p| unregister::unregister(&p, rest)),
+        Some("list") if rest.is_empty() => paths().and_then(|p| list::list(&p)),
+        Some("run") if rest.is_empty() => paths().and_then(|p| daemon::run(&p)),
+        _ => Err(format!("unknown command\n\n{HELP}")),
+    };
+    match result {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(e) => {
+            eprintln!("janise: {e}");
+            ExitCode::FAILURE
+        }
+    }
+}
