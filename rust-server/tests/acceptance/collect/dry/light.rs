@@ -1,30 +1,23 @@
-use super::{Env, Fake, dry, state};
-use janise::collect::dry_run;
+use super::{Env, dry, run, state};
 
 #[test]
-fn a_light_dry_run_consults_the_agent_until_the_estimate_reaches_the_light_limit() {
+fn a_light_dry_run_reports_agent_consultation_without_running_it() {
     let env = Env::new();
-    for name in ["a", "b", "c", "d"] {
-        env.file(name, 100);
-    }
-    let log = env.temp.path().join("agent.log");
-    let (root, log_path) = (env.root.display(), log.display());
-    let answer =
-        format!(r#"{{"delete":"{root}/d","warn":[{{"path":"{root}/c","reason":"too big"}}]}}"#);
+    env.file("a", 100);
+    let marker = env.root.join("agent-called");
     let agent = env.script(
         "agent",
-        &format!("cat >> '{log_path}'; echo >> '{log_path}'; echo '{answer}'"),
+        &format!("touch '{}'; echo '{{\"abstain\": true}}'", marker.display()),
     );
-    let mut config = env.config(1000, 750, 550);
-    config.agent_script = Some(agent);
     let before = state(&env);
-    dry_run(&Fake::new(&env, 1000), &config, &env.paths);
+    let output = run(&env, "1000TB", "999TB", "1B", Some(&agent));
     assert_eq!(state(&env), before);
-    let calls = std::fs::read_to_string(&log).unwrap();
-    let calls: Vec<&str> = calls.lines().collect();
-    assert_eq!(calls.len(), 2);
-    assert!(calls[0].contains(&format!("{root}/d\"")));
-    assert!(!calls[1].contains(&format!("{root}/d\"")));
+    assert!(!marker.exists());
+    assert!(output.contains("would consult an agent"), "{output}");
+    assert!(
+        output.contains(&format!("would delete {}/a (", env.root.display())),
+        "{output}"
+    );
 }
 
 #[test]

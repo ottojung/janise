@@ -18,7 +18,9 @@ pub fn collect(world: &dyn World, config: &Config, paths: &Paths, dry: Option<&D
     let (mut skip, mut warned, mut asked) = (HashSet::new(), HashSet::new(), HashSet::new());
     let below_light = |a: &u64| *a < config.space_limit_light;
     while let Some(available) = measure(world, config, dry).filter(below_light) {
-        let Some(items) = load(paths) else { return };
+        let Some(items) = load(paths, dry) else {
+            return;
+        };
         let mut session = Session::new(world, config, &items, dry);
         let candidates = discover(&config.root, &config.bin, &items, &skip);
         let Some(first) = select::first(&mut session, &candidates) else {

@@ -6,7 +6,10 @@ use super::{Config, Dry, Item, encode, hooks};
 pub fn failed(item: &Item, config: &Config, why: &str, dry: Option<&Dry>) -> String {
     let module = item.valuation_module();
     let removed = match dry {
-        Some(_) => Ok(()),
+        Some(dry) => {
+            dry.remove_module(&module);
+            Ok(())
+        }
         None => std::fs::remove_file(&module),
     };
     let removal = match removed {

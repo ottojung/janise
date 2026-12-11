@@ -13,7 +13,7 @@ impl Session<'_> {
         let item = &self.items[index];
         let module = item.valuation_module();
         let config = self.config;
-        let stored = module.exists();
+        let stored = module.exists() && !self.dry.is_some_and(|dry| dry.removed_module(&module));
         let outcome = match stored {
             false => Err(DELETED.to_string()),
             true => valuation::interpret(self.world.valuate(&module, &item.path, config), config)

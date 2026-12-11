@@ -404,9 +404,9 @@ does not maintain a persistent inventory or dependency graph.
 
 `janise run --dry` performs one wake-up as described above and exits.
 It changes nothing: it deletes nothing, moves nothing into the bin,
-writes no warning files or notices, runs no warning or notification
+writes no warning files or notices, runs no warning, notification or agent
 hooks, keeps a failed valuation's stored module, and leaves the
-registry, including retention clocks, as it is. It takes no daemon lock,
+registry, including retention clocks, as it is (opening it read-only). It takes no daemon lock,
 so it can run beside the daemon. It needs the same configuration and
 registry as the daemon.
 
@@ -418,17 +418,22 @@ at most once per dry run:
   registration whose path stayed idle for the retention period;
 - `would delete MODULE` and `would warn DIRECTORY` for a valuation that
   fails, with the reason its warning would carry;
-- `would warn DIRECTORY: REASON` for every warning Janise would
-  deliver: forecasts, the light-pressure warning of a selected
-  directory and the agent's negotiation warnings;
+- `would warn DIRECTORY: REASON` for forecasts and light-pressure
+  warnings of selected directories;
+- `would consult an agent under light pressure; using deterministic order instead`
+  if a configured agent would be consulted;
 - `would delete PATH (SIZE bytes) under light pressure` or `under
   emergency pressure`, with the available space and the limit it is
   measured against, followed by the effective valuation's description:
   its registration, permanent loss, recovery time and text.
 
 It also prints the available space it measured. Valuations run as
-usual; they are read-only. Under light pressure the agent is consulted
-as usual, and what the agent does by itself is the agent's own.
+usual; they are read-only. The agent is never executed in a dry run;
+under light pressure the report notes that it would be consulted and
+uses deterministic order. Agent choices and negotiation warnings are
+therefore not predicted. Reported retention removals are excluded from
+subsequent discovery, and a module whose failure was reported is treated
+as absent for the rest of the dry run.
 
 A dry run cannot measure the space a deletion frees, so it estimates it.
 Each reported deletion measures the candidate's apparent size (as for

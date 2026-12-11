@@ -80,7 +80,9 @@ What it does depends on where free space falls:
 
 To see what Janise would do at a wake-up now, run `janise run --dry`
 as Janise's user. It changes nothing and prints each deletion and
-warning it would make, with the reason.
+warning it would make, with the reason. It never runs the configured
+agent: under light pressure it reports that it would consult one and
+predicts deterministic choices instead.
 
 A warning is advice, not a grace period. Under light pressure the
 directory is warned and then deleted in the same wake-up. The useful

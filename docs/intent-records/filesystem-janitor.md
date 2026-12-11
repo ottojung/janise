@@ -426,4 +426,6 @@ source: @ottojung
 kind: requirement
 
 `janise run --dry` shows what Janise would delete and warn, and why,
-without changing anything.
+without changing anything. Under light pressure it reports that it would
+consult the configured agent, but never runs it; it forecasts using
+deterministic order.

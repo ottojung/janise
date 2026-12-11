@@ -13,6 +13,7 @@ use super::hooks::{self, Choice};
 use super::registry::{self, Item, encode};
 use super::valuation::{self, Loss, Raw, Valuation};
 pub use discover::{Candidate, discover};
+use retain::load;
 use session::Dry;
 use world::measure;
 pub use world::{System, World};
@@ -42,17 +43,11 @@ fn wake(world: &dyn World, config: &Config, paths: &Paths, dry: Option<&Dry>) {
     if available >= config.space_limit_warning {
         return;
     }
-    let Some(items) = load(paths) else {
+    let Some(items) = load(paths, dry) else {
         return;
     };
     match available >= config.space_limit_light {
         true => round::predict(world, config, &items, dry),
         false => round::collect(world, config, paths, dry),
     }
-}
-
-fn load(paths: &Paths) -> Option<Vec<Item>> {
-    registry::load(&paths.registry())
-        .map_err(|e| eprintln!("janise: {e}; skipping collection"))
-        .ok()
 }

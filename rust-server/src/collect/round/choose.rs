@@ -16,7 +16,18 @@ pub fn choose(
     let mut choice = first;
     if available > config.space_limit_emergency {
         warn_once(session, &candidates[first], warned);
-        let agent = agent::consult(session, candidates, first, available, asked);
+        let agent = match session.dry {
+            Some(dry) => {
+                if config.agent_script.is_some() {
+                    dry.would(
+                        "consult an agent under light pressure; using deterministic order instead"
+                            .into(),
+                    );
+                }
+                Some(first)
+            }
+            None => agent::consult(session, candidates, first, available, asked),
+        };
         let Some(chosen) = agent else {
             println!("janise: the agent abstained");
             return None;
