@@ -4,8 +4,9 @@ date: 2026/12/10
 source: @ottojung
 kind: requirement
 
-Janise is a native daemon operating on a configured filesystem root, with no
-container execution system. It periodically checks available space.
+Janise is a native daemon operating beneath one configured namespace root,
+with no container execution system. It discovers reachable filesystems and
+periodically checks their available space independently.
 
 $id-0366818549622209
 title: Configurable free-space limits
@@ -13,7 +14,8 @@ date: 2026/12/10
 source: @ottojung
 kind: requirement
 
-Warning, light and emergency free-space limits are configurable.
+Warning, light and emergency free-space limits are configurable and apply
+independently to each reachable filesystem's shared space budget.
 
 $id-9503784152067291
 title: CLI-managed path registration
@@ -146,9 +148,9 @@ threshold, Janise uses the configured agent script, if present, to evaluate what
 delete, incorporating valuation output. The agent may decide not to delete
 anything or choose a different eligible candidate from the deterministic
 ordering. Its complete or partial failure must not block Janise. At
-emergency pressure the agent is not invoked. An explicit abstention ends
-the wake-up; the next wake-up measures again and skips the agent if
-pressure has reached emergency by then.
+emergency pressure the agent is not invoked. An explicit abstention ends collection for the current filesystem in
+this wake-up; the next wake-up measures again and skips the agent if
+pressure has reached emergency by then. Other filesystems remain independent.
 
 $id-1628594072836915
 title: Iterative deletion
@@ -166,19 +168,28 @@ date: 2026/12/10
 source: @ottojung
 kind: requirement
 
-Deletion first moves the item into a bin on the same filesystem, so
-that it disappears from its path atomically, and then removes it from
-the bin, recursively when it is a directory. The operator configures the
-bin and Janise treats its contents as disposable.
+Deletion first moves the item into an automatically placed Janise-owned
+bin within the same mount, so that it disappears from its path atomically,
+and then removes it from the bin, recursively when it is a directory.
+Bin locations are not configurable. Try to initialize bins on real daemon
+startup and every real wake-up for mounts containing potentially reclaimable
+data, even without pressure. Prefer the mount root within the managed
+namespace; when unavailable, use a sibling bin next to a selected candidate.
+Never bypass the bin by deleting the candidate directly. Dry runs do not
+create, empty, or remove bins.
 
 $id-4223707758291056
-title: Discovery stays on the root's filesystem
+title: Independent filesystem budgets and mount boundaries
 date: 2026/12/10
 source: @ottojung
 kind: requirement
 
-Discovery skips entries on other devices, but recursive deletion of a
-selected directory may cross into filesystems mounted beneath it.
+Discover reachable mounts beneath the configured root. Mounts sharing a
+filesystem share a pressure and reclamation budget, without counting aliased
+data twice. Collection acts only on the pressured filesystem, never selects
+a mount point itself or a directory containing another mount, and never
+recursively deletes across mount boundaries. Inaccessible or read-only mounts
+must not block collection on other mounts.
 
 $id-7940156283719406
 title: Deletion notification urgency
@@ -321,9 +332,10 @@ valuations, and stop valuing once a candidate is established as lowest;
 this efficiency takes precedence over a single global path order among
 equally low candidates. Remeasure available space
 after deletion rather than predicting reclaimed bytes unnecessarily.
-Do not traverse the filesystem when free space meets the warning threshold or descend
-into a subtree merely to enumerate candidates when the whole subtree
-is a candidate. Avoid repeated failed deletions within a wake-up.
+Do not traverse a healthy filesystem for collection decisions or descend
+into a subtree merely to enumerate candidates when the whole subtree is a
+candidate. Mount discovery and bin eligibility checks may use the cheap
+information needed even when the filesystem is healthy. Avoid repeated failed deletions within a wake-up.
 Tests must verify that unnecessary expensive operations are skipped.
 
 $id-5839172460815397
@@ -429,3 +441,16 @@ kind: requirement
 without changing anything. Under light pressure it reports that it would
 consult the configured agent, but never runs it; it forecasts using
 deterministic order.
+
+$id-7613952874061823
+title: Durable automatic bin records
+date: 2026/12/11
+source: @ottojung
+kind: requirement
+
+Record a fresh, nonexistent bin path in SQLite and commit before creating
+the directory. At every real wake-up, clean up previously recorded owned
+bins and remove a record when its bin is confirmed absent, including when
+creation was interrupted. Retain records for recoverable cleanup failures.
+Never adopt unrelated directories or remove data on replacement mounts as
+bin contents. Dry runs leave bins and their records unchanged.

@@ -14,7 +14,6 @@ requirements. No remote execution or container infrastructure belongs here.
   "space_limit_light": "20GB",
   "space_limit_emergency": "10GB",
   "root": "/",
-  "bin": "/.janise-bin",
   "valuation_instruction_limit": 1000000000,
   "valuation_memory_limit": "32MB",
   "output_limit": "8MB",
@@ -27,11 +26,11 @@ requirements. No remote execution or container infrastructure belongs here.
 
 The configuration is a JSON object and has no defaults: every key must
 be present. A script that is not used is set to `null`. Thresholds refer
-to available bytes on the filesystem containing root. Require emergency <
+to available bytes on each reachable filesystem independently. The root
+specifies the namespace, not the pressure budget. Require emergency <
 light < warning. GB denotes decimal gigabytes. Intervals are a positive
 whole number of seconds, minutes or days, such as `300 seconds`,
 `5 minutes` or `10 days`.
-`bin` must be on the filesystem containing root (see Deletion).
 `valuation_instruction_limit` bounds each valuation's computational work,
 measured as wasmi fuel: metered WebAssembly execution, roughly but not
 exactly one unit per executed instruction. `valuation_memory_limit` bounds
@@ -42,8 +41,8 @@ agent and the valuation backstop. `deleted_path_retention` is how long a
 registration of a path Janise deleted stays once its path is idle (see
 Retention). The initial values are starting points to be tuned.
 
-The CLI and the daemon share the registry, a SQLite database with one
-table:
+The CLI and daemon share a SQLite registry containing registrations and
+records of automatic bins (see Deletion). The registration table is:
 
 ```sql
 CREATE TABLE registration (
@@ -178,15 +177,25 @@ affected path, even when its valuation failed; exceeding the
 instruction limit warns at the registered path itself. Do not fall back to an ancestor's hook when the effective
 registration does not provide one: use the default.
 
-The configured root itself is not a candidate. Discovery skips any entry
-it meets directly that lives on another device than the root, and
-symlinks are entries, not directories to traverse. Janise does not look
-inside a selected subtree for mount points: deleting a directory removes
-everything beneath it, including anything mounted there. Nested
-registrations still bound what a deletion may select.
+The configured root and reachable mount points themselves are not
+candidates. Discover mounts beneath the root, including the mount
+containing the root. Distinguish mount identity (the rename boundary)
+from filesystem identity (the shared available-space budget). Collect
+only from the filesystem currently under pressure; consider eligible
+paths across its mounts without counting aliases twice. Mountinfo root
+paths identify overlapping regions of the same filesystem; ordinary hard
+links remain distinct entries. Choose one deterministic representation
+of an overlapping region when its registrations agree. If different
+lexical registrations govern overlapping alias regions, leave that
+region alone until the operator makes the registrations consistent. Neither a mount
+point nor an ancestor containing a different mount can be selected as a
+whole; partition the ancestor into candidates outside those boundaries.
+Symlinks remain entries, not directories to traverse. Nested registrations
+bound selection across the entire namespace, including mount boundaries.
 Do not descend into a homogeneous subtree just to discover candidates:
-the subtree is already a candidate. Infinite-value subtrees with no
-nested overrides need no further exploration.
+the subtree is already a candidate. Infinite-value subtrees without
+nested overrides need no further exploration. Unavailable or read-only
+mounts do not prevent collection on other mounts.
 
 No special priority is assigned based on names such as bin or home.
 Janise is subject to the same registration rules as other applications.
@@ -202,24 +211,43 @@ directory-specific warning and notice files apply only to directories.
 
 ## Deletion
 
-Deleting an item takes two steps. First rename it into the bin under a
-fresh unique name. The rename removes the item from its path atomically,
+Deleting an item takes two steps. First rename it into an owned bin
+within the same mount under a fresh unique name. The rename removes the item from its path atomically,
 whether it is a file, a symlink or a directory tree; at that moment the
 item counts as deleted. Then remove the moved entry from the bin,
 recursively for a directory, and measure available space afterwards.
 
-A failed rename is a failed deletion: nothing has changed, and the item
-is not retried in the same wake-up. A bin on another filesystem makes
-every rename fail. After a successful rename the deletion stands even
-if removal from the bin fails partway: notify as for any deletion and
-report the removal failure. At the start of every wake-up, remove any
-leftover contents of the bin.
+A failed rename or unavailable bin is a failed deletion: the item is
+not retried in the same wake-up and must not be deleted directly. After
+a successful rename the deletion stands even if removal from the bin
+fails partway: notify as for any deletion and report the removal failure.
 
-The bin belongs to Janise. It is never a candidate, never explored
-during discovery, and never receives warnings or notices. Janise creates
-it when missing. Janise trusts the configured bin: everything in it is
-disposable, and Janise does not check its ownership, location or
-contents. Configuring it on the root's filesystem is the operator's job.
+Bin placement is automatic and deterministic, not configurable. Prefer
+a dedicated directory beneath the mount root (or the configured root
+when it is inside that mount). Even if two mounts share a filesystem,
+rename across them may fail; keep bins within the appropriate mount.
+At startup and every real wake-up, try to initialize bins for mounts
+with potentially reclaimable data, even without pressure. Skip mounts
+whose governed data are entirely infinite, accounting for nested
+registrations and changing valuations. If the preferred bin cannot be
+created, try a sibling bin in the parent of the selected candidate at
+deletion time. Reuse an appropriate owned bin when possible.
+
+Keep a durable record in the existing SQLite registry for every bin.
+Choose a nonexistent path and commit the record before creating it.
+At each real wake-up, clean up previously recorded owned bins and
+remove records only when the bin is confirmed absent, including an
+interrupted creation that left no bin. Retain records for recoverable
+cleanup failures. Never treat an unrelated directory, unavailable mount
+or replacement mount as a Janise-owned bin. The ownership mechanism
+must be simple; a record of a pending creation alone must not authorize
+recursive removal of unrelated contents.
+
+Recorded bins are never candidates, never explored during candidate
+discovery, and never receive warnings or notices. Neither candidate
+nor bin cleanup crosses mount boundaries. Recursive removal checks
+kernel mount IDs, including bind mounts that share a device number. Dry runs do not create,
+empty or remove bins and do not modify their records.
 
 ## Valuation
 
@@ -241,7 +269,7 @@ pass through: listing, reading links, file status, and opening files and
 directories for reading. Creating, removing, renaming and linking
 entries, changing timestamps, and opening for writing, creation,
 truncation or appending fail. `fd_fdstat_get` advertises only the rights
-the host supports. This requires Linux 5.6 or later.
+the host supports. This requires Linux 5.6 or later; collection additionally requires Linux 5.8 or later for statx mount IDs.
 
 Read one JSON object from stdout:
 
@@ -353,8 +381,11 @@ or historical valuation database.
 
 ## Collection loop
 
-The daemon wakes at the configured interval. Measure available space.
-At or above the warning limit, do not traverse the filesystem. At or
+The daemon wakes at the configured interval, recovers old bins and
+processes registration retention. Discover reachable mounts, measure
+available space independently per filesystem, and prepare eligible bins.
+The following pressure policy applies independently to each filesystem.
+At or above the warning limit, do not traverse it for collection decisions. At or
 above the light limit but below the warning limit, predict the next
 eligible deletion using deterministic ordering and, if it is a
 directory, warn it; a predicted file gets no prospective warning. Do not delete candidates or invoke the agent in this
@@ -367,16 +398,17 @@ valuation modules. Below the light limit, repeat:
    permanent loss and zero recovery seconds.
    When consulting the agent, supply fresh valuations for its candidates
    without eagerly measuring sizes or access times.
-2. If there are no eligible candidates, stop this wake-up.
+2. If there are no eligible candidates, stop collection on this filesystem
+   for this wake-up.
 3. Under light pressure, select the first candidate in deterministic
    order as the likely deletion if pressure persists; issue its warning
    if it is a directory. Skip prospective warnings in emergency mode.
 4. If above the emergency limit and an agent is configured, consult it.
    Otherwise use deterministic order.
-5. An explicit agent abstention ends this wake-up, even if pressure
-   reaches emergency while the agent runs. Janise sleeps for the
-   configured interval and measures again at the next wake-up, which
-   bypasses the agent if pressure is then at emergency. There is no
+5. An explicit agent abstention ends this filesystem's collection for
+   this wake-up, even if pressure reaches emergency while the agent runs.
+   Other filesystems remain independent. The next wake-up measures again
+   and bypasses the agent if pressure is then at emergency. There is no
    immediate recheck. A failed, timed-out or malformed agent response
    uses the deterministic choice. After any other agent response,
    measure free space once: at emergency pressure, disregard the agent's
@@ -398,13 +430,13 @@ emergency limit, return to light-mode behavior. A failed deletion is
 not retried during the same wake-up.
 
 The loop has no periodic work other than the configured wake-up, and
-does not maintain a persistent inventory or dependency graph.
+does not maintain a persistent filesystem inventory or dependency graph.
 
 ## Dry run
 
 `janise run --dry` performs one wake-up as described above and exits.
-It changes nothing: it deletes nothing, moves nothing into the bin,
-writes no warning files or notices, runs no warning, notification or agent
+It changes nothing: it deletes nothing, creates, empties or removes no
+bins, writes no warning files or notices, runs no warning, notification or agent
 hooks, keeps a failed valuation's stored module, and leaves the
 registry, including retention clocks, as it is (opening it read-only). It takes no daemon lock,
 so it can run beside the daemon. It needs the same configuration and
@@ -413,7 +445,7 @@ registry as the daemon.
 Instead of acting, it prints each action as a `janise: would ...` line,
 at most once per dry run:
 
-- `would remove N leftover entries from the bin`;
+- predicted cleanup of recorded bins; automatic bin creation is not performed;
 - `would remove the registration of PATH and its store` for a
   registration whose path stayed idle for the retention period;
 - `would delete MODULE` and `would warn DIRECTORY` for a valuation that
@@ -427,7 +459,8 @@ at most once per dry run:
   measured against, followed by the effective valuation's description:
   its registration, permanent loss, recovery time and text.
 
-It also prints the available space it measured. Valuations run as
+It also prints each affected filesystem and the available space measured
+on it. Valuations run as
 usual; they are read-only. The agent is never executed in a dry run;
 under light pressure the report notes that it would be consulted and
 uses deterministic order. Agent choices and negotiation warnings are
@@ -438,16 +471,19 @@ as absent for the rest of the dry run.
 A dry run cannot measure the space a deletion frees, so it estimates it.
 Each reported deletion measures the candidate's apparent size (as for
 tie-breaking, a walk of its subtree), adds it to the measured available
-space and excludes the candidate from later discovery. The dry run goes
-on until that estimate reaches the light limit or no eligible candidate
-remains. Leftover entries in the bin are not counted. Since nothing is
+space for that filesystem and excludes the candidate from later discovery.
+The dry run stops collection on each filesystem when its estimate reaches
+the light limit or no eligible candidate remains. Leftover bin entries
+are not counted; recorded bin paths may still partition the simulated
+candidate namespace. Since nothing is
 deleted, later valuations see the filesystem as it is, so a real
 wake-up may decide differently after its first deletion.
 
 ## Agent interface
 
-The agent receives JSON on stdin with pressure, candidate paths,
-effective valuations (including `text`), the
+The agent receives JSON on stdin with the current filesystem's pressure,
+the measured mount (`pressure.available_on`), its eligible candidate paths
+and their mounts (`mount`), effective valuations (including `text`), the
 effective registration (null for an unregistered item, whose valuation
 is UNKNOWN permanent loss with null recovery seconds), and the failure
 of that registration's valuation (null when it succeeded). A failed
@@ -588,11 +624,16 @@ Acceptance tests must establish that:
 - Failed deletions and hooks do not prevent progress on other candidates; timeout behavior follows the specified contract.
 - A completed registration change is observed before the next deletion.
 - A deleted path's registration stays until its path is idle for the retention period; activity at the path restarts the clock.
-- A dry run leaves the root, the registry and the stores unchanged and reports what the wake-up would delete and warn.
+- A dry run leaves the root, the registry and the stores unchanged and reports what the wake-up would delete and warn, with independent space estimates.
+- A pressured mounted filesystem can be collected while the root filesystem is healthy or read-only; shared-pool mounts count toward one budget.
+- Infinite inheritance and overrides work across mount boundaries, and no collection or bin cleanup crosses a mount boundary.
+- Automatic bin placement and sibling fallback work; healthy but potentially reclaimable mounts are prepared while fully protected mounts are skipped.
+- Bin records precede creation and survive interrupted deletion; missing bins, recoverable failures, and unrelated directories are handled without data loss.
 
-Deliberately out of scope for the alpha: revalidating filesystem
-identity, hardening store permissions, a reserved system-path allowlist,
-bin collision protection, measuring allocated instead of apparent size,
+Deliberately out of scope for the alpha: general filesystem identity
+revalidation beyond the required mount and bin ownership boundaries,
+hardening store permissions, a reserved system-path allowlist,
+measuring allocated instead of apparent size,
 and a registration prefix trie.
 
 This design is not authorization to run a janitor on a live filesystem.

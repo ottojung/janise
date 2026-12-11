@@ -34,7 +34,6 @@ do not use to `null`:
   "space_limit_light": "20GB",
   "space_limit_emergency": "10GB",
   "root": "/",
-  "bin": "/.janise-bin",
   "valuation_instruction_limit": 1000000000,
   "valuation_memory_limit": "32MB",
   "output_limit": "8MB",
@@ -58,10 +57,15 @@ Sizes take the decimal units `B`, `KB`, `MB`, `GB` and `TB`; intervals
 take a positive whole number of `seconds`, `minutes` or `days` (or
 `second`, `minute`, `day`). The limits
 must satisfy emergency < light < warning; they refer to space available
-on the filesystem containing `root`. `bin` must be on that filesystem;
-Janise treats everything in it as disposable. Janise skips entries on
-other filesystems while looking for candidates, but deleting a selected
-directory also removes anything mounted beneath it.
+on each reachable filesystem independently. The configured `root` is
+the namespace Janise manages, including mounts beneath it. Mounts
+sharing storage share a pressure budget. Overlapping aliases are not
+counted twice; use consistent registrations for aliased data, otherwise
+Janise leaves the ambiguous region alone. Bins are automatically placed
+within each required mount, with a sibling fallback if necessary; they
+are not configurable. Janise never selects a mount point or recursively
+deletes across one. Register a mount as INFINITE to protect its governed
+contents; nested registrations can override it.
 Paths must be absolute. The configuration is reloaded at every wake-up.
 
 Then create the registry, a SQLite database at
@@ -79,7 +83,7 @@ with the registered path as its only argument, the root preopened
 read-only at its own absolute path, an empty environment and closed
 stdin. It can read anything beneath the root, but no path, including a
 symlink, can lead it outside the root; absolute symlinks are not
-followed. Janise needs Linux 5.6 or later for this. It must print one
+followed. Janise needs Linux 5.8 or later for mount-aware deletion and read-only valuations. It must print one
 JSON object on stdout:
 
 ```json
@@ -172,8 +176,8 @@ their whole process group is killed.
   `"warn": [{"path": "/path", "reason": "..."}]` to ask owners about
   their space (at most once per path in a wake-up). Paths in both directions use the `%XX` encoding above.
   It is consulted only below the light limit and above the emergency
-  limit. If it abstains, Janise does nothing more until the next
-  wake-up.
+  limit. If it abstains, collection on that filesystem ends until the
+  next wake-up; other filesystems remain independent.
 
 ## Run the daemon
 
@@ -207,13 +211,14 @@ janise run --dry
 ```
 
 It wakes up once with the current configuration and registry, prints
-the available space and each deletion and warning as a `janise: would
+the available space for each filesystem and each deletion and warning as a `janise: would
 ...` line, and exits. A deletion line names the path, its size, the
 pressure, and the permanent loss and recovery time of the valuation
 that applies to it. Under light pressure it reports when the daemon
 would consult an agent, but does not execute it; the forecast uses
 deterministic order. To get past the first deletion it counts each reported
-item's size as freed, so later lines are estimates. It can run while
+item's apparent size as freed on its own filesystem, so later lines are
+estimates. It creates no bins and changes no bin records. It can run while
 the daemon runs.
 
 The daemon can delete only what its user may rename. Running it for a

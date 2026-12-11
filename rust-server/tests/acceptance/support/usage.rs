@@ -12,3 +12,28 @@ pub fn used(path: &Path) -> u64 {
         Err(_) => 0,
     }
 }
+
+use super::{Env, Fake, JANISE};
+use janise::collect::System;
+use std::cell::Cell;
+use std::path::PathBuf;
+
+impl Fake {
+    pub fn new(env: &Env, capacity: u64) -> Fake {
+        Fake {
+            system: System {
+                janise: PathBuf::from(JANISE),
+            },
+            capacity,
+            root: env.root.clone(),
+            valuations: Cell::new(0),
+            atimes: Cell::new(0),
+            sizes: Cell::new(0),
+        }
+    }
+
+    /// Valuations run, access times read and sizes measured so far.
+    pub fn counts(&self) -> [usize; 3] {
+        [&self.valuations, &self.atimes, &self.sizes].map(Cell::get)
+    }
+}

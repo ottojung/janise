@@ -15,10 +15,10 @@ pub fn consult(
     candidates: &[Candidate],
     fallback: usize,
     available: u64,
+    available_on: &std::path::Path,
     asked: &mut HashSet<PathBuf>,
 ) -> Option<usize> {
-    let config = session.config;
-    let Some(script) = &config.agent_script else {
+    let Some(script) = &session.config.agent_script else {
         return Some(fallback);
     };
     let listed: Vec<(usize, Effective)> = (0..candidates.len())
@@ -26,8 +26,8 @@ pub fn consult(
         .map(|i| (i, session.effective(&candidates[i])))
         .filter(|(_, effective)| select::eligible(effective))
         .collect();
-    let input = input::input(session, candidates, &listed, available);
-    let answer = match hooks::consult(script, &input, config) {
+    let input = input::input(session, candidates, &listed, available, available_on);
+    let answer = match hooks::consult(script, &input, session.config) {
         Ok(answer) => answer,
         Err(e) => {
             eprintln!("janise: agent failed, using deterministic order: {e}");

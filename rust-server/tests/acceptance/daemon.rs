@@ -16,7 +16,6 @@ fn the_daemon_collects_from_its_configuration_and_runs_alone() {
         "space_limit_light": "999TB",
         "space_limit_emergency": "1B",
         "root": env.root,
-        "bin": env.root.join(".bin"),
         "valuation_instruction_limit": 1_000_000,
         "valuation_memory_limit": "256MB",
         "output_limit": "1MB",

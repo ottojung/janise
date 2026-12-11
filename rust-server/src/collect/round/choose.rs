@@ -1,15 +1,17 @@
+use super::pool::Pool;
 use super::{Candidate, HashSet, Session, agent, measure, warn_once};
 use std::path::PathBuf;
 
 /// Under light pressure, warn the deterministic pick and consult the
 /// agent; at emergency pressure, take the deterministic pick. Returns the
-/// choice and the available space measured for it, or `None` when the
-/// agent abstained or pressure eased.
+/// choice and the pool's available space measured for it, or `None` when
+/// the agent abstained or pressure eased.
 pub fn choose(
     session: &mut Session,
     candidates: &[Candidate],
     first: usize,
     available: u64,
+    pool: &Pool,
     (warned, asked): (&mut HashSet<PathBuf>, &mut HashSet<PathBuf>),
 ) -> Option<(usize, u64)> {
     let config = session.config;
@@ -26,7 +28,7 @@ pub fn choose(
                 }
                 Some(first)
             }
-            None => agent::consult(session, candidates, first, available, asked),
+            None => agent::consult(session, candidates, first, available, &pool.rep, asked),
         };
         let Some(chosen) = agent else {
             println!("janise: the agent abstained");
@@ -35,7 +37,7 @@ pub fn choose(
         choice = chosen;
     }
     let below_light = |a: &u64| *a < config.space_limit_light;
-    let now = measure(session.world, config, session.dry).filter(below_light)?;
+    let now = measure(session.world, pool.id, &pool.rep, session.dry).filter(below_light)?;
     match now <= config.space_limit_emergency {
         true => choice = first,
         false => warn_once(session, &candidates[choice], warned),

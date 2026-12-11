@@ -1,47 +1,55 @@
+mod act;
 mod choose;
+mod collect;
 mod dry;
 mod forecast;
+mod pool;
+mod reasons;
+mod step;
 
+use super::agent;
+use super::bin::Bins;
 use super::delete::{Attempt, attempt};
 use super::session::{Dry, Session};
 use super::{
-    Candidate, Config, Item, Paths, World, agent, discover, encode, load, measure, select,
+    Candidate, Config, Item, Mount, Paths, World, discover, encode, load, measure, select,
 };
-pub use forecast::predict;
-use forecast::{deleted, warn_once};
+use forecast::warn_once;
 use std::collections::HashSet;
 
-/// Delete one candidate at a time until available space reaches the light
-/// limit. A dry run reports each deletion and counts the candidate's
-/// apparent size as freed.
-pub fn collect(world: &dyn World, config: &Config, paths: &Paths, dry: Option<&Dry>) {
-    let (mut skip, mut warned, mut asked) = (HashSet::new(), HashSet::new(), HashSet::new());
-    let below_light = |a: &u64| *a < config.space_limit_light;
-    while let Some(available) = measure(world, config, dry).filter(below_light) {
-        let Some(items) = load(paths, dry) else {
-            return;
+/// One wake-up across every reachable filesystem: apply the pressure
+/// thresholds to each pool independently. A dry run reports each pool's
+/// measured space.
+pub fn run(
+    world: &dyn World,
+    config: &Config,
+    paths: &Paths,
+    items: &[Item],
+    mounts: &[Mount],
+    bins: &mut Bins,
+    dry: Option<&Dry>,
+) {
+    for mut pool in pool::groups(mounts) {
+        let Some((point, available)) = pool.points.iter().find_map(|point| {
+            measure(world, pool.id, point, dry).map(|available| (point.clone(), available))
+        }) else {
+            continue;
         };
-        let mut session = Session::new(world, config, &items, dry);
-        let candidates = discover(&config.root, &config.bin, &items, &skip);
-        let Some(first) = select::first(&mut session, &candidates) else {
-            return println!("janise: no eligible candidates remain");
-        };
-        let notified = (&mut warned, &mut asked);
-        let chosen = choose::choose(&mut session, &candidates, first, available, notified);
-        let Some((choice, now)) = chosen else { return };
-        let candidate = &candidates[choice];
-        let effective = session.effective(candidate);
-        let valuation = effective.describe(&items);
-        if let Some(dry) = dry {
-            dry::delete(&session, candidate, now, &valuation, dry);
-            skip.insert(candidate.path.clone());
+        pool.rep = point;
+        if dry.is_some() {
+            println!(
+                "janise: {available} bytes are available on {}",
+                pool.rep.display()
+            );
+        }
+        if available >= config.space_limit_warning || pool.targets.is_empty() {
             continue;
         }
-        let reason = deleted(config, candidate, now, &valuation);
-        match attempt(&session, candidate, paths, &effective, &reason) {
-            Attempt::Failed => drop(skip.insert(candidate.path.clone())),
-            Attempt::Abort => return,
-            Attempt::Deleted | Attempt::Changed => {}
+        if match available >= config.space_limit_light {
+            true => forecast::predict(world, config, items, mounts, &pool, bins, dry),
+            false => collect::collect_pool(world, config, paths, mounts, &pool, bins, dry),
+        } {
+            return;
         }
     }
 }

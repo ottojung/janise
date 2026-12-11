@@ -7,6 +7,7 @@ pub fn input(
     candidates: &[Candidate],
     listed: &[(usize, Effective)],
     available: u64,
+    available_on: &std::path::Path,
 ) -> Value {
     let config = session.config;
     let items = session.items;
@@ -15,6 +16,7 @@ pub fn input(
         .map(|(index, effective)| {
             json!({
                 "path": encode(&candidates[*index].path),
+                "mount": encode(&candidates[*index].mount),
                 "directory": candidates[*index].directory,
                 "registration": effective.registration.map(|i| encode(&items[i].path)),
                 "valuation": valuation(&effective.valuation()),
@@ -25,6 +27,7 @@ pub fn input(
     json!({
         "pressure": {
             "available": available,
+            "available_on": encode(available_on),
             "space_limit_warning": config.space_limit_warning,
             "space_limit_light": config.space_limit_light,
             "space_limit_emergency": config.space_limit_emergency,

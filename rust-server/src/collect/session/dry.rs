@@ -1,12 +1,12 @@
-use std::cell::{Cell, RefCell};
-use std::collections::HashSet;
+use std::cell::RefCell;
+use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 
 /// A dry run of one wake-up: Janise reports what it would do instead of
-/// doing it, and counts what it would delete as freed.
+/// doing it, and counts what it would delete as freed, per filesystem.
 #[derive(Default)]
 pub struct Dry {
-    freed: Cell<u64>,
+    freed: RefCell<HashMap<u64, u64>>,
     said: RefCell<HashSet<String>>,
     expired: RefCell<HashSet<PathBuf>>,
     removed: RefCell<HashSet<PathBuf>>,
@@ -39,12 +39,14 @@ impl Dry {
     }
 
     /// Count the apparent size of an item the dry run would delete.
-    pub fn free(&self, bytes: u64) {
-        self.freed.set(self.freed.get().saturating_add(bytes));
+    pub fn free(&self, pool: u64, bytes: u64) {
+        let mut freed = self.freed.borrow_mut();
+        let total = freed.entry(pool).or_default();
+        *total = total.saturating_add(bytes);
     }
 
-    /// Bytes the reported deletions would free.
-    pub fn freed(&self) -> u64 {
-        self.freed.get()
+    /// Bytes the reported deletions on `pool` would free.
+    pub fn freed(&self, pool: u64) -> u64 {
+        self.freed.borrow().get(&pool).copied().unwrap_or(0)
     }
 }

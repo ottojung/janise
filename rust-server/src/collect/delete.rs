@@ -13,19 +13,22 @@ pub enum Attempt {
 /// move the candidate into the bin and start the retention clock of the
 /// registrations it removes. Then empty it from the bin and notify.
 pub fn attempt(
-    session: &Session,
+    session: &mut Session,
     candidate: &Candidate,
     paths: &Paths,
     effective: &Effective,
     reason: &str,
 ) -> Attempt {
     let path = encode(&candidate.path);
+    let Some(bin) = session.bins.for_candidate(candidate, &paths.registry()) else {
+        return Attempt::Failed;
+    };
     let mut moved = None;
     let decided = registry::exclusively(&paths.registry(), |database| {
         if registry::read(database)? != session.items {
             return Ok(Attempt::Changed);
         }
-        match bin::move_in(&candidate.path, &session.config.bin) {
+        match bin::move_in(&candidate.path, &bin) {
             Ok(entry) => moved = Some(entry),
             Err(e) => {
                 eprintln!("janise: cannot delete {path}: {e}");
@@ -36,7 +39,7 @@ pub fn attempt(
         Ok(Attempt::Deleted)
     });
     let Some(moved) = moved else {
-        return decided.unwrap_or_else(|e| abort(&e));
+        return decided.unwrap_or_else(|e| bin::abort(&e));
     };
     if let Err(e) = decided {
         eprintln!("janise: deleted {path}, but recording it failed: {e}");
@@ -47,9 +50,4 @@ pub fn attempt(
     }
     session.notify(candidate, effective, reason);
     Attempt::Deleted
-}
-
-fn abort(error: &str) -> Attempt {
-    eprintln!("janise: {error}; stopping collection until the next wake-up");
-    Attempt::Abort
 }

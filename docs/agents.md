@@ -53,15 +53,16 @@ reclaim:
 
 2. Read its configuration, a JSON file, by default
    `~/.config/janise/config.json` (or `$XDG_CONFIG_HOME/janise/config.json`).
-   Note `root` (the tree Janise manages on its filesystem),
-   `bin`, the three space limits and `wake_up_interval`.
+   Note `root` (the namespace Janise manages, including reachable mounts),
+   the three space limits and `wake_up_interval`. Bins are automatic.
 
 3. Compare free space with the limits. Janise measures the space
-   available to unprivileged users on the filesystem holding `root`,
-   which is what `df` shows as available:
+   available to unprivileged users on each reachable filesystem separately,
+   which is what `df` shows as available. Check the filesystem holding
+   your data, not just the configured root:
 
    ```sh
-   df -B1 --output=avail /    # use the configured root
+   df -B1 --output=avail /path/to/your/work
    ```
 
 4. See what is registered, if you run as the user that runs Janise
@@ -84,14 +85,16 @@ reclaim:
 
 ## How Janise chooses
 
-Janise wakes up every `wake_up_interval`, cleans the bin, processes
-registration retention and measures free space. It remeasures space
-between deletion decisions. What it does depends on where free space
-falls:
+Janise wakes up every `wake_up_interval`, recovers recorded bins,
+processes registration retention, discovers reachable mounts and measures
+free space per filesystem. Mounts sharing storage share a budget. It
+prepares bins for mounts with potentially reclaimable data and remeasures
+space between deletion decisions. The following applies independently to
+each filesystem:
 
 | Free space | What Janise does |
 | --- | --- |
-| At or above `space_limit_warning` | No candidate discovery, forecasts or collection; bin cleanup and registration retention still run. |
+| At or above `space_limit_warning` | No candidate discovery for collection, forecasts or deletion; bin housekeeping and registration retention still run. |
 | Below the warning limit, at or above `space_limit_light` | Deletes nothing. It works out what it would delete first and, if that is a directory, warns it. |
 | Below the light limit, above `space_limit_emergency` | Light pressure. Deletes one item at a time, warning each directory just before deleting it, until free space reaches the light limit again. Its own agent, if configured, may choose the item or wait. |
 | At or below the emergency limit | Emergency. Deletes in its fixed order without prospective warnings or agent consultation, until free space rises again. |
@@ -102,14 +105,14 @@ prints predicted deletions and warnings with their reasons. It runs no
 native hooks, including the configured agent: under light pressure it
 reports that it would consult one and predicts deterministic choices
 instead. Later choices estimate freed
-space from apparent sizes and valuations still read the real filesystem,
+space from apparent sizes separately per filesystem; valuations still read the real filesystem,
 so the forecast is not an exact replay.
 
 Janise discovers **candidates** beneath the root: whole subtrees that
-contain no more specific registration. It never selects the root itself
-or the bin for collection and skips entries encountered on other devices.
-Ordinary recursive deletion of a selected directory may nevertheless
-cross into filesystems mounted beneath it. A directory with a
+contain no more specific registration or mount boundary. It never selects
+the root itself, mount points or owned bins for collection. It considers
+eligible candidates on the pressured filesystem, including distinct
+mounts sharing its budget. Deletion never crosses a mount boundary. A directory with a
 registration somewhere inside it is not deleted as a whole; Janise
 looks at its children
 instead, so it can delete `/workspace/billing/target` without touching
@@ -723,6 +726,7 @@ can avoid; you can look closer. You receive JSON on stdin:
 {
   "pressure": {
     "available": 15000000000,
+    "available_on": "/workspace",
     "space_limit_warning": 50000000000,
     "space_limit_light": 20000000000,
     "space_limit_emergency": 10000000000
@@ -730,6 +734,7 @@ can avoid; you can look closer. You receive JSON on stdin:
   "candidates": [
     {
       "path": "/workspace/billing/target",
+      "mount": "/workspace",
       "directory": true,
       "registration": "/workspace/billing/target",
       "valuation": {"recovery_seconds": 1200, "permanent_loss": "NONE", "text": "Cargo build outputs of the billing service checkout..."},
@@ -737,6 +742,7 @@ can avoid; you can look closer. You receive JSON on stdin:
     },
     {
       "path": "/workspace/scratch",
+      "mount": "/workspace",
       "directory": true,
       "registration": null,
       "valuation": {"recovery_seconds": null, "permanent_loss": "UNKNOWN", "text": null},
@@ -744,6 +750,7 @@ can avoid; you can look closer. You receive JSON on stdin:
     },
     {
       "path": "/home/me/archive/photos",
+      "mount": "/home/me",
       "directory": true,
       "registration": "/home/me/archive/photos",
       "valuation": {"recovery_seconds": null, "permanent_loss": "UNKNOWN", "text": null},
@@ -751,6 +758,7 @@ can avoid; you can look closer. You receive JSON on stdin:
     },
     {
       "path": "/workspace/sweep",
+      "mount": "/workspace",
       "directory": true,
       "registration": "/workspace/sweep",
       "valuation": {"recovery_seconds": 518400, "permanent_loss": "MAJOR", "text": "Completed sweep; summary.csv and best checkpoint are needed."},
@@ -760,7 +768,9 @@ can avoid; you can look closer. You receive JSON on stdin:
 }
 ```
 
-Candidates are listed in the order Janise found them, not ranked, and
+All candidates belong to the current filesystem's pressure budget;
+`available_on` identifies the measured mount and `mount` identifies each
+candidate's rename boundary. Candidates are not ranked, and
 `INFINITE` items are left out. A `null` registration means nobody
 registered the item. `failure` is set when the item's registration has
 no working valuation; such an item is `UNKNOWN` however valuable its
@@ -785,8 +795,9 @@ or wait until the next wake-up:
 
 - `delete` must name a current candidate; anything else counts as a
   failure, and Janise uses its own choice.
-- `abstain` ends the wake-up. If pressure reaches emergency, the next
-  wake-up deletes without you.
+- `abstain` ends collection for the current filesystem in this wake-up.
+  Other filesystems remain independent. If pressure reaches emergency,
+  the next wake-up deletes without you on that filesystem.
 - `warn` entries are optional with either answer and must name current
   candidates. Janise delivers each as a space question, at most once per
   path in a wake-up.
@@ -832,14 +843,11 @@ Good practice:
   own space.
 - There is no undo. Janise deletes an item by renaming it into its bin
   and then removing it from the bin straight away, and it empties the
-  bin at the start of every wake-up. Recover from your own copies, as
-  the notice and the valuation's text describe. Look in the bin only if
-  the daemon log reports that a removal from the bin failed, copy what
-  you need out before the next wake-up, and never put anything into it:
-
-  ```sh
-  ls -la "$(jq -r .bin ~/.config/janise/config.json)"
-  ```
+  recorded bins at the start of every wake-up. Bins are placed automatically
+  within mounts and can also be siblings of selected candidates. Recover
+  from your own copies, as the notice and the valuation's text describe.
+  If the daemon log reports removal from a bin failed, copy what you need
+  out before the next wake-up, and never put anything into a bin.
 
 - A valuation can be wrong. For work that matters, a copy elsewhere
   (committed and pushed, or outside the managed filesystem) is the only
@@ -860,5 +868,6 @@ Good practice:
   then stayed idle for `deleted_path_retention`; the daemon log records
   the removal. Register the path again.
 - **Files keep disappearing although the disk is not full.** Check
-  free space against `space_limit_light` in the configuration, not
+  free space on the filesystem holding those files against `space_limit_light`
+  in the configuration, not
   against your idea of "full"; the operator may keep a large reserve.

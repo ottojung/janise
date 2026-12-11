@@ -16,10 +16,10 @@ pub use discover::{Candidate, discover};
 use retain::load;
 use session::Dry;
 use world::measure;
-pub use world::{System, World};
+pub use world::{Mount, System, World};
 
-/// One wake-up: clean the bin, apply retention, measure, then warn or
-/// collect as pressure requires.
+/// One wake-up: recover recorded bins, apply retention, initialize bins
+/// for the reachable mounts, then warn or collect per filesystem.
 pub fn wake_up(world: &dyn World, config: &Config, paths: &Paths) {
     wake(world, config, paths, None);
 }
@@ -31,23 +31,21 @@ pub fn dry_run(world: &dyn World, config: &Config, paths: &Paths) {
 }
 
 fn wake(world: &dyn World, config: &Config, paths: &Paths, dry: Option<&Dry>) {
-    bin::prepare(&config.bin, dry);
-    retain::retain(config, paths, dry);
-    let Some(available) = measure(world, config, dry) else {
+    let mounts = world.mounts(&config.root);
+    if mounts.is_empty() {
         return;
+    }
+    let mut bins = match bin::Bins::load(&paths.registry()) {
+        Ok(bins) => bins,
+        Err(e) => return eprintln!("janise: {e}; skipping wake-up"),
     };
-    if dry.is_some() {
-        let root = config.root.display();
-        println!("janise: {available} bytes are available on {root}");
-    }
-    if available >= config.space_limit_warning {
-        return;
-    }
+    bin::recover(&mut bins, &paths.registry(), &mounts, dry);
+    retain::retain(config, paths, dry);
     let Some(items) = load(paths, dry) else {
         return;
     };
-    match available >= config.space_limit_light {
-        true => round::predict(world, config, &items, dry),
-        false => round::collect(world, config, paths, dry),
+    if dry.is_none() {
+        bin::initialize(&mut bins, world, config, &items, &paths.registry(), &mounts);
     }
+    round::run(world, config, paths, &items, &mounts, &mut bins, dry);
 }
