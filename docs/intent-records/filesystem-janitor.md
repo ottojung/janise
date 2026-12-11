@@ -113,6 +113,20 @@ explaining why it was deleted. This applies to registered and unregistered
 directories alike. The per-item notice is distinct from the global
 notification with urgency.
 
+$id-1913117857920037
+title: Read-only, root-confined valuations
+date: 2026/12/11
+source: @ottojung
+kind: requirement
+
+Valuations are computational queries. They may read files, directories,
+links and file status beneath the configured root, but they cannot modify
+filesystem contents or obtain access to anything outside the root,
+including through symlinks. Ordinary incidental effects of reading, such
+as kernel-managed access times, are not modifications. Warning,
+notification and agent scripts are trusted native programs with ordinary
+process permissions and are not confined.
+
 $id-7840180234629381
 title: Instruction-bounded valuations
 date: 2026/12/10

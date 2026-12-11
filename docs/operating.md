@@ -53,7 +53,10 @@ janise init
 A valuation is a WebAssembly module for WASI preview 1. Janise runs it
 with the registered path as its only argument, the root preopened
 read-only at its own absolute path, an empty environment and closed
-stdin. It must print one JSON object on stdout:
+stdin. It can read anything beneath the root, but no path, including a
+symlink, can lead it outside the root; absolute symlinks are not
+followed. Janise needs Linux 5.6 or later for this. It must print one
+JSON object on stdout:
 
 ```json
 {"recovery_seconds": 1200, "permanent_loss": "NONE", "text": "Rebuildable with cargo build.", "why_so_much_space": "target/ holds build outputs."}

@@ -166,13 +166,17 @@ with the registered path as its sole argument after the program name,
 the configured root preopened read-only at the same absolute path, an
 empty environment, closed stdin and no other capabilities.
 
-Read-only access is Janise's responsibility, because the WASI
-implementation's preopened directories grant full write access. Wrap
-the preopened directory so that only reading operations pass through
-(listing, reading links, file status, and opening files for reading).
-Refuse creating, removing, renaming and linking entries, changing
-timestamps, and opening files for writing, creation or truncation.
-Without a writable handle, file contents and sizes cannot change.
+Read-only, root-confined access is Janise's responsibility. Directory
+descriptors are kernel directory descriptors, and every path a valuation
+names is opened beneath one with openat2(2) and `RESOLVE_BENEATH`, so the
+kernel refuses absolute paths, `..` and symlinks (intermediate or final)
+that would leave that directory. Relative symlinks that stay beneath it
+work as usual; absolute symlinks are refused. Only reading operations
+pass through: listing, reading links, file status, and opening files and
+directories for reading. Creating, removing, renaming and linking
+entries, changing timestamps, and opening for writing, creation,
+truncation or appending fail. `fd_fdstat_get` advertises only the rights
+the host supports. This requires Linux 5.6 or later.
 
 Read one JSON object from stdout:
 
@@ -420,7 +424,7 @@ Acceptance tests must establish that:
 - A failed valuation falls through to the nearest ancestor with a valuation, including an infinite one.
 - Exhausting the instruction limit deletes only that registration's stored module; the backstop deletes nothing.
 - Registered scripts run from private store copies; originals are never run or deleted.
-- A valuation cannot modify the filesystem through any WASI call.
+- A valuation, including one compiled from ordinary source, reads beneath the root but cannot modify the filesystem or reach outside the root, including through symlinks.
 - Infinitely valued candidates cannot be deleted in either mode.
 - Collection stops when the applicable threshold is satisfied.
 - Warning-only mode does not remove candidates.

@@ -16,6 +16,7 @@ jobs:
         with:
           toolchain: '1.93.0'
           components: clippy, rustfmt
+          targets: wasm32-wasip1
       - uses: Swatinem/rust-cache@v2
       - name: Rust verification
         run: make test

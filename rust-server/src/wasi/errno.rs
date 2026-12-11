@@ -24,6 +24,7 @@ pub fn from_io(error: std::io::Error) -> i32 {
         Some(libc::ELOOP) => LOOP,
         Some(libc::ENOENT) => NOENT,
         Some(libc::ENOTDIR) => NOTDIR,
+        Some(libc::EXDEV) => NOTCAPABLE,
         _ => IO,
     }
 }

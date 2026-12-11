@@ -3,11 +3,12 @@ use std::fs::File;
 use std::path::PathBuf;
 use std::time::Instant;
 
-/// An open WASI descriptor. Files are only ever opened for reading.
+/// An open WASI descriptor. Files and directories are only ever opened for
+/// reading; directories are descriptors that confine paths beneath them.
 pub enum Handle {
     Stdout,
     Stderr,
-    Dir(PathBuf),
+    Dir(File),
     File(File),
 }
 
@@ -21,12 +22,12 @@ pub struct State {
 
 impl State {
     /// Stdin is closed; descriptor 3 is the root, preopened read-only.
-    pub fn new(args: Vec<Vec<u8>>, root: PathBuf) -> State {
+    pub fn new(args: Vec<Vec<u8>>, root: PathBuf, dir: File) -> State {
         let fds = vec![
             None,
             Some(Handle::Stdout),
             Some(Handle::Stderr),
-            Some(Handle::Dir(root.clone())),
+            Some(Handle::Dir(dir)),
         ];
         let start = Instant::now();
         State {
@@ -41,9 +42,9 @@ impl State {
         let slot = usize::try_from(fd).ok().and_then(|fd| self.fds.get_mut(fd));
         slot.and_then(Option::as_mut).ok_or(BADF)
     }
-    pub fn dir(&mut self, fd: i32) -> Result<PathBuf, i32> {
+    pub fn dir(&mut self, fd: i32) -> Result<&File, i32> {
         match self.handle(fd)? {
-            Handle::Dir(path) => Ok(path.clone()),
+            Handle::Dir(dir) => Ok(dir),
             _ => Err(NOTDIR),
         }
     }

@@ -6,10 +6,9 @@ use std::os::unix::fs::{FileTypeExt, MetadataExt};
 
 pub fn fd_stat(c: &mut Ctx, fd: i32) -> Result<[u8; 64], i32> {
     match c.data_mut().handle(fd)? {
-        Handle::File(file) => file.metadata().map(|m| filestat(&m)).map_err(from_io),
-        Handle::Dir(path) => std::fs::metadata(path)
-            .map(|m| filestat(&m))
-            .map_err(from_io),
+        Handle::File(file) | Handle::Dir(file) => {
+            file.metadata().map(|m| filestat(&m)).map_err(from_io)
+        }
         _ => Ok(std::array::from_fn(|i| if i == 16 { 2 } else { 0 })),
     }
 }
