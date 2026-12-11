@@ -1,7 +1,7 @@
 use super::{Config, Item, encode, hooks};
 
 /// Delete a failed valuation's stored module and warn at the registered
-/// path itself; the registration keeps its hooks but no longer values.
+/// path itself; the registration keeps its hooks and has no valuation.
 pub fn failed(item: &Item, config: &Config, why: &str) -> String {
     let removal = match std::fs::remove_file(item.valuation_module()) {
         Ok(()) => "Janise deleted its stored module".to_string(),

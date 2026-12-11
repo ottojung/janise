@@ -277,7 +277,7 @@ Whenever a stored valuation fails, for any reason, delete its stored
 `valuation.wasm` and execute the affected item's warning hook (or
 default warning notice) explaining the failure and its consequence. Do
 not immediately delete the registered item solely because of this.
-Keep the registration and its hooks; it no longer has a valuation, so
+Keep the registration and its hooks; it has no valuation, so
 its items are UNKNOWN permanent loss with null recovery seconds until the
 path is registered again, whatever its ancestors' valuations. If deletion of the module fails,
 report that outcome in the warning and still treat the valuation as
@@ -452,7 +452,7 @@ deletion, without a mandatory grace period. Emergency deletion proceeds
 without a prospective warning. A failed valuation also triggers the
 item's warning hook, with a reason explaining the failure (for fuel,
 the instruction limit), the module removal outcome, and that the item
-now counts as UNKNOWN whatever its ancestors' valuations. Agent negotiation warnings
+counts as UNKNOWN whatever its ancestors' valuations. Agent negotiation warnings
 are described under Agent interface.
 
 Run the custom warning script with the directory path and reason.
@@ -464,8 +464,8 @@ wake-ups. A warning whose reason matches an existing file's is a
 duplicate: Janise leaves that file, with its original date, and writes
 nothing. The date is not part of the comparison. Janise does not
 validate the target, or clean up or list earlier warnings. Prospective
-warnings name the warning and light limits rather than the current free
-space, so that a repeated forecast for the same item is a duplicate.
+warnings state the warning and light limits, which stay the same between
+wake-ups, so a repeated forecast for the same item is a duplicate.
 
 After successfully deleting a directory, run its custom
 notification script with the original path and reason. Otherwise

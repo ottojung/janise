@@ -94,8 +94,8 @@ Each candidate takes the valuation of its nearest registered ancestor,
 including itself. Without a registration, or when that registration's
 valuation has failed, it is `UNKNOWN` with an unknown recovery time.
 A failed valuation never borrows an ancestor's value, so in Janise's
-own order a failing registration inside an `INFINITE` one is no longer
-protected.
+own order a failing registration inside an `INFINITE` one is
+unprotected and can be deleted.
 
 Janise excludes `INFINITE` candidates and deletes the rest in this order:
 
@@ -165,7 +165,7 @@ written into the file's directory. Warnings come in three kinds:
 - **Failed valuation**: "The valuation registered for X failed: ...".
   The registration's program crashed, printed invalid output or ran
   past a limit. Janise deleted the stored program, so everything the
-  registration governs now counts as `UNKNOWN`, even under an
+  registration governs counts as `UNKNOWN`, even under an
   `INFINITE` ancestor. Fix the program and register the path again
   soon.
 - **Space question**: "Janise's agent asks about the space used by X:
@@ -500,7 +500,7 @@ Print one JSON object:
 or wait until the next wake-up:
 
 ```json
-{"abstain": true, "warn": [{"path": "/workspace/datasets", "reason": "datasets/ holds 300 GB; register the raw captures you no longer need as NONE or explain them in the valuation's text."}]}
+{"abstain": true, "warn": [{"path": "/workspace/datasets", "reason": "datasets/ holds 300 GB; register the raw captures you do not need as NONE or explain them in the valuation's text."}]}
 ```
 
 - `delete` must name a current candidate; anything else counts as a
