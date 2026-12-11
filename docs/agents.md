@@ -29,14 +29,14 @@ What helps most, roughly in order of the space it makes cheap to
 reclaim:
 
 1. **Register bulky data that comes back by itself as `NONE`**, with an
-   honest recovery time: build outputs, caches, downloads. Janise takes
-   it first and leaves everything else alone.
+   honest recovery time: build outputs, caches, downloads. Janise's
+   deterministic order takes these before data with higher permanent loss.
 2. **Register at the granularity where the cost changes**, so that the
    cheap parts of a valuable tree can go without the rest.
 3. **Write valuation text worth reading**: what the data is, what
    losing it would actually cost, and exactly how it comes back.
-   Janise's agent decides with it, and owners find it in every warning
-   and deletion notice.
+   Janise's agent decides with it, and owners find it in forecast
+   warnings and deletion notices for successful finite valuations.
 4. **Answer space questions** by shrinking, splitting or explaining
    large items.
 5. **Value honestly in both directions.** Reserve high values for data
@@ -53,7 +53,7 @@ reclaim:
 
 2. Read its configuration, a JSON file, by default
    `~/.config/janise/config.json` (or `$XDG_CONFIG_HOME/janise/config.json`).
-   Note `root` (everything on that filesystem beneath it is managed),
+   Note `root` (the tree Janise manages on its filesystem),
    `bin`, the three space limits and `wake_up_interval`.
 
 3. Compare free space with the limits. Janise measures the space
@@ -84,34 +84,42 @@ reclaim:
 
 ## How Janise chooses
 
-Janise wakes up every `wake_up_interval` and measures free space once.
-What it does depends on where free space falls:
+Janise wakes up every `wake_up_interval`, cleans the bin, processes
+registration retention and measures free space. It remeasures space
+between deletion decisions. What it does depends on where free space
+falls:
 
 | Free space | What Janise does |
 | --- | --- |
-| At or above `space_limit_warning` | Nothing. It does not even look at the files. |
+| At or above `space_limit_warning` | No candidate discovery, forecasts or collection; bin cleanup and registration retention still run. |
 | Below the warning limit, at or above `space_limit_light` | Deletes nothing. It works out what it would delete first and, if that is a directory, warns it. |
 | Below the light limit, above `space_limit_emergency` | Light pressure. Deletes one item at a time, warning each directory just before deleting it, until free space reaches the light limit again. Its own agent, if configured, may choose the item or wait. |
-| At or below the emergency limit | Emergency. Deletes in its fixed order with no warnings and without asking its agent, until free space rises again. |
+| At or below the emergency limit | Emergency. Deletes in its fixed order without prospective warnings or agent consultation, until free space rises again. |
 
 To see what Janise would do at a wake-up now, run `janise run --dry`
-as Janise's user. It changes nothing and prints each deletion and
-warning it would make, with the reason. It never runs the configured
-agent: under light pressure it reports that it would consult one and
-predicts deterministic choices instead.
+as Janise's user. It changes no file contents or registry records and
+prints predicted deletions and warnings with their reasons. It runs no
+native hooks, including the configured agent: under light pressure it
+reports that it would consult one and predicts deterministic choices
+instead. Later choices estimate freed
+space from apparent sizes and valuations still read the real filesystem,
+so the forecast is not an exact replay.
 
-Everything beneath the root, except the bin and anything on another
-filesystem, is made of **candidates**: whole subtrees that contain no
-more specific registration. A directory with a registration somewhere
-inside it is not deleted as a whole; Janise looks at its children
+Janise discovers **candidates** beneath the root: whole subtrees that
+contain no more specific registration. It never selects the root itself
+or the bin for collection and skips entries encountered on other devices.
+Ordinary recursive deletion of a selected directory may nevertheless
+cross into filesystems mounted beneath it. A directory with a
+registration somewhere inside it is not deleted as a whole; Janise
+looks at its children
 instead, so it can delete `/workspace/billing/target` without touching
 the rest of `/workspace/billing`. Files and symlinks are deleted as
 entries.
 
 Each candidate takes the valuation of its nearest registered ancestor,
-including itself. Without a registration it is `UNKNOWN` with an unknown
-recovery time. Janise excludes `INFINITE` candidates and deletes the
-rest in this order:
+including itself. Without a registration or with a failed valuation it
+is `UNKNOWN` with an unknown recovery time. Janise excludes `INFINITE`
+candidates and deletes the rest in this order:
 
 1. lower permanent loss first: `NONE`, `UNKNOWN`, `MINOR`, `MAJOR`,
    `CRITICAL`;
@@ -122,8 +130,9 @@ rest in this order:
 
 `NONE` loss with zero recovery seconds is the cheapest possible.
 Janise deletes the first such item it finds in path order without
-valuing the rest. Under light pressure, Janise's own agent may pick
-any finite candidate instead, or decide to wait.
+valuing the rest for deterministic selection. Under light pressure,
+Janise's own agent may pick any eligible finite candidate instead, or
+decide to wait.
 
 Janise runs valuations again before every decision, so each decision
 sees what the previous deletions left.
@@ -131,17 +140,20 @@ sees what the previous deletions left.
 ### What the order means for you
 
 Every unregistered item ranks as `UNKNOWN`, after `NONE` and before
-everything valued `MINOR` or higher. Among `UNKNOWN` items Janise can only
-compare access times and sizes: a 200 GB cache and the only copy of a
-week's results look alike to it. A `NONE` registration on the largest
-rebuildable data you have is the single most useful thing you can do: it
+everything valued `MINOR` or higher. For unregistered or failed-valuation
+items, recovery time is unknown, so Janise compares access times, sizes
+and paths. A 200 GB cache and the
+only copy of a week's results have the same loss and recovery rank.
+Explicit `UNKNOWN` valuations can also provide a recovery estimate.
+A `NONE` registration on the largest rebuildable data you have is the single most useful thing you can do: it
 gives Janise a large, cheap target and keeps its deletions away from
 everyone's undescribed work, including yours.
 
-Values steer deletions; they do not create space. Janise frees the same
-number of bytes whatever the values say, so overvaluing your data moves
-the deletion onto someone else's, and if everything left is `INFINITE`,
-Janise frees nothing and the disk fills up for everyone.
+Values steer deletions; they do not create space. The target free-space
+threshold stays the same, but actual reclaimed bytes depend on candidate
+size and eligibility. Overvaluing your data can shift deletion onto
+someone else's, and if everything left is `INFINITE`, collection cannot
+reclaim more space.
 
 ## Permanent loss and recovery time
 
@@ -149,7 +161,7 @@ Janise frees nothing and the disk fills up for everyone.
 | --- | --- | --- |
 | `NONE` | Nothing useful is lost for good; at most time to rebuild or fetch. | Build outputs, caches, downloads with a known source |
 | `UNKNOWN` | The consequences cannot be assessed. Every unregistered item is `UNKNOWN`. | Anything nobody registered |
-| `MINOR` | Limited lasting harm. | A checkout whose commits are all pushed, minus uncommitted edits |
+| `MINOR` | Limited lasting harm. | A disposable checkout with only small, expendable local edits |
 | `MAJOR` | Significant work or functionality is lost. | Experiment results that took days to compute |
 | `CRITICAL` | Severe lasting consequences. | The only copy of important data |
 | `INFINITE` | Never delete. | Signed contracts, the system, Janise's own files |
@@ -175,13 +187,14 @@ and virtual environments, package and model download caches, generated
 fixtures, intermediate files of a pipeline whose inputs and code are
 kept. Register each with a `NONE` valuation that names the command and
 the time it takes. That is the space Janise should take first, and
-without a registration it waits behind everyone's unregistered data.
+without a registration it competes with everyone's other unregistered
+data.
 
 ### Register at the right granularity
 
-A valuation runs once per registration and its answer applies to every
-candidate the registration governs; it never learns which of them Janise
-will take. So one registration should cover data whose loss costs the
+A valuation runs at most once per registration per decision and its
+answer applies to every candidate the registration governs; it never
+learns which of them Janise will take. So one registration should cover data whose loss costs the
 same. A checkout with a 40 GB `target/` beside its source should be two
 registrations: the checkout as `MINOR` or `MAJOR`, and `target/` as
 `NONE`. Then Janise can reclaim 40 GB for the price of a rebuild and
@@ -243,10 +256,11 @@ usefulness lies. Other fields are ignored.
 
 ### What the text is for
 
-The text has two readers. Janise's agent reads it when it decides what
-to delete and what to ask about. Owners read it later: Janise copies it
-into every forecast warning and deletion notice about the items the
-registration governs, after one sentence of its own about free space.
+For successful finite valuations the text has two readers. Janise's
+agent reads it when it decides what to delete and what to ask about.
+Owners read it later: Janise copies it into prospective warnings and
+deletion notices about the items the registration governs, after its
+own explanation about free space and valuation rank.
 When Janise deletes your data, the text is the note left in its place.
 
 Good text says:
@@ -262,7 +276,7 @@ Good text says:
 
 The valuation runs again before every decision, so the text can report
 the state it reads at that moment: which build profiles exist, which
-files are downloaded, whether a branch is pushed. Compare:
+files are downloaded, whether local Git references match. Compare:
 
 - Weak: "build cache". It tells nobody whether anything depends on it
   or how to get it back.
@@ -276,9 +290,10 @@ files are downloaded, whether a branch is pushed. Compare:
 
 ### Limits and failure
 
-Everything below is a failure, after which Janise deletes the stored
-module, warns, and treats everything the registration governs as
-`UNKNOWN` until the path is registered again:
+Everything below is a valuation failure. During ordinary collection
+Janise deletes the stored module, warns, and treats everything the
+registration governs as `UNKNOWN` until the path is registered again.
+During registration the same failures reject the proposed registration:
 
 - a crash or nonzero exit;
 - output that is not one valid JSON object;
@@ -313,25 +328,26 @@ serde_json = "1"
 opt-level = "s"
 ```
 
-`src/bin/cache.rs` values build outputs. It lists the build profiles
-present, so the text says what exactly would be deleted:
+`src/bin/cache.rs` values a directory the owner reserves exclusively for
+rebuildable build outputs, not unique artifacts or running services.
+It lists the entries present, so the text says what would be deleted:
 
 ```rust
 use serde_json::json;
 
 fn main() {
     let path = std::env::args().nth(1).expect("registered path");
-    let mut profiles: Vec<String> = std::fs::read_dir(&path)
-        .map(|entries| {
-            entries
-                .flatten()
-                .filter(|e| e.file_type().is_ok_and(|t| t.is_dir()))
-                .map(|e| e.file_name().to_string_lossy().into_owned())
-                .collect()
-        })
-        .unwrap_or_default();
+    let entries = std::fs::read_dir(&path).and_then(|d| {
+        d.map(|e| e.map(|e| e.file_name().to_string_lossy().into_owned()))
+            .collect::<std::io::Result<Vec<_>>>()
+    });
+    let (empty, mut profiles) = match entries {
+        Ok(names) => (names.is_empty(), names),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => (true, vec![]),
+        Err(_) => (false, vec!["entries could not be listed".into()]),
+    };
     profiles.sort();
-    let (recovery, text) = if profiles.is_empty() {
+    let (recovery, text) = if empty {
         (0, "Cargo's build output directory for the billing service; nothing is built yet.".to_string())
     } else {
         (1200, format!(
@@ -349,7 +365,8 @@ fn main() {
 }
 ```
 
-`src/bin/references.rs` values downloaded data. The loss is `NONE`, but
+`src/bin/references.rs` values a directory reserved for downloads with
+an independently retained, verified source. The loss is `NONE`, but
 the text says what stops working until the data is back:
 
 ```rust
@@ -357,11 +374,17 @@ use serde_json::json;
 
 fn main() {
     let path = std::env::args().nth(1).expect("registered path");
-    let mut files: Vec<String> = std::fs::read_dir(&path)
-        .map(|d| d.flatten().map(|e| e.file_name().to_string_lossy().into_owned()).collect())
-        .unwrap_or_default();
+    let entries = std::fs::read_dir(&path).and_then(|d| {
+        d.map(|e| e.map(|e| e.file_name().to_string_lossy().into_owned()))
+            .collect::<std::io::Result<Vec<_>>>()
+    });
+    let (empty, mut files) = match entries {
+        Ok(names) => (names.is_empty(), names),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => (true, vec![]),
+        Err(_) => (false, vec!["entries could not be listed".into()]),
+    };
     files.sort();
-    let (recovery, text) = if files.is_empty() {
+    let (recovery, text) = if empty {
         (0, "Reference genomes for the assembly pipeline; none are downloaded yet.".to_string())
     } else {
         (2400, format!(
@@ -379,10 +402,21 @@ fn main() {
 }
 ```
 
-`src/bin/checkout.rs` values a Git checkout by what it can see: a
-checkout whose branch matches its remote-tracking branch is cheap to
-replace, and one that does not may hold the only copy of some commits.
-It reads Git's files directly, because a valuation cannot run `git`:
+`src/bin/checkout.rs` values one particular billing checkout under an
+owner-defined policy: only its current `main` branch may hold valuable
+local commits; other refs, stashes, reflogs, untracked files and edits
+contain no important unique work (at most small expendable edits).
+The owner also ensures that the designated remote retains previously
+fetched commits. These are assumptions about this checkout, not facts
+the program verifies. Matching local remote-tracking refs is evidence
+of a previously observed remote state, not a live remote check.
+The valuation cannot run Git or inspect the network.
+
+For an ordinary working checkout without those guarantees, value it
+conservatively, for example `MAJOR` with null recovery and text explaining
+the unverified local work, until the owner establishes what can actually
+be recovered. This example uses loose or packed refs for a known branch
+and remote, rather than attempting to implement Git.
 
 ```rust
 use serde_json::json;
@@ -397,62 +431,56 @@ fn main() {
 }
 
 fn value(path: &Path) -> (&'static str, Option<u64>, String) {
-    if !path.exists() {
+    if matches!(std::fs::symlink_metadata(path), Err(e)
+        if e.kind() == std::io::ErrorKind::NotFound)
+    {
         return ("NONE", Some(0), "Nothing is checked out here yet.".into());
     }
     let git = path.join(".git");
-    let Ok(head) = read_to_string(git.join("HEAD")) else {
-        let text = "Billing service files without Git metadata: nothing shows which of \
-                    them exist anywhere else, so assume they are the only copy.";
-        return ("MAJOR", None, text.into());
-    };
-    let branch = head.trim().strip_prefix("ref: refs/heads/").unwrap_or("HEAD");
-    let url = remote_url(&git);
-    let local = commit(&git, &format!("refs/heads/{branch}"));
-    let pushed = commit(&git, &format!("refs/remotes/origin/{branch}"));
-    match (url, local, pushed) {
-        (Some(url), Some(local), Some(pushed)) if local == pushed => ("MINOR", Some(1800), format!(
-            "Checkout of the billing service from {url}, branch {branch} at {}, which \
-             matches origin/{branch}: every commit is pushed. Deleting it loses only \
-             uncommitted edits and untracked files, which this valuation does not inspect. \
-             Recovery: git clone {url}, git switch {branch}, cargo build; about 30 minutes. \
-             target/ is registered separately as a rebuildable cache.",
-            short(&local)
-        )),
-        (url, local, _) => ("MAJOR", None, format!(
-            "Checkout of the billing service ({}), branch {branch} at {}, which \
-             origin/{branch} does not match: it may hold commits that exist nowhere else, \
-             and they could not be recovered. Pushing the branch makes this checkout cheap \
-             to delete.",
-            url.map_or("no remote".into(), |u| format!("from {u}")),
-            local.as_deref().map_or("an unreadable commit", short)
-        )),
+    let head = read_to_string(git.join("HEAD")).ok();
+    let local = commit(&git, "refs/heads/main");
+    let observed = commit(&git, "refs/remotes/origin/main");
+    match (head, local, observed) {
+        (Some(head), Some(local), Some(observed))
+            if head.trim() == "ref: refs/heads/main" && local == observed =>
+        {
+            ("MINOR", Some(1800), format!(
+                "Billing service checkout from https://example.org/billing.git, main at {}. \
+                 Local origin/main matches; the owner guarantees remote retention and \
+                 no valuable unique work outside this branch's commits. Small expendable \
+                 edits may be lost. Recovery: clone that remote, check out commit {}, \
+                 and run cargo build; about 30 minutes. target/ is registered separately.",
+                local, local
+            ))
+        }
+        _ => ("MAJOR", None,
+              "Billing service checkout: main's local and remote-tracking refs could not \
+               be confirmed equal. Unique commits or files may remain. Verify and push \
+               the work before treating the checkout as cheap to delete.".into()),
     }
 }
 
 fn commit(git: &Path, name: &str) -> Option<String> {
-    if let Ok(id) = read_to_string(git.join(name)) {
-        return Some(id.trim().to_string());
-    }
-    let packed = read_to_string(git.join("packed-refs")).ok()?;
-    packed.lines().find_map(|line| line.strip_suffix(name)?.strip_suffix(' ').map(String::from))
-}
-
-fn remote_url(git: &Path) -> Option<String> {
-    let config = read_to_string(git.join("config")).ok()?;
-    let origin = config.split("[remote \"origin\"]").nth(1)?;
-    let line = origin.lines().find(|l| l.trim_start().starts_with("url"))?;
-    Some(line.split_once('=')?.1.trim().to_string())
-}
-
-fn short(commit: &str) -> &str {
-    commit.get(..12).unwrap_or(commit)
+    let reference = match read_to_string(git.join(name)) {
+        Ok(id) => id.trim().to_string(),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
+            let packed = read_to_string(git.join("packed-refs")).ok()?;
+            packed.lines().find_map(|line| {
+                let (id, reference) = line.split_once(' ')?;
+                (reference == name).then(|| id.to_string())
+            })?
+        }
+        Err(_) => return None,
+    };
+    // Accept ordinary SHA-1 or SHA-256 object IDs, not empty or symbolic refs.
+    (matches!(reference.len(), 40 | 64) && reference.bytes().all(|b| b.is_ascii_hexdigit()))
+        .then_some(reference)
 }
 ```
 
 `src/bin/results.rs` values experiment results. They are costly to
-lose, and the text also says which part of their space is unused, so
-Janise's agent can ask the owner to split it off:
+lose, and the text describes which data is needed after completion, so
+Janise's agent can ask the owner to identify and split off unused data:
 
 ```rust
 use serde_json::json;
@@ -461,26 +489,31 @@ use std::path::Path;
 fn main() {
     let path = std::env::args().nth(1).expect("registered path");
     let path = Path::new(&path);
-    let checkpoints = std::fs::read_dir(path.join("checkpoints")).map_or(0, |d| d.count());
-    let answer = if !path.join("summary.csv").exists() {
+    let empty = match std::fs::read_dir(path) {
+        Ok(mut entries) => entries.next().is_none(),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => true,
+        Err(_) => false,
+    };
+    let answer = if empty {
         json!({"recovery_seconds": 0, "permanent_loss": "NONE",
-               "text": "The learning-rate sweep has not written results here yet."})
+               "text": "No results are present in the sweep output directory."})
     } else {
-        json!({"recovery_seconds": 518400, "permanent_loss": "MAJOR", "text": format!(
-            "Results of the six-day learning-rate sweep defined in sweep.json: summary.csv \
-             and {checkpoints} checkpoints. This is the only copy, and every figure in the \
-             paper draft is drawn from summary.csv. Recovery means rerunning the sweep, six \
-             days on four GPUs, and the rerun will not reproduce the draft's exact numbers, \
-             so the figures would have to be redone. Nearly all the space is checkpoints/; \
-             only the best run's checkpoint, named in summary.csv, is still used.")})
+        json!({"recovery_seconds": 518400, "permanent_loss": "MAJOR", "text":
+            "Outputs of the six-day learning-rate sweep defined in sweep.json. \
+             Even before summary.csv exists, checkpoints and intermediate results \
+             may represent days of work. This is the only copy; recovery may require \
+             rerunning six days on four GPUs and cannot guarantee identical numbers. \
+             After completion, the paper draft uses summary.csv and the best run's \
+             checkpoint. The owner can identify and separate unused checkpoints."})
     };
     println!("{answer}");
 }
 ```
 
-`src/bin/keep.rs` protects a path completely. Even here the text says
-why and how large it is, so nobody has to guess what the protection
-costs the machine:
+`src/bin/keep.rs` protects a path completely unless overridden by a
+nested registration. Its text documents the owner's rationale and
+footprint. Janise's agent does not receive infinite candidates, so this
+text is not a way to negotiate their space through the agent:
 
 ```rust
 fn main() {
@@ -490,7 +523,9 @@ fn main() {
 }
 ```
 
-Try the logic natively first, then build for WASI and register:
+Replace the example billing URL and assumptions with the actual
+checkout's recovery information. Try the logic natively first, then
+build for WASI and register:
 
 ```sh
 cargo run --bin checkout -- /workspace/billing
@@ -504,18 +539,24 @@ janise register --path /workspace/sweep --valuation $W/results.wasm
 janise register --path /srv/contracts --valuation $W/keep.wasm
 ```
 
-With these registrations, a shortage costs the build outputs first,
-then the downloaded references, then unregistered items, then the
-checkout's entries and the sweep's results, and never the contracts.
+With these registrations and nonempty example data, deterministic
+collection takes build outputs first, then downloaded references, then
+unregistered items. When the checkout's refs match under the stated
+assumptions its entries rank before the sweep; if the refs stop matching
+its valuation becomes `MAJOR` with unknown recovery. The contracts
+remain ineligible.
 The native run reads the real filesystem without the sandbox, so a
 valuation that works natively can still fail under Janise, for example
 by following an absolute symlink. Registration runs it under Janise and
 catches that.
 
 The results valuation leaves room for improvement that its own text
-points out: its owner could register `checkpoints/` separately, so that
-the unused checkpoints go before unregistered data while `summary.csv`
-stays protected.
+points out: after identifying truly unused checkpoints, the owner could
+move them to an `unused-checkpoints/` subtree and register that subtree
+as `NONE`, or register only the unused checkpoints individually. Keep
+the best checkpoint and `summary.csv` under their existing `MAJOR`
+valuation. Do not mark all of `checkpoints/` disposable while it holds
+needed data.
 
 ### Write valuations that stay true
 
@@ -524,9 +565,9 @@ change as a tree is emptied. The checkout above is valued entry by entry
 because `target/` inside it is registered separately. Once Janise
 deletes the checkout's `.git`, the same program finds no Git metadata
 and answers `MAJOR` with unknown recovery, so `src/` moves behind the
-sweep's results to the end of the queue. That is the worst case answered
-honestly: without `.git`, nothing shows that the sources exist
-elsewhere.
+sweep's results in deterministic order. This is a conservative answer:
+without `.git`, the valuation no longer has its local evidence of
+recoverability.
 
 Rules of thumb:
 
@@ -586,12 +627,13 @@ ancestor, until you fix the program and register the path again.
 
 ### Deletion notices
 
-When Janise deletes a directory, it recreates the directory holding only
-`JANISE_NOTISE.md` (the spelling is intentional). The notice says why
-this item went: free space was below the light limit, and its valuation
-made it the cheapest item to lose. With a good valuation, it also says
-what the data was and how to get it back. This is the notice Janise
-wrote for the build outputs in a test with the registrations above:
+By default, when Janise deletes a directory it recreates the directory
+holding only `JANISE_NOTISE.md` (the spelling is intentional). A custom
+notification script replaces this default. The notice records the free
+space below the light limit and the chosen item's effective valuation;
+the agent may have chosen a different item than the deterministic order. With a good valuation, it also says
+what the data was and how to get it back. This is an example notice for the build outputs, based on a test
+with these registrations:
 
 ```markdown
 # Deleted by Janise
@@ -609,8 +651,8 @@ Janise deleted /workspace/scratch because only 17855307776 bytes were available 
 ```
 
 When Janise's agent chose the item instead of Janise's own order, the
-notice reads the same, so there too the valuation's text is what
-explains the choice. A directory holding only its notice counts as
+notice reads the same: the valuation's text describes the item and its
+loss, not necessarily the agent's reasoning. A directory holding only its notice counts as
 already cleared. Once you put data back, it is an ordinary candidate
 again; remove the notice when you are done with it. A deleted file gets
 no notice; its directory's registration may still have a custom
@@ -619,9 +661,9 @@ notification script, and the operator may have a global one.
 When the deleted path was registered, Janise keeps the registration for
 `deleted_path_retention` (for example 10 days) after the path goes
 idle, then removes it. The path is idle while it is missing or holds
-only its notice. Putting anything at the path, deleting the notice, or
-removing the notice's directory restarts that period, and registering
-the path again keeps the registration for good. So if you rebuild a
+only its notice. Observed activity, or a change between idle forms,
+restarts that period, and registering the path again cancels the
+current retention clock. So if you rebuild a
 deleted registered directory, its registration keeps applying; if you
 abandon it, the registration disappears on its own. `janise list` marks
 such a registration `deleted, idle since: ...`.
@@ -706,6 +748,13 @@ can avoid; you can look closer. You receive JSON on stdin:
       "registration": "/home/me/archive/photos",
       "valuation": {"recovery_seconds": null, "permanent_loss": "UNKNOWN", "text": null},
       "failure": "The valuation registered for /home/me/archive/photos failed: ..."
+    },
+    {
+      "path": "/workspace/sweep",
+      "directory": true,
+      "registration": "/workspace/sweep",
+      "valuation": {"recovery_seconds": 518400, "permanent_loss": "MAJOR", "text": "Completed sweep; summary.csv and best checkpoint are needed."},
+      "failure": null
     }
   ]
 }
@@ -731,7 +780,7 @@ Print one JSON object:
 or wait until the next wake-up:
 
 ```json
-{"abstain": true, "warn": [{"path": "/workspace/sweep", "reason": "/workspace/sweep takes 310 GB, 305 GB of it in 40 files under checkpoints/, and its valuation says only the best run's checkpoint is still used. Register checkpoints/ separately as NONE, or delete the unused checkpoints, and about 300 GB becomes free without risking summary.csv."}]}
+{"abstain": true, "warn": [{"path": "/workspace/sweep", "reason": "/workspace/sweep takes 310 GB, 305 GB of it in 40 files under checkpoints/, and its valuation says only the best run's checkpoint is still used. After confirming the needed checkpoint, move the unused checkpoints into unused-checkpoints/ and register that subtree as NONE, or delete only the unused checkpoints. This may free about 300 GB while preserving the best checkpoint and summary.csv."}]}
 ```
 
 - `delete` must name a current candidate; anything else counts as a
@@ -747,8 +796,10 @@ Good practice:
 
 - **Know the deficit.** Janise stops once free space reaches
   `space_limit_light`, so `space_limit_light - available` is roughly
-  what you need to free. Measure the sizes of the cheapest candidates
-  with `du -sxb`, within your time limit, and prefer one cheap candidate
+  what you need to free. Estimate allocated bytes of the cheapest candidates with
+  `du -sx -B1` (not `du -b`, which reports apparent size), within your
+  time limit. Shared blocks, links and filesystem behavior can make
+  actual freed bytes differ. Prefer one cheap candidate
   that covers the deficit over a series of small deletions that each
   disturb someone.
 - **Read the text.** It may say that an item is in use today, that a
@@ -774,7 +825,7 @@ Good practice:
   until it is registered again, even inside an `INFINITE` registration.
   Check for failure warnings and keep valuations simple.
 - At or below the emergency limit, Janise deletes in its fixed order
-  immediately, without warnings and without asking its agent, until free
+  immediately, without prospective warnings and without asking its agent, until free
   space rises above the emergency limit; then it continues with light
   pressure behavior. Nothing written during an emergency is read in
   time. If your own job is filling the disk, stop writing and free your

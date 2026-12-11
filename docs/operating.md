@@ -88,8 +88,8 @@ JSON object on stdout:
 
 Use `text` to explain recovery, uncertainty and, for a large item, what
 takes up its space and why it is kept. Janise's agent reads it, and
-Janise copies it into the warnings and deletion notices it writes about
-the registration's items.
+Janise copies successful finite valuations' text into prospective
+warnings and deletion notices about the registration's items.
 `permanent_loss` is one of `NONE`, `UNKNOWN`, `MINOR`, `MAJOR` and
 `CRITICAL`, in the order Janise deletes them; `recovery_seconds` is a nonnegative number or `null` when no
 estimate is possible. `{"permanent_loss": "INFINITE"}` protects
