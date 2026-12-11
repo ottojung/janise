@@ -13,6 +13,9 @@ impl Bins {
         if let Some(bin) = self.mounts.get(&candidate.mount) {
             return Some(bin.clone());
         }
+        if candidate.path == candidate.mount {
+            return None;
+        }
         let parent = candidate.path.parent()?;
         if let Some(bin) = self.parents.get(parent) {
             return Some(bin.clone());

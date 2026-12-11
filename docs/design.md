@@ -175,9 +175,10 @@ affected path, even when its valuation failed; exceeding the
 instruction limit warns at the registered path itself. Do not fall back to an ancestor's hook when the effective
 registration does not provide one: use the default.
 
-The configured root and reachable mount points themselves are not
-candidates. Discover mounts beneath the root, including the mount
-containing the root. Distinguish mount identity (the rename boundary)
+Discover mounts beneath the configured root, including the mount
+containing the root. A finite whole-scope result for an explicitly
+registered root can nominate it as one candidate, including a mount
+root. If the move fails, only its eligible children are processed. Distinguish mount identity (the rename boundary)
 from filesystem identity (the shared available-space budget). Collect
 only from the filesystem currently under pressure; consider eligible
 paths across its mounts without counting aliases twice. Mountinfo root
@@ -185,9 +186,9 @@ paths identify overlapping regions of the same filesystem; ordinary hard
 links remain distinct entries. Choose one deterministic representation
 of an overlapping region when its registrations agree. If different
 lexical registrations govern overlapping alias regions, leave that
-region alone until the operator makes the registrations consistent. Neither a mount
-point nor an ancestor containing a different mount can be selected as a
-whole; partition the ancestor into candidates outside those boundaries.
+region alone until the operator makes the registrations consistent. Never move entries across another mount’s boundary. Discovery partitions
+ordinary candidates around boundaries. A whole-scope proposal still
+honors those same partitions if the directory cannot be moved.
 Symlinks remain entries, not directories to traverse. Nested registrations
 bound selection across the entire namespace, including mount boundaries.
 Do not descend into a homogeneous subtree just to discover candidates:
@@ -215,8 +216,12 @@ whether it is a file, a symlink or a directory tree; at that moment the
 item counts as deleted. Then remove the moved entry from the bin,
 recursively for a directory, and measure available space afterwards.
 
-A failed rename or unavailable bin is a failed deletion: the item is
-not retried in the same wake-up and must not be deleted directly. After
+If renaming an unchanged directory fails, try moving its eligible
+children individually into the bin. The failure itself triggers this
+fallback, not the directory's name, mount status, or error code. Keep
+the original directory, skip protected paths and bins, and leave a
+notice there when contents were moved. An unavailable bin or an entry
+that cannot be moved is left alone: nothing is deleted in place. After
 a successful rename the deletion stands even if removal from the bin
 fails partway: notify as for any deletion and report the removal failure.
 
@@ -253,9 +258,13 @@ A valuation is a WebAssembly module targeting WASI preview 1, so that
 its work can be metered on any host without hardware performance
 counters. Janise runs the stored copy in an embedded interpreter with
 fuel metering, wasmi,
-with the registered path as its sole argument after the program name,
-the configured root preopened read-only at the same absolute path, an
-empty environment, closed stdin and no other capabilities.
+with the registered path as its first argument after the program name
+and a JSON pressure snapshot as its second argument. The snapshot has
+`available_bytes` (available on the filesystem containing the path, or
+`null` if unavailable) and `target_free_bytes` (the configured light
+threshold). It informs the valuation without granting control of the
+threshold. The configured root is preopened read-only at the same
+absolute path; the environment is empty and stdin is closed.
 
 Read-only, root-confined access is Janise's responsibility. Directory
 descriptors are kernel directory descriptors, and every path a valuation

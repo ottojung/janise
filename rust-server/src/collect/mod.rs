@@ -16,7 +16,7 @@ pub use discover::{Candidate, discover};
 use retain::load;
 use session::Dry;
 use world::measure;
-pub use world::{Mount, System, World};
+pub use world::{Mount, System, World, measure::available};
 
 /// One wake-up: recover recorded bins, apply retention, initialize bins
 /// for the reachable mounts, then warn or collect per filesystem.

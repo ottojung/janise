@@ -29,3 +29,15 @@ fn a_proposal_never_spends_another_mounts_budget() {
     assert_eq!(env.deleted(), ["scope/ordinary"]);
     assert!(env.at("scope/mounted/data").exists());
 }
+
+#[test]
+fn a_registered_mount_scope_keeps_its_directory_after_one_contents_batch() {
+    let env = Env::new();
+    env.file("m/a", 20);
+    env.file("m/b", 20);
+    env.register("m", &wasm::value("NONE", "0"), &[]);
+    let world = Topology::new(&env, &[("", 1, true, 5000), ("m", 2, false, 0)]);
+    env.wake(&world, &env.config(3000, 2000, 1000));
+    let notice = std::fs::read_to_string(env.at("m/JANISE_NOTISE.md")).unwrap();
+    assert!(notice.contains("removed 2 eligible entries") && !env.at("m/a").exists());
+}

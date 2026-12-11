@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 const GUEST: &str = include_str!("guest.rs");
-const REPORT: &str = "inside=ok near=ok list=ok readlink=ok far=denied absolute=denied \
+const REPORT: &str = "pressure=ok inside=ok near=ok list=ok readlink=ok far=denied absolute=denied \
     through=denied stat=denied listout=denied parent=denied write=denied remove=denied ";
 
 /// Compile the guest, which uses ordinary std filesystem calls, for WASI.

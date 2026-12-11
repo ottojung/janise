@@ -104,6 +104,9 @@ the instruction, memory, output or time limit, loses its stored module
 and its owner gets a warning. Its path then counts as `UNKNOWN`, whatever its
 ancestors' valuations, until it is registered again.
 
+The second argument is a JSON snapshot with `available_bytes` and
+`target_free_bytes` for estimating how much space to propose reclaiming.
+
 To propose just one descendant, output a relative `subpath` along with
 the recovery time and loss rating for that descendant. For example,
 `{"subpath":"cache/obsolete","recovery_seconds":20,"permanent_loss":"NONE"}`

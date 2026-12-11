@@ -4,6 +4,7 @@ mod describe;
 mod parse;
 mod target;
 
+use super::collect::available;
 use super::config::Config;
 use super::hooks::{Invocation, run as run_process};
 use super::registry::{decode, encode};
