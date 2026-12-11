@@ -15,9 +15,9 @@ date: 2026/12/10
 source: @ottojung
 kind: requirement
 
-Paths and their valuation scripts are registered through the Janise CLI,
+Paths and their valuations are registered through the Janise CLI,
 not by manually editing the registration file. Items can have optional
-notification and warning scripts and metadata. Valuation scripts supply
+notification and warning scripts and metadata. Valuations supply
 machine-readable hard estimates and are encouraged to supply explanatory
 text. Absence of any applicable registration has the lowest semantic
 value, including for system paths. Registrations are retained after
@@ -111,16 +111,21 @@ explaining why it was deleted. This applies to registered and unregistered
 directories alike. The per-item notice is distinct from the global
 notification with urgency.
 
-$id-8046391725603184
-title: One-second valuation execution limit
+$id-7840180234629381
+title: Instruction-bounded valuations
 date: 2026/12/10
 source: @ottojung
 kind: requirement
 
-A valuation script that takes more than one second must be terminated
-and deleted. Execute the item's warning script or default warning notice
-with a message explaining what happened. Treat the resulting failed
-valuation identically to absence of registration.
+Valuations are bounded by the number of executed instructions, not by
+wall-clock time, so that slowness under load does not count against
+them. The instruction limit is configurable. A valuation that exceeds
+it must be terminated and its stored copy deleted. Execute the item's
+warning script or default warning notice with a message explaining what
+happened. Treat the resulting failed valuation identically to absence
+of registration. A valuation that blocks without exhausting its
+instructions is stopped by a wall-clock backstop; that counts as an
+ordinary failure, without deleting the valuation.
 
 $id-6628401066299622
 title: Self-damage is an accepted risk

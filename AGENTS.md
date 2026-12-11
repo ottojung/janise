@@ -9,7 +9,7 @@
 
 ## Development Rules
 
-- Keep implementation, administration, tests and benchmarks in Rust. Operator-provided hooks may be shell scripts. Documentation describes only the current system.
+- Keep implementation, administration, tests and benchmarks in Rust. Operator-provided hooks may be shell scripts; operator-provided valuations are WebAssembly modules. Documentation describes only the current system.
 - Janise is an independent native filesystem janitor. No container runtime or remote execution service is required. Keep Viche-specific policy and unrelated application logic outside this repository.
 - Every Rust source (including lint/test code) must have at most 50 nonblank, noncomment code lines. Every directory under Rust source/lint/test trees may have at most 10 direct entries, files and directories combined. Local Rust imports must stay within sibling modules. Apply unmodified default `rustfmt`, and enforce the rules mechanically with the source linter inherited from Skrynia and Ivanka, `cargo fmt --all -- --check`, and strict Clippy checks.
 - Test changes against isolated temporary data. Never modify deployed data as part of development or CI. Keep development and deployment separate.
