@@ -20,28 +20,31 @@ pub fn first(session: &mut Session, candidates: &[Candidate]) -> Option<usize> {
     }
 }
 
+/// An unregistered candidate already has the lowest possible value, so it
+/// is taken without running any valuation; otherwise candidates are valued in
+/// path order until one turns out default-lowest or all are ranked.
 fn pick(
     session: &mut Session,
     candidates: &[Candidate],
     excluded: &HashSet<usize>,
 ) -> Option<usize> {
-    let open = (0..candidates.len()).filter(|i| !excluded.contains(i));
     let by_path = |a: &usize, b: &usize| candidates[*a].path.cmp(&candidates[*b].path);
-    // An unregistered candidate is in the lowest group without any valuation;
-    // only registrations preceding it by path could precede it in that group.
-    let unregistered = open.clone().filter(|&i| candidates[i].chain.is_empty());
-    let unregistered = unregistered.min_by(by_path);
-    let precedes =
-        |i: &usize| unregistered.is_none_or(|u| candidates[*i].path < candidates[u].path);
-    let ranked: Vec<(rank::Rank, usize)> = open
-        .filter(precedes)
-        .filter_map(|i| rank::rank(&session.effective(&candidates[i])).map(|r| (r, i)))
+    let mut open: Vec<usize> = (0..candidates.len())
+        .filter(|i| !excluded.contains(i))
         .collect();
-    let best = ranked.iter().map(|r| r.0).min();
-    if let Some(index) = unregistered.filter(|_| best.is_none_or(|b| b.valued())) {
+    open.sort_by(by_path);
+    if let Some(&index) = open.iter().find(|&&i| candidates[i].chain.is_empty()) {
         return Some(index);
     }
-    let best = best?;
+    let mut ranked = Vec::new();
+    for index in open {
+        match rank::rank(&session.effective(&candidates[index])) {
+            Some(rank) if !rank.valued() => return Some(index),
+            Some(rank) => ranked.push((rank, index)),
+            None => {}
+        }
+    }
+    let best = ranked.iter().map(|r| r.0).min()?;
     let tied: Vec<usize> = ranked.iter().filter(|r| r.0 == best).map(|r| r.1).collect();
     match best.negligible() || tied.len() == 1 {
         true => tied.into_iter().min_by(by_path),

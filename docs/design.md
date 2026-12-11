@@ -278,18 +278,26 @@ memory or output limit, or the backstop, is an ordinary failure: it keeps
 the stored module and falls through like any other failure. Only fuel
 exhaustion deletes the module.
 
-Exclude infinitely valued candidates first. The deterministic order
-is lexicographic: items without a successful valuation anywhere in
-their ancestry first, then finite items by their effective valuation's
+Exclude infinitely valued candidates first. Items without a successful
+valuation anywhere in their ancestry form the default-lowest group, which
+always comes first. Then come finite items by their effective valuation's
 ascending permanent loss (NONE, MINOR, MAJOR, CRITICAL, UNKNOWN),
 ascending recovery seconds (null after finite values), older access
 time, larger size, then path. Missing module, trap, nonzero exit,
 malformed output, exhausted fuel, the memory and output limits and the
-wall-clock backstop are all failures and fall through identically. Within the lowest-value
-group, select by path alone. The same shortcut
-applies to successfully valued items with NONE permanent loss and zero
-recovery seconds, after the default-lowest group is exhausted. Do not
-inspect access times or calculate subtree sizes for these items.
+wall-clock backstop are all failures and fall through identically.
+
+Efficiency takes precedence over a single global path order within the
+default-lowest group. An unregistered candidate is known to be
+default-lowest without running anything, so if one exists, the first by
+path is selected and no valuation runs. Otherwise candidates are valued in
+path order, and the first one found to be default-lowest (every valuation
+in its ancestry failed) is selected at once, without valuing the rest. A
+registered item whose valuations would all fail may therefore sort before
+the selected item by path and still survive this round. Successfully valued
+items with NONE permanent loss and zero recovery seconds rank above the
+default-lowest group and are selected among themselves by path alone. Do
+not inspect access times or calculate subtree sizes for either group.
 
 For remaining items, consult access times only if the valuation alone
 does not distinguish the best candidates, and calculate sizes only if

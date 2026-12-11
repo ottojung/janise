@@ -9,22 +9,29 @@ fn nothing_is_measured_above_the_warning_limit() {
     env.register("r", &wasm::value("NONE", "0"), &[]);
     let world = Fake::new(&env, 5000);
     env.wake(&world, &env.config(3000, 2000, 1000));
-    let counts = [&world.valuations, &world.atimes, &world.sizes].map(|c| c.get());
-    assert_eq!(counts, [0, 0, 0]);
+    assert_eq!(world.counts(), [0, 0, 0]);
     assert!(env.at("r").exists());
 }
 
 #[test]
-fn an_unregistered_candidate_needs_no_valuation_or_measurement() {
+fn a_known_lowest_candidate_needs_no_unrelated_valuation() {
     let env = Env::new();
-    env.file("v", 10);
-    env.file("u", 10);
+    for name in ["a", "u", "v"] {
+        env.file(name, 10);
+    }
+    env.register("a", &wasm::value("NONE", "0"), &[]);
     env.register("v", &wasm::value("NONE", "0"), &[]);
-    let world = Fake::new(&env, 1500);
+    let world = Fake::new(&env, 1505);
     env.wake(&world, &env.config(3000, 1485, 1000));
-    let counts = [&world.valuations, &world.atimes, &world.sizes].map(|c| c.get());
-    assert_eq!(counts, [0, 0, 0]);
-    assert!(!env.at("u").exists() && env.at("v").exists());
+    assert_eq!(world.counts(), [0, 0, 0]);
+    assert!(env.at("a").exists() && !env.at("u").exists() && env.at("v").exists());
+    env.file("b", 10);
+    env.register("b", &wasm::broken(), &[]);
+    env.register("a", &wasm::broken(), &[]);
+    let world = Fake::new(&env, 1505);
+    env.wake(&world, &env.config(3000, 1485, 1000));
+    assert_eq!(world.valuations.get(), 1);
+    assert!(!env.at("a").exists() && env.at("b").exists());
 }
 
 #[test]
@@ -42,6 +49,5 @@ fn access_times_and_sizes_are_read_only_to_break_ties() {
     let world = Fake::new(&env, 1525);
     env.wake(&world, &env.config(3000, 1500, 1000));
     assert!(!env.at("t/old").exists() && env.at("t/new").exists());
-    let counts = [&world.valuations, &world.atimes, &world.sizes].map(|c| c.get());
-    assert_eq!(counts, [3, 2, 0]);
+    assert_eq!(world.counts(), [3, 2, 0]);
 }

@@ -31,6 +31,6 @@ fn failed_valuations_fall_through_to_the_nearest_valued_ancestor() {
     config.valuation_instruction_limit = 10_000;
     env.logging(&mut config);
     env.wake(&Fake::new(&env, 0), &config);
-    assert_eq!(env.deleted(), ["u", "z", "m/n"]);
+    assert_eq!(env.deleted(), ["z", "u", "m/n"]);
     assert!(env.at("p/q/f").exists());
 }

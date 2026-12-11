@@ -192,7 +192,11 @@ kind: requirement
 When a candidate is known to have negligible value, do not inspect
 access times or calculate its directory size to decide whether to
 delete it. Use cheap information first and perform additional work
-only when it is needed for the decision. Remeasure available space
+only when it is needed for the decision. When a candidate is already known
+to have the lowest possible value, select it without running unrelated
+valuations, and stop valuing once a candidate is established as lowest;
+this efficiency takes precedence over a single global path order among
+equally low candidates. Remeasure available space
 after deletion rather than predicting reclaimed bytes unnecessarily.
 Do not traverse the filesystem when free space meets the warning threshold or descend
 into a subtree merely to enumerate candidates when the whole subtree

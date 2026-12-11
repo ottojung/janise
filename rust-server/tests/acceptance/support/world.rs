@@ -29,6 +29,11 @@ impl Fake {
             sizes: Cell::new(0),
         }
     }
+
+    /// Valuations run, access times read and sizes measured so far.
+    pub fn counts(&self) -> [usize; 3] {
+        [&self.valuations, &self.atimes, &self.sizes].map(Cell::get)
+    }
 }
 
 impl World for Fake {
