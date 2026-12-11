@@ -23,6 +23,17 @@ text. Failed valuations and absence of any applicable registration have
 the same lowest semantic value, including system paths. Registrations
 are retained after deletion and may name nonexistent paths.
 
+$id-7130090656175662
+title: Registered scripts are private copies
+date: 2026/12/10
+source: @ottojung
+kind: requirement
+
+Registration copies the valuation and hook files into Janise's local
+store. Each registration owns its copies; copies are never shared
+between registrations. Janise runs and deletes only these copies,
+never the operator's originals.
+
 $id-3071649825637084
 title: Optional agent under light pressure
 date: 2026/12/10

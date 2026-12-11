@@ -25,17 +25,17 @@ The CLI owns the TOML registry. Example format (illustrative paths only):
 ```toml
 [[item]]
 path = "/workspace/qai-repo"
-valuation_script = "/home/lubko/.local/share/janise/valuations/the-qai.sh"
+store = "/home/lubko/.local/share/janise/store/5091733618"
 
 [[item]]
 path = "/workspace/ivanka"
-valuation_script = "/home/lubko/.local/share/janise/valuations/ivank.sh"
-notification_script = "/home/lubko/.local/share/janise/valuations/ivank-notify.sh"
-warning_script = "/home/lubko/.local/share/janise/valuations/ivank-notify.sh"
+store = "/home/lubko/.local/share/janise/store/8126640257"
+notification_script = true
+warning_script = true
 
 [[item]]
 path = "/home"
-valuation_script = "/home/lubko/.local/share/janise/valuations/ivank.sh"
+store = "/home/lubko/.local/share/janise/store/3348170926"
 metadata = "/home"
 ```
 
@@ -46,9 +46,18 @@ string. Registering the same path replaces its record. Registration
 persists after deletion. Nonexistent paths can be registered. The registry
 is not edited manually.
 
+Registration copies the valuation script and any hook scripts into a
+fresh store directory owned by that registration, as `valuation`,
+`notify` and `warn`. Copies are never shared between registrations, even
+when their contents are identical. Replacing or unregistering a record
+removes its store directory. Janise runs and deletes only these copies;
+the operator's originals are never touched. To change a valuation or
+hook, register the path again. A missing `valuation` is a failed
+valuation.
+
 Use `$XDG_CONFIG_HOME/janise/config.toml` (default `~/.config`) and
-`$XDG_DATA_HOME/janise/registry.toml` (default `~/.local/share`). The
-registry is shared by the CLI and daemon; CLI edits replace the file
+`$XDG_DATA_HOME/janise/registry.toml` (default `~/.local/share`), with
+the store at `$XDG_DATA_HOME/janise/store/`. The registry is shared by the CLI and daemon; CLI edits replace the file
 atomically. Reload configuration and registry at each wake-up. An
 unreadable or invalid registry aborts collection for that wake-up;
 an intentionally empty registry is valid. `janise init` explicitly creates an empty registry if absent; it must
@@ -170,8 +179,8 @@ need not report them. Discovery may still read metadata needed to identify
 entries and respect filesystem and registration boundaries.
 
 A valuation must complete within one second of wall-clock time. On
-timeout, terminate the invocation, delete the valuation script file
-itself, and execute the affected item's warning hook (or default
+timeout, terminate the invocation, delete the registration's stored
+valuation copy, and execute the affected item's warning hook (or default
 warning notice) explaining the timeout and its consequence. Do not
 immediately delete the registered item solely because of a timeout.
 Keep the registration and its other hooks; the missing script now
@@ -313,6 +322,7 @@ Test destructive behavior only on isolated temporary filesystem fixtures.
 Acceptance tests must establish that:
 
 - Nested inheritance works at arbitrary depth, including overrides of infinity.
+- Registered scripts run from private store copies; originals are never run or deleted.
 - Infinitely valued candidates cannot be deleted in either mode.
 - Collection stops when the applicable threshold is satisfied.
 - Warning-only mode does not remove candidates.
