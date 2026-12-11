@@ -691,7 +691,8 @@ janise register --path /workspace/billing --valuation checkout.wasm
 ```
 
 - `--path` and `--valuation` are required. `--warning-script`,
-  `--notification-script` is optional.
+  `--notification-script` is optional. Put any descriptive information
+  about the path in the valuation’s `text` field.
 - Janise copies the module and scripts into its own store, so later
   changes to your files have no effect. To change anything, register the
   same path again; that replaces the old registration.

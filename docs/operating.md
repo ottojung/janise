@@ -90,10 +90,11 @@ JSON object on stdout:
 {"recovery_seconds": 1200, "permanent_loss": "NONE", "text": "Rebuildable with cargo build. target/ holds build outputs."}
 ```
 
-Use `text` to explain recovery, uncertainty and, for a large item, what
-takes up its space and why it is kept. Janise's agent reads it, and
-Janise copies successful finite valuations' text into prospective
-warnings and deletion notices about the registration's items.
+Put any descriptive information about the path in the valuation’s `text`
+field. Explain what takes up space, why it is kept, what recovery would
+involve, and what is uncertain. Janise’s agent reads this text, and Janise
+copies it from successful finite valuations into warnings and deletion notices.
+
 `permanent_loss` is one of `NONE`, `UNKNOWN`, `MINOR`, `MAJOR` and
 `CRITICAL`, in the order Janise deletes them; `recovery_seconds` is a nonnegative number or `null` when no
 estimate is possible. `{"permanent_loss": "INFINITE"}` protects

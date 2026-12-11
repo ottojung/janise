@@ -310,8 +310,9 @@ remain lost even after practical recovery?
   valuable checkout: this is the registrant's side of a space
   negotiation (see Agent interface). Both estimates are required for
   finite valuations; the explanation is not parsed into a score and
-  does not oblige Janise to measure sizes. There is no separate field
-  for the space explanation; other fields are ignored.
+  does not oblige Janise to measure sizes. Put all descriptive information
+  about the path in `text`, including fixed context and facts discovered at
+  runtime. Other fields are ignored.
 
 An equivalent replacement is sufficient: bitwise determinism is not a
 valuation criterion. A nondeterministic simulation may be replaceable
