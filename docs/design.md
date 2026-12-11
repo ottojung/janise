@@ -454,12 +454,16 @@ now takes its nearest valued ancestor's valuation, or UNKNOWN. Agent negotiation
 are described under Agent interface.
 
 Run the custom warning script with the directory path and reason.
-Otherwise write the reason to a new file
-`$DIRECTORY/JANISE_WARNING-<16 random hex digits>.md`. The fresh random
-name avoids routine collisions, so one warning does not replace another;
-collision avoidance is probabilistic. Warnings accumulate across
-wake-ups; Janise does not detect collisions, validate the target, or
-clean up, deduplicate or list earlier warnings.
+Otherwise write the reason, headed by the current UTC date and time
+(`Date: 2026-12-11T05:17:58Z`), to
+`$DIRECTORY/JANISE_WARNING-<16 hex digits>.md`, where the digits are the
+64-bit FNV-1a hash of the reason. Distinct warnings accumulate across
+wake-ups. A warning whose reason matches an existing file's is a
+duplicate: Janise leaves that file, with its original date, and writes
+nothing. The date is not part of the comparison. Janise does not
+validate the target, or clean up or list earlier warnings. Prospective
+warnings name the warning and light limits rather than the current free
+space, so that a repeated forecast for the same item is a duplicate.
 
 After successfully deleting a directory, run its custom
 notification script with the original path and reason. Otherwise
@@ -492,6 +496,7 @@ Acceptance tests must establish that:
 - Infinitely valued candidates cannot be deleted in either mode.
 - Collection stops when the applicable threshold is satisfied.
 - Warning-only mode does not remove candidates.
+- Default warnings are dated and accumulate without duplicates.
 - Agent failure cannot prevent emergency collection; the agent is not invoked there.
 - Cheap decisions skip unnecessary discovery, valuations, atime and size measurements; a candidate with NONE loss and zero recovery is selected without valuing later candidates.
 - Paths that are not valid UTF-8 survive the registry, listings and the agent exchange exactly and stay distinct.

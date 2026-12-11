@@ -99,11 +99,10 @@ kind: requirement
 When Janise predicts that a directory is likely to be deleted soon if
 nothing changes except disk pressure, execute its warning script. In the
 absence of a custom warning script, create a warning file inside the
-directory explaining the anticipated deletion to its owner. Each default
-warning gets a fresh randomized name such as
-JANISE_WARNING-7f3a12b09c648e25.md, so that routine collisions are
-unlikely and one warning does not overwrite another; this is
-probabilistic collision avoidance, not a filesystem safety guarantee.
+directory explaining the anticipated deletion to its owner. Default
+warnings accumulate, deduplicated: a distinct warning never overwrites
+another, and a repeated one adds nothing. Each warning message includes
+its date.
 This applies to both registered and unregistered directories, including
 system paths.
 Prospective warnings apply only to directory candidates; a predicted

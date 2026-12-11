@@ -41,7 +41,11 @@ fn an_agent_warning_reaches_each_path_once_per_wake_up() {
         format!(r#"{{"delete": "{root}/c", "warn": [{{"path": "{root}/b", "reason": "big"}}]}}"#);
     let agent = format!("cat >/dev/null; echo '{answer}'");
     config.agent_script = Some(env.script("insistent", &agent));
-    env.wake(&Fake::new(&env, 900), &config);
+    let log = env.temp.path().join("warned.log");
+    let script = env.script("warn", &format!("echo \"$2\" >> '{}'", log.display()));
+    let warn = ["--warning-script", script.to_str().unwrap()];
+    env.register("b", &wasm::value("MAJOR", "0"), &warn);
+    env.wake(&Fake::new(&env, 820), &config);
     assert_eq!(env.deleted(), ["c", "a"]);
-    assert!(env.at("b").exists() && env.warnings("").len() == 1);
+    assert_eq!(std::fs::read_to_string(&log).unwrap().lines().count(), 1);
 }

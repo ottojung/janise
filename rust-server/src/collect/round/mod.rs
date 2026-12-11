@@ -22,7 +22,7 @@ pub fn collect(world: &dyn World, config: &Config, paths: &Paths) {
         };
         let mut choice = first;
         if available > config.space_limit_emergency {
-            warn_once(&mut session, &candidates[first], available, &mut warned);
+            warn_once(&mut session, &candidates[first], &mut warned);
             let agent = agent::consult(&mut session, &candidates, first, available, &mut asked);
             let Some(chosen) = agent else {
                 return println!("janise: the agent abstained");
@@ -34,7 +34,7 @@ pub fn collect(world: &dyn World, config: &Config, paths: &Paths) {
         };
         match now <= config.space_limit_emergency {
             true => choice = first,
-            false => warn_once(&mut session, &candidates[choice], now, &mut warned),
+            false => warn_once(&mut session, &candidates[choice], &mut warned),
         }
         let candidate = &candidates[choice];
         let effective = session.effective(candidate);

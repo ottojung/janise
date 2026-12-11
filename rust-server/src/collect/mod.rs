@@ -29,7 +29,7 @@ pub fn wake_up(world: &dyn World, config: &Config, paths: &Paths) {
         return;
     };
     match available >= config.space_limit_light {
-        true => round::predict(world, config, &items, available),
+        true => round::predict(world, config, &items),
         false => round::collect(world, config, paths),
     }
 }
