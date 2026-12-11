@@ -296,3 +296,13 @@ permanent loss. A missing registration means exactly a permanent loss
 of UNKNOWN. A valuation that failed is deleted, so its path is valued
 as if that registration were missing: by the nearest valued ancestor,
 or as UNKNOWN through this rule when there is none.
+
+$id-1365357692741979
+title: Registration runs its valuation
+date: 2026/12/11
+source: @ottojung
+kind: requirement
+
+`janise register` runs the valuation on the path during the register
+call. If the valuation fails, registration fails completely and records
+nothing.

@@ -62,6 +62,13 @@ string. Registering the same path replaces its record. Registration
 persists after deletion. Nonexistent paths can be registered. The registry
 is not edited manually.
 
+`janise register` runs the copied valuation on the path once, under the
+configured limits, before recording anything, so it needs a valid
+configuration. If that valuation fails in any way, the command fails
+completely: nothing is recorded, the new store directory is removed and
+any earlier registration of the path is left as it was. A nonexistent
+path's valuation still runs; it receives the path like any other.
+
 Paths are Linux byte strings and Janise keeps them exact. Where a path
 must be text (registry `path` and `store`, the agent's JSON in both
 directions, `janise list`, reasons and diagnostics), it is written in one
@@ -481,6 +488,7 @@ Acceptance tests must establish that:
 - A failed valuation falls through to the nearest ancestor with a valuation, including an infinite one.
 - Every valuation failure, including exhausted fuel, the memory and output limits and the backstop, deletes only that registration's stored module.
 - An unregistered item ranks as UNKNOWN permanent loss: above NONE and below MINOR, MAJOR and CRITICAL.
+- Registration runs the valuation; when it fails, nothing is recorded and an earlier registration stays.
 - Registered scripts run from private store copies; originals are never run or deleted.
 - A valuation, including one compiled from ordinary source, reads beneath the root but cannot modify the filesystem or reach outside the root, including through symlinks.
 - Infinitely valued candidates cannot be deleted in either mode.

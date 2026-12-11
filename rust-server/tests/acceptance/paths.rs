@@ -17,6 +17,7 @@ fn registry_and_listing_keep_distinct_raw_bytes() {
             .arg(env.raw(name))
             .args([OsStr::new("--valuation"), module.as_os_str()])
             .env("XDG_DATA_HOME", env.temp.path().join("data"))
+            .env("XDG_CONFIG_HOME", env.temp.path().join("config"))
             .status();
         assert!(status.unwrap().success());
     }

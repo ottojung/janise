@@ -11,7 +11,7 @@ mod valuate;
 use super::collect::{System, wake_up};
 use super::config::{self, Paths, normalize};
 use super::registry::{self, Item};
-use super::valuation::EXHAUSTED_EXIT;
+use super::valuation::{self, EXHAUSTED_EXIT};
 use super::wasi::{self, Exit};
 use args::Options;
 use help::{HELP, print};

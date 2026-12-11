@@ -1,7 +1,7 @@
 use super::unregister::{absolute, remove_store};
-use super::{Item, Options, Paths, registry};
+use super::{Item, Options, Paths, config, registry, valuation};
+use registry::encode;
 use std::ffi::OsString;
-use std::path::Path;
 
 const OPTIONS: [&str; 5] = [
     "path",
@@ -16,14 +16,14 @@ const COPIES: [(&str, &str); 3] = [
     ("warning-script", "warn"),
 ];
 
-/// Copy the module and scripts into a fresh private store and record the
-/// path, replacing any earlier registration of the same path.
+/// Copy the module and scripts into a fresh private store, run the stored
+/// valuation on the path, and only if it succeeds record the path, replacing
+/// any earlier registration of the same path. A failure records nothing.
 pub fn register(paths: &Paths, args: &[OsString]) -> Result<(), String> {
     let options = Options::parse(args, &OPTIONS)?;
     let path = absolute(options.require("path")?)?;
     options.require("valuation")?;
-    let _lock = registry::exclusive(&paths.registry_lock())?;
-    let mut items = registry::read(&paths.registry())?;
+    let config = config::load(&paths.config_file())?;
     let store = registry::store::create(&paths.store())?;
     let item = Item {
         path,
@@ -32,23 +32,18 @@ pub fn register(paths: &Paths, args: &[OsString]) -> Result<(), String> {
         warning_script: options.get("warning-script").is_some(),
         metadata: options.get("metadata").map(|m| m.to_string_lossy().into()),
     };
-    let replaced = items.iter().position(|i| i.path == item.path);
-    let replaced = replaced.map(|index| items.remove(index));
-    items.push(item);
-    items.sort_by(|a, b| a.path.cmp(&b.path));
-    let written = copy(&options, &store).and_then(|()| registry::write(&paths.registry(), &items));
-    if let Err(e) = written {
+    let module = item.valuation_module();
+    let copies = COPIES.map(|(option, name)| (options.get(option).map(|o| o.as_os_str()), name));
+    let checked = registry::store::copy_all(&store, &copies).and_then(|()| {
+        let failed = |e| format!("the valuation of {} failed: {e}", encode(&item.path));
+        valuation::check(&module, &item.path, &config).map_err(failed)
+    });
+    let written = checked.and_then(|_| {
+        let replaced = registry::replace(&paths.registry(), &paths.registry_lock(), item)?;
+        replaced.map_or(Ok(()), |old| remove_store(&old))
+    });
+    if written.is_err() {
         let _ = std::fs::remove_dir_all(&store);
-        return Err(e);
     }
-    replaced.map_or(Ok(()), |old| remove_store(&old))
-}
-
-fn copy(options: &Options, store: &Path) -> Result<(), String> {
-    for (option, name) in COPIES {
-        if let Some(original) = options.get(option) {
-            registry::store::copy(Path::new(original), store, name)?;
-        }
-    }
-    Ok(())
+    written
 }

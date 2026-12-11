@@ -1,3 +1,4 @@
+use std::ffi::OsStr;
 use std::hash::{BuildHasher, RandomState};
 use std::path::{Path, PathBuf};
 
@@ -20,6 +21,16 @@ pub fn copy(original: &Path, directory: &Path, name: &str) -> Result<(), String>
     std::fs::copy(original, directory.join(name))
         .map(|_| ())
         .map_err(|e| format!("cannot copy {}: {e}", original.display()))
+}
+
+/// Copy each given operator file into a store under its fixed name.
+pub fn copy_all(directory: &Path, files: &[(Option<&OsStr>, &str)]) -> Result<(), String> {
+    for (original, name) in files {
+        if let Some(original) = original {
+            copy(Path::new(original), directory, name)?;
+        }
+    }
+    Ok(())
 }
 
 pub fn random() -> u64 {

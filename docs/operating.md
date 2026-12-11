@@ -113,7 +113,10 @@ janise unregister --path /workspace/project
 ```
 
 Registration copies the module and scripts into a private store; Janise
-never runs or deletes your originals. To change them, register the path
+never runs or deletes your originals. It then runs the valuation once
+on the path under your configuration's limits, so write the
+configuration first. If the valuation fails, `janise register` fails
+and records nothing. To change them, register the path
 again. Registrations may be nested, may name paths that do not exist yet,
 and persist after their path is deleted.
 

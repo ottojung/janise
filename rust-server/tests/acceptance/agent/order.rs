@@ -21,7 +21,7 @@ fn a_registration_completed_before_deletion_is_respected() {
     let home = env.temp.path().display();
     let (marker, b) = (format!("{home}/registered"), env.at("b"));
     let register = format!(
-        "if [ ! -e {marker} ]; then touch {marker}; XDG_DATA_HOME={home}/data \
+        "if [ ! -e {marker} ]; then touch {marker}; XDG_DATA_HOME={home}/data XDG_CONFIG_HOME={home}/config \
          {JANISE} register --path {} --valuation {}; fi\n{}",
         b.display(),
         module.display(),
