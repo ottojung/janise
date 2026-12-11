@@ -13,12 +13,15 @@ space_limit_warning = "20GB"
 space_limit_light = "10GB"
 space_limit_emergency = "2GB"
 root = "/"
+valuation_instruction_limit = 1000000000
 agent_script = "/home/lubko/.local/share/janise/agent.sh"
 notification_script = "/home/lubko/.local/share/janise/notify.sh"
 ```
 
 Both scripts are optional. Thresholds refer to available bytes on the
 filesystem containing root. Require emergency < light < warning. GB denotes decimal gigabytes.
+`valuation_instruction_limit` counts executed WebAssembly instructions
+per valuation; the initial value is a starting point to be tuned.
 
 The CLI owns the TOML registry. Example format (illustrative paths only):
 
@@ -39,20 +42,20 @@ store = "/home/lubko/.local/share/janise/store/3348170926"
 metadata = "/home"
 ```
 
-Commands: `janise init`, `janise run`, `janise register --path PATH --script SCRIPT`
+Commands: `janise init`, `janise run`, `janise register --path PATH --valuation MODULE`
 (with optional `--notification-script`, `--warning-script`, `--metadata`),
 `janise unregister --path PATH`, and `janise list`. Metadata is an opaque
 string. Registering the same path replaces its record. Registration
 persists after deletion. Nonexistent paths can be registered. The registry
 is not edited manually.
 
-Registration copies the valuation script and any hook scripts into a
-fresh store directory owned by that registration, as `valuation`,
+Registration copies the valuation module and any hook scripts into a
+fresh store directory owned by that registration, as `valuation.wasm`,
 `notify` and `warn`. Copies are never shared between registrations, even
 when their contents are identical. Replacing or unregistering a record
 removes its store directory. Janise runs and deletes only these copies;
 the operator's originals are never touched. To change a valuation or
-hook, register the path again. A missing `valuation` is a failed
+hook, register the path again. A missing `valuation.wasm` is a failed
 valuation.
 
 Use `$XDG_CONFIG_HOME/janise/config.toml` (default `~/.config`) and
@@ -103,15 +106,15 @@ regions into a single recursive deletion. A registration is a policy
 boundary, not necessarily a deletion unit.
 
 Evaluate a registration once per decision iteration, passing its
-registered path to the valuation script; its result applies to all
+registered path to the valuation; its result applies to all
 candidates governed by that registration. Run an ancestor's valuation
 only when a descendant's failure makes it necessary. Reevaluate as
 needed after deletion. Custom warning and notification hooks from the
 effective registration apply to its candidates, receiving the actual
 affected path, even when its valuation failed and the value came from an
-ancestor; a valuation timeout warns at the registered path itself.
-Do not fall back to an ancestor's hook when the effective registration
-does not provide one: use the default.
+ancestor; exceeding the instruction limit warns at the registered path
+itself. Do not fall back to an ancestor's hook when the effective
+registration does not provide one: use the default.
 
 The configured root itself is not a candidate. Stay on the measured
 filesystem; symlinks are entries, not directories to traverse.
@@ -133,8 +136,14 @@ directory-specific warning and notice files apply only to directories.
 
 ## Valuation
 
-Run a registered valuation script with the registered path as its argument.
-Read one JSON object from stdout:
+A valuation is a WebAssembly module targeting WASI preview 1, so that
+its work can be counted in executed instructions on any host without
+hardware performance counters. Janise runs the stored copy in an
+embedded interpreter with instruction (fuel) metering, such as wasmi,
+with the registered path as its sole argument after the program name,
+the configured root preopened read-only at the same absolute path, an
+empty environment, closed stdin and no other capabilities. Read one JSON
+object from stdout:
 
 ```json
 {
@@ -185,25 +194,34 @@ not prerequisites for deletion or promises of reclaimed bytes. The script
 need not report them. Discovery may still read metadata needed to identify
 entries and respect filesystem and registration boundaries.
 
-A valuation must complete within one second of wall-clock time. On
-timeout, terminate the invocation, delete the registration's stored
-valuation copy, and execute the affected item's warning hook (or default
-warning notice) explaining the timeout and its consequence. Do not
-immediately delete the registered item solely because of a timeout.
-Keep the registration and its other hooks; the missing script now
-counts as a failed valuation, which falls through to the ancestors.
-If deletion of the script fails, report that outcome in the warning and
-still treat the valuation as failed.
-Ordinary failures do not delete the script.
+A valuation must complete within `valuation_instruction_limit` executed
+instructions. Time spent waiting on the filesystem consumes no
+instructions, so load does not count against a valuation. When the
+limit is exhausted, stop the valuation, delete its stored
+`valuation.wasm`, and execute the affected item's warning hook (or
+default warning notice) explaining the limit and its consequence. Do
+not immediately delete the registered item solely because of this.
+Keep the registration and its hooks; the missing module now counts as
+a failed valuation, which falls through to the ancestors. If deletion
+of the module fails, report that outcome in the warning and still treat
+the valuation as failed.
+
+A valuation blocked in a host call consumes no instructions. A
+30-second wall-clock backstop stops it; this is an ordinary failure and
+does not delete the module. Ordinary failures never delete the module.
+To make the backstop enforceable even inside a blocking host call, run
+each valuation in a child `janise` process and terminate that process
+on expiry.
 
 Exclude infinitely valued candidates first. The deterministic order
 is lexicographic: items without a successful valuation anywhere in
 their ancestry first, then finite items by their effective valuation's
 ascending permanent loss (NONE, MINOR, MAJOR, CRITICAL, UNKNOWN),
 ascending recovery seconds (null after finite values), older access
-time, larger size, then path. Missing script, nonzero exit, malformed
-output and timeout are all failures and fall through identically.
-Within the lowest-value group, select by path alone. The same shortcut
+time, larger size, then path. Missing module, trap, nonzero exit,
+malformed output, exhausted instructions and the wall-clock backstop
+are all failures and fall through identically. Within the lowest-value
+group, select by path alone. The same shortcut
 applies to successfully valued items with NONE permanent loss and zero
 recovery seconds, after the default-lowest group is exhausted. Do not
 inspect access times or calculate subtree sizes for these items.
@@ -223,13 +241,13 @@ above the light limit but below the warning limit, predict the next
 eligible deletion using deterministic ordering and warn its directory
 (or containing directory for a file candidate, identifying the file
 in the reason). Do not delete candidates or invoke the agent in this
-warning-only band. The explicit valuation timeout policy still applies
-to script files. Below the light limit, repeat:
+warning-only band. The instruction-limit policy still applies to stored
+valuation modules. Below the light limit, repeat:
 
 1. Discover current candidates and evaluate only as far as necessary
    to make the next decision. In deterministic mode, an eligible
    candidate without an applicable registration suffices without
-   running unrelated valuation scripts. If no such candidate exists, obtain fresh valuations as needed.
+   running unrelated valuations. If no such candidate exists, obtain fresh valuations as needed.
    When consulting the agent, supply fresh valuations for its candidates
    without eagerly measuring sizes or access times.
 2. If there are no eligible candidates, stop this wake-up.
@@ -276,23 +294,25 @@ The agent is optional and never required for progress.
 
 ## Hook execution
 
-Execute each configured script directly by its absolute path, using its
+Valuations are WebAssembly modules and run as described under Valuation.
+Everything else is a hook: the configured agent and global notification
+scripts, and each registration's stored warning and notification
+copies. Execute each hook directly by its absolute path, using its
 shebang where applicable, without interpolating arguments into a shell
 command. Use the configured root as the working directory and inherit
-the daemon environment. Valuation receives the registered path as its
-sole argument; the agent receives its JSON on stdin and no arguments;
-warning and notification arguments are specified below. For other hooks,
-stdin is closed. Drain stdout and stderr while the process runs. Read
-valuation and agent JSON from stdout; send diagnostics and other hook
-output to ordinary stdout/stderr. Do not introduce a logging database.
+the daemon environment. The agent receives its JSON on stdin and no
+arguments; warning and notification arguments are specified below. For
+other hooks, stdin is closed. Drain stdout and stderr while the process
+runs. Read valuation and agent JSON from stdout; send diagnostics and
+other output to ordinary stdout/stderr. Do not introduce a logging
+database.
 
-Valuations have a one-second wall-clock limit; the agent and other hooks
-have a 30-second limit. Start each invocation in a separate process
-group; on timeout terminate the invocation and its subprocesses, reap
-the child, and apply the specified failure behavior. The valuation
-script removal and warning rule remains unchanged. Treat unavailable
-hooks, nonzero exits and invalid required JSON as failures. The service
-supervisor is responsible for log persistence.
+Hooks have a 30-second wall-clock limit, the same as the valuation
+backstop. Start each invocation, including each valuation's child
+process, in a separate process group; on timeout terminate it and its
+subprocesses, reap the child, and apply the specified failure behavior.
+Treat unavailable hooks, nonzero exits and invalid required JSON as
+failures. The service supervisor is responsible for log persistence.
 
 ## Warnings and notices
 
@@ -300,10 +320,10 @@ A warning is prospective and advisory, not a veto or mandatory grace
 period. During warning-only and light pressure warn the first predicted victim
 even if the agent abstains. Warn a selected directory before light-pressure
 deletion, without a mandatory grace period. Emergency deletion proceeds
-without a prospective warning. A valuation
-timeout also triggers the item's warning hook, with a reason explaining
-the one-second limit, the script removal outcome, and that the item
-now takes its ancestors' valuation.
+without a prospective warning. A valuation that exhausts its
+instructions also triggers the item's warning hook, with a reason
+explaining the instruction limit, the module removal outcome, and that
+the item now takes its ancestors' valuation.
 
 Run the custom warning script with the directory path and reason.
 Otherwise write `$DIRECTORY/JANISE_WARNING.md` with the reason.
@@ -333,6 +353,7 @@ Acceptance tests must establish that:
 
 - Nested inheritance works at arbitrary depth, including overrides of infinity.
 - A failed valuation falls through to the nearest ancestor with a valuation, including an infinite one.
+- Exhausting the instruction limit deletes only that registration's stored module; the backstop deletes nothing.
 - Registered scripts run from private store copies; originals are never run or deleted.
 - Infinitely valued candidates cannot be deleted in either mode.
 - Collection stops when the applicable threshold is satisfied.
