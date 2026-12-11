@@ -1,0 +1,201 @@
+# Operating Janise
+
+This guide covers installing Janise, configuring it, writing valuations,
+registering paths and running the daemon. The [design](design.md) is the
+reference for the exact behavior. [Janise for AI agents](agents.md) explains
+Janise to agents working on a managed machine.
+
+Janise deletes data. Until a path is registered with a valuation, its
+permanent loss counts as `UNKNOWN`, which goes before anything valued
+`MINOR` or worse. Register what you need to keep,
+including Janise's own files and hooks, or keep them outside the managed
+filesystem.
+
+## Install
+
+Build with Rust 1.93.0 and install the binary somewhere on your `PATH`:
+
+```sh
+make build
+install -m 755 target/release/janise ~/.local/bin/janise
+```
+
+## Configure
+
+Write `$XDG_CONFIG_HOME/janise/config.json` (by default
+`~/.config/janise/config.json`). Every key is required. Set a script you
+do not use to `null`:
+
+```json
+{
+  "wake_up_interval": "5 minutes",
+  "space_limit_warning": "50GB",
+  "space_limit_light": "20GB",
+  "space_limit_emergency": "10GB",
+  "root": "/",
+  "bin": "/.janise-bin",
+  "valuation_instruction_limit": 1000000000,
+  "valuation_memory_limit": "32MB",
+  "output_limit": "8MB",
+  "invocation_timeout": "1 minute",
+  "deleted_path_retention": "10 days",
+  "agent_script": "/home/me/.local/share/janise-hooks/agent.sh",
+  "notification_script": null
+}
+```
+
+`valuation_instruction_limit` bounds each valuation's metered
+WebAssembly work (wasmi fuel, roughly one unit per executed instruction).
+`valuation_memory_limit` bounds each valuation's whole process, and
+`output_limit` bounds the output Janise accepts from a valuation or the
+agent. `invocation_timeout` limits every hook, the agent and each
+valuation in wall-clock time. `deleted_path_retention` is how long
+Janise keeps the registration of a path it deleted once nothing happens
+at the path (see Retention).
+
+Sizes take the decimal units `B`, `KB`, `MB`, `GB` and `TB`; intervals
+take a positive whole number of `seconds`, `minutes` or `days` (or
+`second`, `minute`, `day`). The limits
+must satisfy emergency < light < warning; they refer to space available
+on the filesystem containing `root`. `bin` must be on that filesystem;
+Janise treats everything in it as disposable. Janise skips entries on
+other filesystems while looking for candidates, but deleting a selected
+directory also removes anything mounted beneath it.
+Paths must be absolute. The configuration is reloaded at every wake-up.
+
+Then create the registry, a SQLite database at
+`$XDG_DATA_HOME/janise/registry.sqlite` (by default
+`~/.local/share/janise/registry.sqlite`):
+
+```sh
+janise init
+```
+
+## Write a valuation
+
+A valuation is a WebAssembly module for WASI preview 1. Janise runs it
+with the registered path as its only argument, the root preopened
+read-only at its own absolute path, an empty environment and closed
+stdin. It can read anything beneath the root, but no path, including a
+symlink, can lead it outside the root; absolute symlinks are not
+followed. Janise needs Linux 5.6 or later for this. It must print one
+JSON object on stdout:
+
+```json
+{"recovery_seconds": 1200, "permanent_loss": "NONE", "text": "Rebuildable with cargo build. target/ holds build outputs."}
+```
+
+Use `text` to explain recovery, uncertainty and, for a large item, what
+takes up its space and why it is kept; Janise's agent reads it.
+`permanent_loss` is one of `NONE`, `UNKNOWN`, `MINOR`, `MAJOR` and
+`CRITICAL`, in the order Janise deletes them; `recovery_seconds` is a nonnegative number or `null` when no
+estimate is possible. `{"permanent_loss": "INFINITE"}` protects
+everything the registration governs unless a nested registration says
+otherwise. A valuation that fails in any way, including by exceeding
+the instruction, memory, output or time limit, loses its stored module
+and its owner gets a warning. Its path then counts as `UNKNOWN`, whatever its
+ancestors' valuations, until it is registered again.
+
+A Rust valuation can use the standard library to inspect the filesystem:
+
+```rust
+fn main() {
+    let path = std::env::args().nth(1).expect("registered path");
+    let has_git = std::path::Path::new(&path).join(".git").is_dir();
+    let loss = if has_git { "MINOR" } else { "MAJOR" };
+    println!(r#"{{"recovery_seconds": 3600, "permanent_loss": "{loss}"}}"#);
+}
+```
+
+```sh
+rustup target add wasm32-wasip1
+cargo build --release --target wasm32-wasip1
+```
+
+## Register paths
+
+```sh
+janise register --path /workspace/project --valuation project.wasm \
+    --warning-script warn.sh --notification-script notify.sh --metadata "main checkout"
+janise list
+janise unregister --path /workspace/project
+```
+
+Registration copies the module and scripts into a private store; Janise
+never runs or deletes your originals. It then runs the valuation once
+on the path under your configuration's limits, so write the
+configuration first. If the valuation fails, `janise register` fails
+and records nothing. To change them, register the path
+again. Registrations may be nested and may name paths that do not exist
+yet. `janise list` shows each registration, and for a path Janise
+deleted, when the path became idle.
+
+Janise keeps paths exact even when they are not valid UTF-8; the
+registry stores their bytes. In `janise list`, the agent's JSON and log
+messages, `%` is written
+`%25` and each byte that is not valid UTF-8 is written `%XX` in uppercase
+hexadecimal, so `caf\xE9` appears as `caf%E9`. `janise register` and
+`janise unregister` take the real path, not the encoded form.
+
+## Retention
+
+When Janise deletes a registered path, it keeps the registration and its
+stored copies, and starts a retention clock. The path is idle while it
+is missing or is a directory holding only `JANISE_NOTISE.md`. Anything
+else there, such as new files or the notice being deleted, restarts the
+clock, and so do the path becoming idle again and a change between
+those two idle forms. Once the path
+has been idle for `deleted_path_retention`, Janise
+removes the registration and its store and logs it. Registering the path
+again stops the clock. Janise checks these paths at every wake-up.
+
+## Hooks
+
+Hooks are executables run directly with the root as working directory,
+the daemon's environment and the `invocation_timeout` limit, after which
+their whole process group is killed.
+
+- A warning script receives the directory and the reason. Without one,
+  Janise writes a dated `JANISE_WARNING-<hex>.md` into the directory for
+  each distinct warning; a repeated warning adds no new file.
+- A notification script receives the deleted path and the reason.
+  Without one, a deleted directory is recreated holding only
+  `JANISE_NOTISE.md`.
+- The global notification script receives `--urgency LOW` or
+  `--urgency HIGH`, the deleted path and the reason.
+- The agent reads JSON describing the pressure and the eligible
+  candidates on stdin and prints `{"delete": "/path"}` or
+  `{"abstain": true}`, optionally with
+  `"warn": [{"path": "/path", "reason": "..."}]` to ask owners about
+  their space (at most once per path in a wake-up). Paths in both directions use the `%XX` encoding above.
+  It is consulted only below the light limit and above the emergency
+  limit. If it abstains, Janise does nothing more until the next
+  wake-up.
+
+## Run the daemon
+
+`janise run` wakes at the configured interval until it is stopped. Only
+one daemon may run per registry. It logs to stdout and stderr, so let
+the service supervisor keep the logs. A systemd user unit, for example
+`~/.config/systemd/user/janise.service`:
+
+```ini
+[Unit]
+Description=Janise filesystem janitor
+
+[Service]
+ExecStart=%h/.local/bin/janise run
+Restart=on-failure
+
+[Install]
+WantedBy=default.target
+```
+
+```sh
+systemctl --user daemon-reload
+systemctl --user enable --now janise
+journalctl --user -u janise -f
+```
+
+The daemon can delete only what its user may rename. Running it for a
+whole system root requires a user with that access.

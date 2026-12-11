@@ -1,0 +1,16 @@
+use super::{Candidate, Effective, Session, hooks, valuation};
+
+impl Session<'_> {
+    /// Tell the deleted candidate's registration and the global script.
+    pub fn notify(&self, candidate: &Candidate, effective: &Effective, reason: &str) {
+        let (config, path) = (self.config, candidate.path.as_path());
+        let script = candidate
+            .registration
+            .and_then(|i| self.items[i].notify_script());
+        hooks::notify(path, candidate.directory, script.as_deref(), reason, config);
+        if let Some(global) = &config.notification_script {
+            let urgency = valuation::urgency(&effective.valuation());
+            hooks::global(global, urgency, path, reason, config);
+        }
+    }
+}

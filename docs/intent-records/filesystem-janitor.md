@@ -5,23 +5,82 @@ source: @ottojung
 kind: requirement
 
 Janise is a native daemon operating on a configured filesystem root, with no
-container execution system. It periodically checks available space, initially
-every 300 seconds. Warning, light and emergency free-space limits are configurable,
-initially 20 GB, 10 GB and 2 GB respectively.
+container execution system. It periodically checks available space.
 
-$id-9503784152067291
-title: CLI-managed path valuation registration
+$id-0366818549622209
+title: Configurable free-space limits
 date: 2026/12/10
 source: @ottojung
 kind: requirement
 
-Paths and their valuations are registered through the Janise CLI,
-not by manually editing the registration file. Items can have optional
-notification and warning scripts and metadata. Valuations supply
-machine-readable hard estimates and are encouraged to supply explanatory
-text. Absence of any applicable registration has the lowest semantic
-value, including for system paths. Registrations are retained after
-deletion and may name nonexistent paths.
+Warning, light and emergency free-space limits are configurable.
+
+$id-9503784152067291
+title: CLI-managed path registration
+date: 2026/12/10
+source: @ottojung
+kind: requirement
+
+Paths are registered through the Janise CLI, not by manually editing the
+registry. A registration names a path and its valuation, and
+optionally a notification script, a warning script and metadata.
+
+$id-3573029065589462
+title: Registrations may name missing paths
+date: 2026/12/10
+source: @ottojung
+kind: requirement
+
+Registrations may name paths that do not exist.
+
+$id-2039625825726006
+title: SQLite state database
+date: 2026/12/11
+source: @ottojung
+kind: requirement
+
+Janise keeps its registrations in a SQLite state database, shared by
+the CLI and the daemon.
+
+$id-3688126159301529
+title: Registration listing
+date: 2026/12/11
+source: @ottojung
+kind: requirement
+
+The CLI lists the registrations in the state database.
+
+$id-2642914461831916
+title: Retention of deleted paths' registrations
+date: 2026/12/11
+source: @ottojung
+kind: requirement
+
+When Janise deletes a registered path, the registration and its stored
+files stay in the state database until the path has been idle for a
+configurable retention period, and are then removed. Registering the
+path again ends the retention.
+
+$id-0972691082099455
+title: Activity restarts retention
+date: 2026/12/11
+source: @ottojung
+kind: requirement
+
+Any sign of activity at a deleted registered path restarts its retention
+period, including new files under the path and the removal of Janise's
+deletion notice.
+
+$id-1384549279047045
+title: Valuation output
+date: 2026/12/11
+source: @ottojung
+kind: requirement
+
+Valuations supply machine-readable hard estimates and are encouraged to
+supply explanatory text. That text is also where a valuation explains
+why its item occupies so much space, for example a checkout whose
+rebuildable build outputs are large; there is no separate field for it.
 
 $id-7130090656175662
 title: Registered scripts are private copies
@@ -34,18 +93,47 @@ store. Each registration owns its copies; copies are never shared
 between registrations. Janise runs and deletes only these copies,
 never the operator's originals.
 
+$id-1365357692741979
+title: Registration runs its valuation
+date: 2026/12/11
+source: @ottojung
+kind: requirement
+
+`janise register` runs the valuation on the path during the register
+call. If the valuation fails, registration fails completely and records
+nothing.
+
+$id-4805065812257921
+title: Unknown loss and missing registrations
+date: 2026/12/11
+source: @ottojung
+kind: requirement
+
+A permanent loss of UNKNOWN is ordered above NONE and below every other
+permanent loss. A missing registration means exactly a permanent loss
+of UNKNOWN, including for system paths.
+
 $id-0390895992103999
-title: Failed valuations fall through to ancestors
+title: Failed valuations count as UNKNOWN
+date: 2026/12/11
+source: @ottojung
+kind: requirement
+
+A path whose nearest registration's valuation failed has a permanent
+loss of UNKNOWN in the deterministic order, whatever its ancestors'
+valuations, infinite ones included, so its ancestors give it no
+protection there. The agent may weigh the ancestors more carefully.
+
+$id-0835203114797817
+title: Failed valuations are deleted and reported
 date: 2026/12/10
 source: @ottojung
 kind: requirement
 
-A failed valuation counts as if that registration had no valuation:
-the path takes the valuation of the next registered ancestor, so a
-failing nested registration can gain protection from its ancestor.
-Registering a path may also lower its value below the inherited one.
-Only when no registration in the ancestry yields a valuation does the
-path have the lowest semantic value.
+Every failed valuation has its stored copy deleted, which leaves that
+registration without a valuation. Janise executes the item's warning
+script or default warning notice with a message explaining what
+happened.
 
 $id-3071649825637084
 title: Optional agent under light pressure
@@ -58,10 +146,12 @@ threshold, Janise uses the configured agent script, if present, to evaluate what
 delete, incorporating valuation output. The agent may decide not to delete
 anything or choose a different eligible candidate from the deterministic
 ordering. Its complete or partial failure must not block Janise. At
-emergency pressure the agent is not invoked.
+emergency pressure the agent is not invoked. An explicit abstention ends
+the wake-up; the next wake-up measures again and skips the agent if
+pressure has reached emergency by then.
 
 $id-1628594072836915
-title: Iterative recursive deletion
+title: Iterative deletion
 date: 2026/12/10
 source: @ottojung
 kind: requirement
@@ -69,9 +159,26 @@ kind: requirement
 Select one item at a time, delete the selected path, check available
 space again, and reevaluate valuations as needed before selecting
 another item. Valuations can depend on the remaining filesystem state.
+
+$id-0777749426163231
+title: Deletion through a bin
+date: 2026/12/10
+source: @ottojung
+kind: requirement
+
 Deletion first moves the item into a bin on the same filesystem, so
 that it disappears from its path atomically, and then removes it from
-the bin, recursively when it is a directory.
+the bin, recursively when it is a directory. The operator configures the
+bin and Janise treats its contents as disposable.
+
+$id-4223707758291056
+title: Discovery stays on the root's filesystem
+date: 2026/12/10
+source: @ottojung
+kind: requirement
+
+Discovery skips entries on other devices, but recursive deletion of a
+selected directory may cross into filesystems mounted beneath it.
 
 $id-7940156283719406
 title: Deletion notification urgency
@@ -82,8 +189,16 @@ kind: requirement
 An optional global notification script receives deletion notifications
 with --urgency LOW for ordinary deletions and --urgency HIGH for risky
 deletions. Urgency accounts for both permanent loss and reconstruction
-cost. Registration may specify a per-item notification script and a
-warning script.
+cost.
+
+$id-1129314239559631
+title: Warning-only pressure band
+date: 2026/12/10
+source: @ottojung
+kind: requirement
+
+Between the warning and light thresholds, Janise predicts and warns
+without deleting storage candidates.
 
 $id-7294160835271904
 title: Advance warning at the threatened directory
@@ -93,13 +208,24 @@ kind: requirement
 
 When Janise predicts that a directory is likely to be deleted soon if
 nothing changes except disk pressure, execute its warning script. In the
-absence of a custom warning script, create JANISE_WARNING.md inside the
-directory explaining the anticipated deletion to its owner. This applies
-to both registered and unregistered directories, including system paths.
-Between the warning and light thresholds, predict and warn without
-deleting storage candidates. Warnings are informational, with no
-mandatory grace period. Emergency
-collection proceeds without advance warnings.
+absence of a custom warning script, create a warning file inside the
+directory explaining the anticipated deletion to its owner.
+This applies to both registered and unregistered directories, including
+system paths.
+Prospective warnings apply only to directory candidates; a predicted
+file gets none, so a warning file never draws further warnings about
+itself. Warnings are informational, with no mandatory grace period.
+Emergency collection proceeds without advance warnings.
+
+$id-6290864100770480
+title: Default warnings accumulate without duplicates
+date: 2026/12/11
+source: @ottojung
+kind: requirement
+
+Default warning files accumulate, deduplicated: a distinct warning never
+overwrites another, and a repeated one adds nothing. Each warning
+message includes its date.
 
 $id-3659281470163825
 title: Post-deletion notice at the original path
@@ -113,21 +239,51 @@ explaining why it was deleted. This applies to registered and unregistered
 directories alike. The per-item notice is distinct from the global
 notification with urgency.
 
+$id-1913117857920037
+title: Read-only, root-confined valuations
+date: 2026/12/11
+source: @ottojung
+kind: requirement
+
+Valuations are computational queries. They may read files, directories,
+links and file status beneath the configured root, but they cannot modify
+filesystem contents or obtain access to anything outside the root,
+including through symlinks. Ordinary incidental effects of reading, such
+as kernel-managed access times, are not modifications.
+
+$id-2160570879896905
+title: Hooks are trusted programs
+date: 2026/12/11
+source: @ottojung
+kind: requirement
+
+Warning, notification and agent scripts are trusted native programs with
+ordinary process permissions and are not confined.
+
 $id-7840180234629381
 title: Instruction-bounded valuations
 date: 2026/12/10
 source: @ottojung
 kind: requirement
 
-Valuations are bounded by the number of executed instructions, not by
-wall-clock time, so that slowness under load does not count against
-them. The instruction limit is configurable. A valuation that exceeds
-it must be terminated and its stored copy deleted. Execute the item's
-warning script or default warning notice with a message explaining what
-happened. Treat the resulting failed valuation identically to absence
-of registration. A valuation that blocks without exhausting its
-instructions is stopped by a wall-clock backstop; that counts as an
-ordinary failure, without deleting the valuation.
+Valuations are bounded by metered computational work (interpreter fuel,
+approximately executed instructions), not by wall-clock time, so that
+slowness under load does not count against them. The limit is
+configurable. A valuation that exceeds it is terminated and has failed.
+A valuation that blocks without exhausting its fuel is stopped by a
+wall-clock backstop, which is also a failure.
+
+$id-2777555455886857
+title: Bounded valuation memory and output
+date: 2026/12/11
+source: @ottojung
+kind: requirement
+
+Each valuation's memory, including the native process that runs it, and
+its output are bounded by configurable limits, and Janise never captures
+unbounded output from a valuation or the agent. Exceeding the memory or
+output limit is a failure like any other. Resource failures are never
+reported as fuel exhaustion.
 
 $id-9408020836093692
 title: Space negotiation through the agent
@@ -135,10 +291,10 @@ date: 2026/12/10
 source: @ottojung
 kind: requirement
 
-Valuations may explain why their item occupies so much space, for
-example a checkout whose rebuildable build outputs are large. The agent
-receives these explanations and may ask Janise to warn an item's owner,
-opening a negotiation about its footprint.
+The agent receives the valuations' explanations and may ask Janise to
+warn an item's owner, opening a negotiation about its footprint. Each
+path receives at most one such warning per wake-up, which bounds the
+warnings that repeated requests produce within a wake-up.
 
 $id-6628401066299622
 title: Self-damage is an accepted risk
@@ -159,7 +315,11 @@ kind: requirement
 When a candidate is known to have negligible value, do not inspect
 access times or calculate its directory size to decide whether to
 delete it. Use cheap information first and perform additional work
-only when it is needed for the decision. Remeasure available space
+only when it is needed for the decision. When a candidate is already known
+to have the lowest possible value, select it without running unrelated
+valuations, and stop valuing once a candidate is established as lowest;
+this efficiency takes precedence over a single global path order among
+equally low candidates. Remeasure available space
 after deletion rather than predicting reclaimed bytes unnecessarily.
 Do not traverse the filesystem when free space meets the warning threshold or descend
 into a subtree merely to enumerate candidates when the whole subtree
@@ -199,18 +359,28 @@ kind: requirement
 Use XDG configuration and data locations. Reload configuration and
 registrations at every wake-up. Only one daemon may operate on a
 registry. Initialize the registry explicitly with `janise init`.
-An unreadable registry must abort collection rather than being treated
-as an empty one. Completed registration changes take effect before the
-next deletion. Failed notification hooks must not interrupt collection.
+A registry that cannot be opened or read must abort collection rather
+than being treated as an empty one; a readable registry with no items is
+empty. Completed registration changes take effect before the
+next deletion.
 
 $id-6318407251926384
-title: Bounded hook execution and ordinary logging
+title: Bounded hook execution
 date: 2026/12/10
 source: @ottojung
 kind: requirement
 
-Specify hook working directory, arguments, environment and timeouts.
+Specify hook working directory, arguments, environment and a configurable
+wall-clock timeout shared by hooks, the agent and the valuation backstop.
 Terminate timed-out invocations together with their subprocesses.
+Failed notification hooks must not interrupt collection.
+
+$id-3599393449071588
+title: Ordinary logging
+date: 2026/12/10
+source: @ottojung
+kind: requirement
+
 Log to ordinary stdout/stderr, leaving persistence to the service
 supervisor.
 
@@ -225,3 +395,26 @@ exclusion, termination when sufficient space is recovered, progress
 without the agent in emergency mode, short-circuiting expensive work,
 and behavior after failed deletions and scripts. All destructive tests
 operate on isolated temporary filesystem fixtures.
+
+$id-9957304316331907
+title: Lossless filesystem paths
+date: 2026/12/11
+source: @ottojung
+kind: requirement
+
+Janise handles every Linux path exactly, including names that are not
+valid UTF-8. Wherever a path crosses a text boundary (the agent's input
+and answer, listings and diagnostics), one simple reversible
+encoding keeps readable Unicode as it is and escapes the escape character
+and every byte that is not valid UTF-8. Paths the agent names decode to
+exact candidate paths and pass the same candidate checks as any other.
+
+$id-1336151680351757
+title: Configuration without defaults
+date: 2026/12/11
+source: @ottojung
+kind: requirement
+
+Every configuration value must be set; Janise supplies no default
+values. A setting that is not needed, such as an unused script, is set
+to null.

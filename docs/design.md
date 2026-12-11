@@ -7,49 +7,88 @@ requirements. No remote execution or container infrastructure belongs here.
 
 ## Configuration and registration
 
-```toml
-wake_up_interval = "300 seconds"
-space_limit_warning = "20GB"
-space_limit_light = "10GB"
-space_limit_emergency = "2GB"
-root = "/"
-bin = "/.janise-bin"
-valuation_instruction_limit = 1000000000
-agent_script = "/home/lubko/.local/share/janise/agent.sh"
-notification_script = "/home/lubko/.local/share/janise/notify.sh"
+```json
+{
+  "wake_up_interval": "5 minutes",
+  "space_limit_warning": "50GB",
+  "space_limit_light": "20GB",
+  "space_limit_emergency": "10GB",
+  "root": "/",
+  "bin": "/.janise-bin",
+  "valuation_instruction_limit": 1000000000,
+  "valuation_memory_limit": "32MB",
+  "output_limit": "8MB",
+  "invocation_timeout": "1 minute",
+  "deleted_path_retention": "10 days",
+  "agent_script": "/home/lubko/.local/share/janise/agent.sh",
+  "notification_script": "/home/lubko/.local/share/janise/notify.sh"
+}
 ```
 
-Both scripts are optional. Thresholds refer to available bytes on the
-filesystem containing root. Require emergency < light < warning. GB denotes decimal gigabytes.
+The configuration is a JSON object and has no defaults: every key must
+be present. A script that is not used is set to `null`. Thresholds refer
+to available bytes on the filesystem containing root. Require emergency <
+light < warning. GB denotes decimal gigabytes. Intervals are a positive
+whole number of seconds, minutes or days, such as `300 seconds`,
+`5 minutes` or `10 days`.
 `bin` must be on the filesystem containing root (see Deletion).
-`valuation_instruction_limit` counts executed WebAssembly instructions
-per valuation; the initial value is a starting point to be tuned.
+`valuation_instruction_limit` bounds each valuation's computational work,
+measured as wasmi fuel: metered WebAssembly execution, roughly but not
+exactly one unit per executed instruction. `valuation_memory_limit` bounds
+each valuation's whole child process, module memory included, and
+`output_limit` bounds the stdout Janise captures from a valuation or the
+agent. `invocation_timeout` is the wall-clock limit for every hook, the
+agent and the valuation backstop. `deleted_path_retention` is how long a
+registration of a path Janise deleted stays once its path is idle (see
+Retention). The initial values are starting points to be tuned.
 
-The CLI owns the TOML registry. Example format (illustrative paths only):
+The CLI and the daemon share the registry, a SQLite database with one
+table:
 
-```toml
-[[item]]
-path = "/workspace/qai-repo"
-store = "/home/lubko/.local/share/janise/store/5091733618"
-
-[[item]]
-path = "/workspace/ivanka"
-store = "/home/lubko/.local/share/janise/store/8126640257"
-notification_script = true
-warning_script = true
-
-[[item]]
-path = "/home"
-store = "/home/lubko/.local/share/janise/store/3348170926"
-metadata = "/home"
+```sql
+CREATE TABLE registration (
+    path BLOB PRIMARY KEY NOT NULL,
+    store BLOB NOT NULL,
+    notification_script INTEGER NOT NULL,
+    warning_script INTEGER NOT NULL,
+    metadata TEXT,
+    idle_since INTEGER,
+    observed TEXT
+)
 ```
+
+`path` and `store` hold the exact bytes of their paths. The two script
+columns say whether the registration has its own notification and
+warning scripts. `idle_since` and `observed` hold the retention clock
+of a registration whose path Janise deleted, and are null otherwise.
+`observed` is how the path looked at the last wake-up: `missing`,
+`notice` or `active`, or null before the first look.
+SQLite is embedded through rusqlite with its bundled SQLite build. The
+registry is not edited manually.
 
 Commands: `janise init`, `janise run`, `janise register --path PATH --valuation MODULE`
 (with optional `--notification-script`, `--warning-script`, `--metadata`),
 `janise unregister --path PATH`, and `janise list`. Metadata is an opaque
-string. Registering the same path replaces its record. Registration
-persists after deletion. Nonexistent paths can be registered. The registry
-is not edited manually.
+string. Registering the same path replaces its record and its retention
+clock. Nonexistent paths can be registered. `janise list` prints every
+registration with its store, its scripts, its metadata and, for a
+deleted path, when its path became idle.
+
+`janise register` runs the copied valuation on the path once, under the
+configured limits, before recording anything, so it needs a valid
+configuration. If that valuation fails in any way, the command fails
+completely: nothing is recorded, the new store directory is removed and
+any earlier registration of the path is left as it was. A nonexistent
+path's valuation still runs; it receives the path like any other.
+
+Paths are Linux byte strings and Janise keeps them exact. Where a path
+must be text (the agent's JSON in both directions, `janise list`,
+reasons and diagnostics), it is written in one
+encoding: valid UTF-8 stays as it is, `%` becomes `%25`, and every byte
+that is not part of valid UTF-8 becomes `%` followed by two uppercase
+hexadecimal digits. Decoding reverses this exactly; any other `%` is
+invalid. So `/data/caf\xE9` is written `/data/caf%E9`, and a name that
+really contains `%E9` is written `%25E9`.
 
 Registration copies the valuation module and any hook scripts into a
 fresh store directory owned by that registration, as `valuation.wasm`,
@@ -57,37 +96,57 @@ fresh store directory owned by that registration, as `valuation.wasm`,
 when their contents are identical. Replacing or unregistering a record
 removes its store directory. Janise runs and deletes only these copies;
 the operator's originals are never touched. To change a valuation or
-hook, register the path again. A missing `valuation.wasm` is a failed
-valuation.
+hook, register the path again. A registration whose stored
+`valuation.wasm` is missing has no valuation.
 
-Use `$XDG_CONFIG_HOME/janise/config.toml` (default `~/.config`) and
-`$XDG_DATA_HOME/janise/registry.toml` (default `~/.local/share`), with
-the store at `$XDG_DATA_HOME/janise/store/`. The registry is shared by the CLI and daemon; CLI edits replace the file
-atomically. Reload configuration and registry at each wake-up. An
-unreadable or invalid registry aborts collection for that wake-up;
-an intentionally empty registry is valid. `janise init` explicitly creates an empty registry if absent; it must
-never replace an existing registry. Other commands do not implicitly
-initialize it. Only one daemon may run for a given registry.
+Use `$XDG_CONFIG_HOME/janise/config.json` (default `~/.config`) and
+`$XDG_DATA_HOME/janise/registry.sqlite` (default `~/.local/share`), with
+the store at `$XDG_DATA_HOME/janise/store/`. Reload configuration and
+registry at each wake-up. A registry that cannot be opened or read
+aborts collection and retention for that wake-up. `janise init`
+explicitly creates the database with an empty registry if absent; it
+must never replace an existing registry. Other commands do not
+implicitly initialize it. Only one daemon may run for a given registry.
 
-Serialize registry modifications with the final deletion decision and
-operation using a shared registry lock protocol. Reload the registry
-before each decision and check again under the lock before deleting;
-if it changed, discard the decision and restart discovery. Hold the
-lock through the move of the selected item into the bin, but not while
-removing it from the bin or running hooks. This lets a completed
-registration affect the very next deletion.
+Every change to the registry, by the CLI or the daemon, runs in an
+immediate SQLite transaction, which excludes other writers until it
+commits; a writer waits for the one before it. Reload the registry
+before each decision, and in the transaction that deletes, check that
+it is unchanged; if it changed, discard the decision and restart
+discovery. The transaction lasts through the move of the selected item
+into the bin and the start of its retention clock, but not removing it
+from the bin or running hooks. This lets a completed registration
+affect the very next deletion.
+
+## Retention
+
+When Janise deletes a registered path, the registration stays, with its
+store, and its retention clock starts. At every wake-up, before
+measuring space, Janise looks at the path of each registration whose
+clock runs. The path is idle when it is missing or is a directory
+holding only its deletion notice; anything else at the path is active.
+Janise records what it saw and restarts the clock when the path is
+active, when it becomes idle after being active, and when it changes
+from one idle form to the other, such as the notice's directory being
+removed. A
+registration whose path stayed idle for `deleted_path_retention` is
+removed with its store. Registering the path again replaces the
+registration and stops its clock. Janise checks each such path with one
+metadata lookup and at most two directory entries; it never scans
+beneath it.
 
 ## Candidates and inherited valuation
 
 Registrations may be nested, including at the configured root.
 An item's effective registration is its nearest registered ancestor,
-including the item itself. Its valuation is that of the nearest
-registration in this ancestry whose valuation succeeds: a failed
-valuation falls through to the next registered ancestor. Only when no
-registration in the ancestry yields a valuation does the item have the
-lowest value. Thus a nested registration can lower an inherited value,
-and its failure can raise it back to the ancestor's value, including
-infinity.
+including the item itself, and its valuation is that registration's
+valuation alone. A missing registration means exactly `permanent_loss`
+UNKNOWN with a null `recovery_seconds`. A registration whose valuation
+failed counts the same way: its items are UNKNOWN with a null
+`recovery_seconds`, whatever their ancestors' valuations, including
+infinity. Thus a nested registration can lower an inherited value, and
+its failure removes any protection its ancestors gave. The agent sees
+the failure and may weigh the ancestors more carefully.
 
 For example, if / is registered as infinitely valuable, /workspace
 as worthless, and /workspace/qai-repo as highly valuable:
@@ -110,17 +169,20 @@ boundary, not necessarily a deletion unit.
 
 Evaluate a registration once per decision iteration, passing its
 registered path to the valuation; its result applies to all
-candidates governed by that registration. Run an ancestor's valuation
-only when a descendant's failure makes it necessary. Reevaluate as
+candidates governed by that registration. An ancestor's valuation is
+never needed for a candidate it does not govern. Reevaluate as
 needed after deletion. Custom warning and notification hooks from the
 effective registration apply to its candidates, receiving the actual
-affected path, even when its valuation failed and the value came from an
-ancestor; exceeding the instruction limit warns at the registered path
-itself. Do not fall back to an ancestor's hook when the effective
+affected path, even when its valuation failed; exceeding the
+instruction limit warns at the registered path itself. Do not fall back to an ancestor's hook when the effective
 registration does not provide one: use the default.
 
-The configured root itself is not a candidate. Stay on the measured
-filesystem; symlinks are entries, not directories to traverse.
+The configured root itself is not a candidate. Discovery skips any entry
+it meets directly that lives on another device than the root, and
+symlinks are entries, not directories to traverse. Janise does not look
+inside a selected subtree for mount points: deleting a directory removes
+everything beneath it, including anything mounted there. Nested
+registrations still bound what a deletion may select.
 Do not descend into a homogeneous subtree just to discover candidates:
 the subtree is already a candidate. Infinite-value subtrees with no
 nested overrides need no further exploration.
@@ -154,25 +216,31 @@ leftover contents of the bin.
 
 The bin belongs to Janise. It is never a candidate, never explored
 during discovery, and never receives warnings or notices. Janise creates
-it when missing.
+it when missing. Janise trusts the configured bin: everything in it is
+disposable, and Janise does not check its ownership, location or
+contents. Configuring it on the root's filesystem is the operator's job.
 
 ## Valuation
 
 A valuation is a WebAssembly module targeting WASI preview 1, so that
-its work can be counted in executed instructions on any host without
-hardware performance counters. Janise runs the stored copy in an
-embedded interpreter with instruction (fuel) metering, such as wasmi,
+its work can be metered on any host without hardware performance
+counters. Janise runs the stored copy in an embedded interpreter with
+fuel metering, wasmi,
 with the registered path as its sole argument after the program name,
 the configured root preopened read-only at the same absolute path, an
 empty environment, closed stdin and no other capabilities.
 
-Read-only access is Janise's responsibility, because the WASI
-implementation's preopened directories grant full write access. Wrap
-the preopened directory so that only reading operations pass through
-(listing, reading links, file status, and opening files for reading).
-Refuse creating, removing, renaming and linking entries, changing
-timestamps, and opening files for writing, creation or truncation.
-Without a writable handle, file contents and sizes cannot change.
+Read-only, root-confined access is Janise's responsibility. Directory
+descriptors are kernel directory descriptors, and every path a valuation
+names is opened beneath one with openat2(2) and `RESOLVE_BENEATH`, so the
+kernel refuses absolute paths, `..` and symlinks (intermediate or final)
+that would leave that directory. Relative symlinks that stay beneath it
+work as usual; absolute symlinks are refused. Only reading operations
+pass through: listing, reading links, file status, and opening files and
+directories for reading. Creating, removing, renaming and linking
+entries, changing timestamps, and opening for writing, creation,
+truncation or appending fail. `fd_fdstat_get` advertises only the rights
+the host supports. This requires Linux 5.6 or later.
 
 Read one JSON object from stdout:
 
@@ -180,8 +248,7 @@ Read one JSON object from stdout:
 {
   "recovery_seconds": 3600,
   "permanent_loss": "NONE",
-  "text": "The source is committed; rebuilding restores equivalent functionality.",
-  "why_so_much_space": "target/ holds Rust build outputs for three toolchains; they rebuild in about 20 minutes."
+  "text": "The source is committed; rebuilding restores equivalent functionality. target/ holds Rust build outputs for three toolchains; they rebuild in about 20 minutes."
 }
 ```
 
@@ -202,23 +269,22 @@ remain lost even after practical recovery?
   or functionality is lost; CRITICAL means severe lasting consequences;
   UNKNOWN means the consequences cannot be reasonably assessed.
   These are ordered categories, not numerical damage units or deletion
-  vetoes. Loss of irrelevant bytes is not permanent loss in this sense.
+  vetoes. UNKNOWN is above NONE and below MINOR, MAJOR and CRITICAL. Loss of irrelevant bytes is not permanent loss in this sense.
 - To express infinite value, return the JSON object `{"permanent_loss":
   "INFINITE"}` with optional `text` and no recovery estimate. This
   explicitly excludes the governed candidates from deletion in both
   modes, including agent selection. A nested registration can override
-  this value. A failed valuation is not itself infinite, though it may
-  inherit infinity from an ancestor.
+  this value. A failed valuation is never infinite and never inherits
+  infinity from an ancestor: its items are UNKNOWN.
 - `text`: optional but encouraged explanation of the recovery route,
-  dependencies, uncertainty, upcoming uses, and consequences. Both
-  estimates are required for finite valuations; the explanation is not
-  parsed into a score.
-- `why_so_much_space`: optional but encouraged explanation of what
-  occupies the item's space and why it is kept, for example large
-  rebuildable build outputs inside a valuable checkout. It is the
-  registrant's side of a space negotiation (see Agent interface). It is
-  not parsed into a score, does not affect deterministic order, and does
-  not oblige Janise to measure sizes.
+  dependencies, uncertainty, upcoming uses, and consequences. Valuations
+  are also encouraged to explain here what occupies the item's space and
+  why it is kept, for example large rebuildable build outputs inside a
+  valuable checkout: this is the registrant's side of a space
+  negotiation (see Agent interface). Both estimates are required for
+  finite valuations; the explanation is not parsed into a score and
+  does not oblige Janise to measure sizes. There is no separate field
+  for the space explanation; other fields are ignored.
 
 An equivalent replacement is sufficient: bitwise determinism is not a
 valuation criterion. A nondeterministic simulation may be replaceable
@@ -232,37 +298,50 @@ not prerequisites for deletion or promises of reclaimed bytes. The script
 need not report them. Discovery may still read metadata needed to identify
 entries and respect filesystem and registration boundaries.
 
-A valuation must complete within `valuation_instruction_limit` executed
-instructions. Time spent waiting on the filesystem consumes no
-instructions, so load does not count against a valuation. When the
-limit is exhausted, stop the valuation, delete its stored
-`valuation.wasm`, and execute the affected item's warning hook (or
-default warning notice) explaining the limit and its consequence. Do
+A valuation must complete within `valuation_instruction_limit` units of
+fuel. Time spent waiting on the filesystem consumes no fuel, so load
+does not count against a valuation's fuel. When the limit is exhausted,
+stop the valuation; it has failed.
+
+Whenever a stored valuation fails, for any reason, delete its stored
+`valuation.wasm` and execute the affected item's warning hook (or
+default warning notice) explaining the failure and its consequence. Do
 not immediately delete the registered item solely because of this.
-Keep the registration and its hooks; the missing module now counts as
-a failed valuation, which falls through to the ancestors. If deletion
-of the module fails, report that outcome in the warning and still treat
-the valuation as failed.
+Keep the registration and its hooks; it has no valuation, so
+its items are UNKNOWN permanent loss with null recovery seconds until the
+path is registered again, whatever its ancestors' valuations. If deletion of the module fails,
+report that outcome in the warning and still treat the valuation as
+failed.
 
-A valuation blocked in a host call consumes no instructions. A
-30-second wall-clock backstop stops it; this is an ordinary failure and
-does not delete the module. Ordinary failures never delete the module.
-To make the backstop enforceable even inside a blocking host call, run
-each valuation in a child `janise` process and terminate that process
-on expiry.
+A valuation blocked in a host call consumes no fuel. The
+`invocation_timeout` wall-clock backstop stops it. Each valuation runs in
+a child `janise` process, so the backstop can terminate it even inside a
+blocking host call. The child limits its own address space to
+`valuation_memory_limit` with `RLIMIT_AS`, so module memory, host buffers
+and module compilation are all bounded; host reads never allocate more
+than the module's memory. Printing more than `output_limit` bytes traps
+the module, and the parent never captures more than that. Exceeding the
+memory or output limit, or the backstop, is a failure like any other: it
+deletes the stored module, even when the backstop fired only because
+the machine was slow.
 
-Exclude infinitely valued candidates first. The deterministic order
-is lexicographic: items without a successful valuation anywhere in
-their ancestry first, then finite items by their effective valuation's
-ascending permanent loss (NONE, MINOR, MAJOR, CRITICAL, UNKNOWN),
-ascending recovery seconds (null after finite values), older access
-time, larger size, then path. Missing module, trap, nonzero exit,
-malformed output, exhausted instructions and the wall-clock backstop
-are all failures and fall through identically. Within the lowest-value
-group, select by path alone. The same shortcut
-applies to successfully valued items with NONE permanent loss and zero
-recovery seconds, after the default-lowest group is exhausted. Do not
-inspect access times or calculate subtree sizes for these items.
+Exclude infinitely valued candidates first. Order the rest by their
+effective valuation's ascending permanent loss (NONE, UNKNOWN, MINOR,
+MAJOR, CRITICAL), ascending recovery seconds (null after finite values),
+older access time, larger size, then path. An unregistered item takes
+UNKNOWN with null recovery seconds, and so does an item whose
+registration's valuation failed. Trap, nonzero exit, malformed output,
+exhausted fuel, the memory and output limits and the wall-clock backstop
+are all failures; each deletes the stored module and has the same
+consequence.
+
+NONE permanent loss with zero recovery seconds is the lowest possible
+rank, and items with it are ordered by path alone. Efficiency takes
+precedence over a single global path order among them: candidates are
+ranked in path order, unregistered ones without running anything, and
+the first one found with this rank is selected at once, without valuing
+the rest. Do not inspect access times or calculate subtree sizes for
+it.
 
 For remaining items, consult access times only if the valuation alone
 does not distinguish the best candidates, and calculate sizes only if
@@ -276,16 +355,15 @@ or historical valuation database.
 The daemon wakes at the configured interval. Measure available space.
 At or above the warning limit, do not traverse the filesystem. At or
 above the light limit but below the warning limit, predict the next
-eligible deletion using deterministic ordering and warn its directory
-(or containing directory for a file candidate, identifying the file
-in the reason). Do not delete candidates or invoke the agent in this
+eligible deletion using deterministic ordering and, if it is a
+directory, warn it; a predicted file gets no prospective warning. Do not delete candidates or invoke the agent in this
 warning-only band. The instruction-limit policy still applies to stored
 valuation modules. Below the light limit, repeat:
 
 1. Discover current candidates and evaluate only as far as necessary
-   to make the next decision. In deterministic mode, an eligible
-   candidate without an applicable registration suffices without
-   running unrelated valuations. If no such candidate exists, obtain fresh valuations as needed.
+   to make the next decision. In deterministic mode, obtain fresh
+   valuations in path order, stopping at the first candidate with NONE
+   permanent loss and zero recovery seconds.
    When consulting the agent, supply fresh valuations for its candidates
    without eagerly measuring sizes or access times.
 2. If there are no eligible candidates, stop this wake-up.
@@ -294,16 +372,20 @@ valuation modules. Below the light limit, repeat:
    if it is a directory. Skip prospective warnings in emergency mode.
 4. If above the emergency limit and an agent is configured, consult it.
    Otherwise use deterministic order.
-5. An explicit agent abstention ends light collection for this wake-up.
-   A failed, timed-out or malformed agent response uses the deterministic
-   choice. Recheck free space before acting: at emergency pressure,
-   disregard any agent decision and use deterministic order.
+5. An explicit agent abstention ends this wake-up, even if pressure
+   reaches emergency while the agent runs. Janise sleeps for the
+   configured interval and measures again at the next wake-up, which
+   bypasses the agent if pressure is then at emergency. There is no
+   immediate recheck. A failed, timed-out or malformed agent response
+   uses the deterministic choice. After any other agent response,
+   measure free space once: at emergency pressure, disregard the agent's
+   choice and use deterministic order.
 6. Under light pressure, warn the selected directory if not already
-   warned in this round. Recheck free space, then delete that one
-   candidate if still needed (see Deletion), after checking the latest
-   registry under the lock. If pressure crossed into emergency mode,
-   use deterministic order instead of the agent's choice. Emergency
-   mode does not wait for warnings.
+   warned in this wake-up, then delete that one candidate (see
+   Deletion) after checking the latest registry in its transaction. The
+   decision stands even if pressure changes while that warning is
+   delivered; there is no further measurement before deleting.
+   Emergency mode does not wait for warnings.
 7. Notify after successful deletion and measure available space again
    once the item has been removed from the bin.
    Repeat only if more space is needed. Do not estimate reclaimed bytes
@@ -320,12 +402,18 @@ does not maintain a persistent inventory or dependency graph.
 ## Agent interface
 
 The agent receives JSON on stdin with pressure, candidate paths,
-effective valuations (including `text` and `why_so_much_space`), the
-registration each valuation came from, and valuation failures. Sizes and access
-times are included only if already needed and measured; omit unknown
-measurements. Do not run a size scan or read access times solely to
-populate this input. The agent may measure whatever it needs itself
+effective valuations (including `text`), the
+effective registration (null for an unregistered item, whose valuation
+is UNKNOWN permanent loss with null recovery seconds), and the failure
+of that registration's valuation (null when it succeeded). A failed
+registration's items are UNKNOWN too; the agent may weigh their
+ancestors itself. It
+contains no sizes or access times, even ones Janise already measured
+for its own ordering; the agent measures whatever it needs itself
 within its time limit.
+Paths in the input and the answer use the path encoding described under
+Configuration and registration; an answer path decodes to a candidate's
+exact path or is rejected like any other non-candidate.
 It returns either `{"delete": "/path"}` or `{"abstain": true}` on stdout,
 optionally with a list of space negotiation warnings:
 
@@ -348,13 +436,19 @@ Space negotiation is the agent's tool for an item that is too valuable
 to delete as a whole but occupies more space than it should. Each `warn`
 entry must name a current candidate. Janise delivers it like any
 prospective warning (custom warning script of the effective
-registration, otherwise `JANISE_WARNING.md`; for a file candidate, its
+registration, otherwise a default warning file; for a file candidate, its
 containing directory), with the agent's reason. The owner answers by
 reducing the footprint, registering the large part separately with a
-lower value, or improving `why_so_much_space`. Negotiation warnings are
+lower value, or explaining the space in its valuation's `text`. Negotiation warnings are
 advisory: they neither delete nor protect anything, and they do not
 replace the warning for the selected deletion. Invalid entries are
-reported and skipped without invalidating the decision.
+reported and skipped without invalidating the decision. Janise delivers
+at most one negotiation warning per path in a wake-up and silently skips
+later requests for the same path. This bounds the negotiation warnings
+of one wake-up; it does not bound them across wake-ups, so an agent that
+asks for the same path at every wake-up gets one warning delivered at
+every wake-up (a default warning whose reason is unchanged is a
+duplicate and writes nothing).
 
 ## Hook execution
 
@@ -371,8 +465,9 @@ runs. Read valuation and agent JSON from stdout; send diagnostics and
 other output to ordinary stdout/stderr. Do not introduce a logging
 database.
 
-Hooks have a 30-second wall-clock limit, the same as the valuation
-backstop. Start each invocation, including each valuation's child
+Hooks and the agent have the `invocation_timeout` wall-clock limit, the
+same as the valuation backstop. The agent's captured stdout is bounded by
+`output_limit`; more is an agent failure. Start each invocation, including each valuation's child
 process, in a separate process group; on timeout terminate it and its
 subprocesses, reap the child, and apply the specified failure behavior.
 Treat unavailable hooks, nonzero exits and invalid required JSON as
@@ -381,19 +476,34 @@ failures. The service supervisor is responsible for log persistence.
 ## Warnings and notices
 
 A warning is prospective and advisory, not a veto or mandatory grace
-period. During warning-only and light pressure warn the first predicted victim
-even if the agent abstains. Warn a selected directory before light-pressure
+period. Prospective warnings go only to directory candidates: during
+warning-only and light pressure warn the first predicted victim if it is
+a directory, even if the agent abstains. Warnings about files (fuel
+exhaustion and agent negotiation) still go to their containing
+directory. Warn a selected directory before light-pressure
 deletion, without a mandatory grace period. Emergency deletion proceeds
-without a prospective warning. A valuation that exhausts its
-instructions also triggers the item's warning hook, with a reason
-explaining the instruction limit, the module removal outcome, and that
-the item now takes its ancestors' valuation. Agent negotiation warnings
+without a prospective warning. A failed valuation also triggers the
+item's warning hook, with a reason explaining the failure (for fuel,
+the instruction limit), the module removal outcome, and that the item
+counts as UNKNOWN whatever its ancestors' valuations. Agent negotiation warnings
 are described under Agent interface.
 
 Run the custom warning script with the directory path and reason.
-Otherwise write `$DIRECTORY/JANISE_WARNING.md` with the reason.
-Update the file when the reason changes; an unchanged warning need
-not be rewritten. No separate warning history is required.
+Otherwise write the reason, headed by the current UTC date and time
+(`Date: 2026-12-11T05:17:58Z`), to
+`$DIRECTORY/JANISE_WARNING-<16 hex digits>.md`, where the digits are the
+64-bit FNV-1a hash of the reason. Distinct warnings accumulate across
+wake-ups. A warning whose reason matches an existing file's is a
+duplicate: Janise leaves that file, with its original date, and writes
+nothing. The date is not part of the comparison. If writing a new
+warning file fails, Janise removes the file it created, so a later
+warning with the same reason is written in full; a failure to remove it
+is reported with the write error. Janise does not
+validate the target, or clean up or list earlier warnings. Warning files
+are ordinary files: valuation and collection treat them like any other
+content. Prospective
+warnings state the warning and light limits, which stay the same between
+wake-ups, so a repeated forecast for the same item is a duplicate.
 
 After successfully deleting a directory, run its custom
 notification script with the original path and reason. Otherwise
@@ -402,11 +512,11 @@ it was deleted. These defaults apply to unregistered directories too.
 
 If configured, the global notification script receives
 `--urgency LOW|HIGH`, the path and the reason after a deletion.
-Judge by the effective valuation, including one inherited through a
-failed valuation. Use LOW when permanent loss is NONE and recovery is
+Judge by the effective valuation, which is UNKNOWN for a failed
+valuation. Use LOW when permanent loss is NONE and recovery is
 estimated to take at most 3600 seconds (one hour); use HIGH for longer
 or unknown recovery cost or positive or unknown permanent loss
-(including items with no successful valuation in their ancestry). Low valuation priority
+(including unregistered items, which are UNKNOWN). Low valuation priority
 does not establish that an item is safe to delete. Hook failures do
 not undo successful deletions or interrupt collection; report them as
 failures.
@@ -417,17 +527,27 @@ Test destructive behavior only on isolated temporary filesystem fixtures.
 Acceptance tests must establish that:
 
 - Nested inheritance works at arbitrary depth, including overrides of infinity.
-- A failed valuation falls through to the nearest ancestor with a valuation, including an infinite one.
-- Exhausting the instruction limit deletes only that registration's stored module; the backstop deletes nothing.
+- A failed valuation makes its items UNKNOWN, even under an infinite ancestor, and the agent sees the failure.
+- Every valuation failure, including exhausted fuel, the memory and output limits and the backstop, deletes only that registration's stored module.
+- An unregistered item ranks as UNKNOWN permanent loss: above NONE and below MINOR, MAJOR and CRITICAL.
+- Registration runs the valuation; when it fails, nothing is recorded and an earlier registration stays.
 - Registered scripts run from private store copies; originals are never run or deleted.
-- A valuation cannot modify the filesystem through any WASI call.
+- A valuation, including one compiled from ordinary source, reads beneath the root but cannot modify the filesystem or reach outside the root, including through symlinks.
 - Infinitely valued candidates cannot be deleted in either mode.
 - Collection stops when the applicable threshold is satisfied.
 - Warning-only mode does not remove candidates.
+- Default warnings are dated and accumulate without duplicates.
 - Agent failure cannot prevent emergency collection; the agent is not invoked there.
-- Cheap decisions skip unnecessary discovery, valuations, atime and size measurements.
+- Cheap decisions skip unnecessary discovery, valuations, atime and size measurements; a candidate with NONE loss and zero recovery is selected without valuing later candidates.
+- Paths that are not valid UTF-8 survive the registry, listings and the agent exchange exactly and stay distinct.
 - Failed deletions and hooks do not prevent progress on other candidates; timeout behavior follows the specified contract.
 - A completed registration change is observed before the next deletion.
+- A deleted path's registration stays until its path is idle for the retention period; activity at the path restarts the clock.
+
+Deliberately out of scope for the alpha: revalidating filesystem
+identity, hardening store permissions, a reserved system-path allowlist,
+bin collision protection, measuring allocated instead of apparent size,
+and a registration prefix trie.
 
 This design is not authorization to run a janitor on a live filesystem.
 Do not add speculative features, security policies, compatibility layers,
