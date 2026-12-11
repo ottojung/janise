@@ -2,7 +2,8 @@
 
 This guide covers installing Janise, configuring it, writing valuations,
 registering paths and running the daemon. The [design](design.md) is the
-reference for the exact behavior.
+reference for the exact behavior. [Janise for AI agents](agents.md) explains
+Janise to agents working on a managed machine.
 
 Janise deletes data. Until a path is registered with a valuation, its
 permanent loss counts as `UNKNOWN`, which goes before anything valued

@@ -19,6 +19,8 @@ everything you need to keep before pointing it at a root you care about.
 
 See [operating Janise](docs/operating.md) to install it, write valuations,
 register paths and run it as a service.
+AI agents working on a machine where Janise runs should read
+[Janise for AI agents](docs/agents.md).
 
 ## Development
 
