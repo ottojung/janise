@@ -21,6 +21,7 @@ fn the_daemon_collects_from_its_configuration_and_runs_alone() {
         "valuation_memory_limit": "256MB",
         "output_limit": "1MB",
         "invocation_timeout": "30 seconds",
+        "deleted_path_retention": "10 days",
         "agent_script": null,
         "notification_script": null,
     });

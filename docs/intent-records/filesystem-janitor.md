@@ -26,13 +26,12 @@ registry. A registration names a path and its valuation, and
 optionally a notification script, a warning script and metadata.
 
 $id-3573029065589462
-title: Registrations outlive their paths
+title: Registrations may name missing paths
 date: 2026/12/10
 source: @ottojung
 kind: requirement
 
-Registrations are retained after their path is deleted and may name
-paths that do not exist.
+Registrations may name paths that do not exist.
 
 $id-2039625825726006
 title: SQLite state database
@@ -50,6 +49,27 @@ source: @ottojung
 kind: requirement
 
 The CLI lists the registrations in the state database.
+
+$id-2642914461831916
+title: Retention of deleted paths' registrations
+date: 2026/12/11
+source: @ottojung
+kind: requirement
+
+When Janise deletes a registered path, the registration and its stored
+files stay in the state database until the path has been idle for a
+configurable retention period, and are then removed. Registering the
+path again ends the retention.
+
+$id-0972691082099455
+title: Activity restarts retention
+date: 2026/12/11
+source: @ottojung
+kind: requirement
+
+Any sign of activity at a deleted registered path restarts its retention
+period, including new files under the path and the removal of Janise's
+deletion notice.
 
 $id-1384549279047045
 title: Valuation output

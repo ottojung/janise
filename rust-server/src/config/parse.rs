@@ -25,6 +25,7 @@ pub fn parse(text: &str) -> Result<Config, String> {
         valuation_memory_limit: size("valuation_memory_limit")?,
         output_limit: size("output_limit")?,
         invocation_timeout: seconds("invocation_timeout")?,
+        deleted_path_retention: seconds("deleted_path_retention")?,
         agent_script: fields::path_or_null(table, "agent_script")?,
         notification_script: fields::path_or_null(table, "notification_script")?,
     };

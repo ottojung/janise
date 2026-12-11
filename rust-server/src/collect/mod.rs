@@ -2,23 +2,26 @@ mod agent;
 mod bin;
 mod delete;
 mod discover;
+mod retain;
 mod round;
 mod select;
 mod session;
 mod world;
 
 use super::config::{Config, Paths};
-use super::hooks::{self, Choice, NOTICE_FILE};
+use super::hooks::{self, Choice};
 use super::registry::{self, Item, encode};
 use super::valuation::{self, Loss, Raw, Valuation};
 pub use discover::{Candidate, discover};
 pub use world::{System, World};
 
-/// One wake-up: clean the bin, measure, then warn or collect as pressure requires.
+/// One wake-up: clean the bin, apply retention, measure, then warn or
+/// collect as pressure requires.
 pub fn wake_up(world: &dyn World, config: &Config, paths: &Paths) {
     if let Err(e) = bin::clean(&config.bin) {
         eprintln!("janise: cannot prepare bin {}: {e}", config.bin.display());
     }
+    retain::retain(config, paths);
     let Some(available) = measure(world, config) else {
         return;
     };

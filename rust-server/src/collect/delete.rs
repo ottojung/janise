@@ -1,5 +1,6 @@
 use super::session::{Effective, Session};
 use super::{Candidate, Paths, bin, encode, registry};
+use registry::retention;
 
 pub enum Attempt {
     Deleted,
@@ -8,9 +9,9 @@ pub enum Attempt {
     Abort,
 }
 
-/// In an exclusive registry transaction, confirm the decision still holds
-/// and move the candidate into the bin. Then empty it from the bin and
-/// notify.
+/// In an exclusive registry transaction, confirm the decision still holds,
+/// move the candidate into the bin and start the retention clock of the
+/// registrations it removes. Then empty it from the bin and notify.
 pub fn attempt(
     session: &Session,
     candidate: &Candidate,
@@ -31,6 +32,7 @@ pub fn attempt(
                 return Ok(Attempt::Failed);
             }
         }
+        retention::start(database, &candidate.path, retention::now())?;
         Ok(Attempt::Deleted)
     });
     let Some(moved) = moved else {

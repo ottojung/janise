@@ -41,6 +41,15 @@ fn call(program: &Path, args: Vec<OsString>, config: &Config) -> Result<(), Stri
     run_ok(call).map(|_| ())
 }
 
+/// Whether `path` is a directory holding only its deletion notice.
+pub fn only_notice(path: &Path) -> bool {
+    let Ok(entries) = std::fs::read_dir(path) else {
+        return false;
+    };
+    let names: Vec<_> = entries.take(2).flatten().map(|e| e.file_name()).collect();
+    names.len() == 1 && names[0] == NOTICE_FILE
+}
+
 fn write_notice(path: &Path, reason: &str) -> Result<(), String> {
     let text = format!("# Deleted by Janise\n\n{reason}\n");
     std::fs::create_dir(path)

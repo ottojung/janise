@@ -13,7 +13,8 @@ deletion.
 
 **Status:** alpha. The daemon, the registration CLI, read-only, root-confined
 WebAssembly valuations with fuel, memory and output limits, warning and notification hooks,
-the optional agent with space negotiation, and deletion through the bin are
+the optional agent with space negotiation, deletion through the bin, the SQLite
+registry and retention of deleted paths' registrations are
 implemented and covered by acceptance tests on temporary directories. Janise
 has not yet been run against a live filesystem. It deletes real data: register
 everything you need to keep before pointing it at a root you care about.

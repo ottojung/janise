@@ -4,7 +4,7 @@ mod ties;
 
 use super::session::Effective;
 use super::session::Session;
-use super::{Candidate, Loss, NOTICE_FILE, Valuation, World};
+use super::{Candidate, Loss, Valuation, World, hooks};
 pub use cleared::{cleared, eligible};
 use std::collections::HashSet;
 

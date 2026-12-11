@@ -23,6 +23,7 @@ pub struct Config {
     pub valuation_memory_limit: u64,
     pub output_limit: u64,
     pub invocation_timeout: Duration,
+    pub deleted_path_retention: Duration,
     pub agent_script: Option<PathBuf>,
     pub notification_script: Option<PathBuf>,
 }

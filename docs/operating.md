@@ -38,6 +38,7 @@ do not use to `null`:
   "valuation_memory_limit": "32MB",
   "output_limit": "8MB",
   "invocation_timeout": "1 minute",
+  "deleted_path_retention": "10 days",
   "agent_script": "/home/me/.local/share/janise-hooks/agent.sh",
   "notification_script": null
 }
@@ -48,11 +49,13 @@ WebAssembly work (wasmi fuel, roughly one unit per executed instruction).
 `valuation_memory_limit` bounds each valuation's whole process, and
 `output_limit` bounds the output Janise accepts from a valuation or the
 agent. `invocation_timeout` limits every hook, the agent and each
-valuation in wall-clock time.
+valuation in wall-clock time. `deleted_path_retention` is how long
+Janise keeps the registration of a path it deleted once nothing happens
+at the path (see Retention).
 
 Sizes take the decimal units `B`, `KB`, `MB`, `GB` and `TB`; intervals
-take a positive whole number of `seconds` or `minutes` (or `second`,
-`minute`). The limits
+take a positive whole number of `seconds`, `minutes` or `days` (or
+`second`, `minute`, `day`). The limits
 must satisfy emergency < light < warning; they refer to space available
 on the filesystem containing `root`. `bin` must be on that filesystem;
 Janise treats everything in it as disposable. Janise skips entries on
@@ -123,8 +126,9 @@ never runs or deletes your originals. It then runs the valuation once
 on the path under your configuration's limits, so write the
 configuration first. If the valuation fails, `janise register` fails
 and records nothing. To change them, register the path
-again. Registrations may be nested, may name paths that do not exist yet,
-and persist after their path is deleted.
+again. Registrations may be nested and may name paths that do not exist
+yet. `janise list` shows each registration, and for a path Janise
+deleted, when the path became idle.
 
 Janise keeps paths exact even when they are not valid UTF-8; the
 registry stores their bytes. In `janise list`, the agent's JSON and log
@@ -132,6 +136,17 @@ messages, `%` is written
 `%25` and each byte that is not valid UTF-8 is written `%XX` in uppercase
 hexadecimal, so `caf\xE9` appears as `caf%E9`. `janise register` and
 `janise unregister` take the real path, not the encoded form.
+
+## Retention
+
+When Janise deletes a registered path, it keeps the registration and its
+stored copies, and starts a retention clock. The path is idle while it
+is missing or is a directory holding only `JANISE_NOTISE.md`. Anything
+else there, such as new files or the notice being deleted, restarts the
+clock, and so does a change between those two idle forms. Once the path
+has been idle for `deleted_path_retention`, Janise
+removes the registration and its store and logs it. Registering the path
+again stops the clock. Janise checks these paths at every wake-up.
 
 ## Hooks
 

@@ -34,5 +34,6 @@ fn documented_example_configurations_parse() {
         assert_eq!(config.space_limit_emergency, 10_000_000_000);
         assert_eq!(config.valuation_memory_limit, 32_000_000);
         assert_eq!(config.output_limit, 8_000_000);
+        assert_eq!(config.deleted_path_retention, Duration::from_secs(864_000));
     }
 }

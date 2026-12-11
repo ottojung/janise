@@ -17,6 +17,7 @@ impl Env {
             valuation_memory_limit: 256_000_000,
             output_limit: 1_000_000,
             invocation_timeout: Duration::from_secs(5),
+            deleted_path_retention: Duration::from_secs(864_000),
             agent_script: None,
             notification_script: None,
         }
@@ -36,6 +37,7 @@ impl Env {
             "valuation_memory_limit": "64MB",
             "output_limit": "1MB",
             "invocation_timeout": "5 seconds",
+            "deleted_path_retention": "10 days",
             "agent_script": null,
             "notification_script": null,
         });

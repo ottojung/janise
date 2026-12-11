@@ -10,6 +10,7 @@ mod valuate;
 
 use super::collect::{System, wake_up};
 use super::config::{self, Paths, normalize};
+use super::hooks;
 use super::registry::{self, Item};
 use super::valuation::{self, EXHAUSTED_EXIT};
 use super::wasi::{self, Exit};

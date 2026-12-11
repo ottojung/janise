@@ -4,12 +4,13 @@ use rusqlite::params;
 use std::path::Path;
 
 /// Record an item, returning the registration of the same path it replaced.
+/// A fresh registration has no retention clock.
 pub fn replace(registry: &Path, item: &Item) -> Result<Option<Item>, String> {
     exclusively(registry, |database| {
         let replaced = find(database, &item.path)?;
         database
             .execute(
-                "INSERT OR REPLACE INTO registration VALUES (?1, ?2, ?3, ?4, ?5)",
+                "INSERT OR REPLACE INTO registration VALUES (?1, ?2, ?3, ?4, ?5, NULL, NULL)",
                 params![
                     bytes(&item.path),
                     bytes(&item.store),

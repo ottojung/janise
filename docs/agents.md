@@ -56,7 +56,9 @@ registration that values it highly.
    ```
 
    Each registered path governs everything beneath it, unless a more
-   specific registration lies inside it.
+   specific registration lies inside it. A line
+   `deleted, idle since: ...` marks a registration whose path Janise
+   deleted (see Deletion notices).
 
 5. Look for messages Janise already left in your working directories:
 
@@ -191,6 +193,15 @@ A deleted file gets no notice; its directory's registration may still
 have a custom notification script, and the operator may have a global
 one.
 
+When the deleted path was registered, Janise keeps the registration for
+`deleted_path_retention` (for example 10 days) after the path goes
+idle, then removes it. The path is idle while it is missing or holds
+only its notice. Putting anything at the path, deleting the notice, or
+removing the notice's directory restarts that period, and registering
+the path again keeps the registration for good. So if you rebuild a
+deleted registered directory, its registration keeps applying; if you
+abandon it, the registration disappears on its own.
+
 ### The daemon's log
 
 The daemon logs each warning and deletion, so with the systemd unit
@@ -253,6 +264,8 @@ janise register --path /workspace/project --valuation project.wasm \
   so it must cope with a missing path.
 - `janise unregister --path /workspace/project` removes a registration.
   `janise list` shows them all.
+- A registration whose path Janise deletes lasts until the path has been
+  idle for `deleted_path_retention`; see Deletion notices.
 
 A warning script receives the directory and the reason as its two
 arguments. A notification script receives the deleted path and the
@@ -530,6 +543,9 @@ free space is not shrinking and waiting is safe.
 - **A registration stopped protecting its path.** Look for a failed
   valuation warning in the directory or the daemon log. The stored
   module was deleted; register the path again.
+- **A registration disappeared.** Janise deleted its path, and the path
+  then stayed idle for `deleted_path_retention`; the daemon log records
+  the removal. Register the path again.
 - **Files keep disappearing although the disk is not full.** Check
   free space against `space_limit_light` in the configuration, not
   against your idea of "full"; the operator may keep a large reserve.

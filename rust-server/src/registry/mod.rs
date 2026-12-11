@@ -4,6 +4,7 @@ mod encoding;
 mod item;
 mod lock;
 mod read;
+pub mod retention;
 pub mod store;
 mod write;
 

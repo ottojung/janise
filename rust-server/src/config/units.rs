@@ -20,17 +20,18 @@ pub fn bytes(text: &str) -> Result<u64, String> {
         .ok_or_else(|| format!("{text:?} is too large"))
 }
 
-/// Parse a positive interval such as `300 seconds` or `5 minutes`.
+/// Parse a positive interval such as `300 seconds`, `5 minutes` or `10 days`.
 pub fn seconds(text: &str) -> Result<Duration, String> {
     let (count, unit) = text.split_once(' ').unwrap_or((text, ""));
     let factor = match unit {
         "second" | "seconds" => 1,
         "minute" | "minutes" => 60,
+        "day" | "days" => 86_400,
         _ => 0,
     };
     let count = count.parse::<u64>().ok().filter(|n| *n > 0 && factor > 0);
     let count = count.and_then(|n| n.checked_mul(factor));
-    let count =
-        count.ok_or_else(|| format!("{text:?} is not a positive number of seconds or minutes"))?;
+    let count = count
+        .ok_or_else(|| format!("{text:?} is not a positive number of seconds, minutes or days"))?;
     Ok(Duration::from_secs(count))
 }

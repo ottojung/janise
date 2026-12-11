@@ -19,6 +19,7 @@ requirements. No remote execution or container infrastructure belongs here.
   "valuation_memory_limit": "32MB",
   "output_limit": "8MB",
   "invocation_timeout": "1 minute",
+  "deleted_path_retention": "10 days",
   "agent_script": "/home/lubko/.local/share/janise/agent.sh",
   "notification_script": "/home/lubko/.local/share/janise/notify.sh"
 }
@@ -28,8 +29,8 @@ The configuration is a JSON object and has no defaults: every key must
 be present. A script that is not used is set to `null`. Thresholds refer
 to available bytes on the filesystem containing root. Require emergency <
 light < warning. GB denotes decimal gigabytes. Intervals are a positive
-whole number of seconds or minutes, such as `300 seconds` or
-`5 minutes`.
+whole number of seconds, minutes or days, such as `300 seconds`,
+`5 minutes` or `10 days`.
 `bin` must be on the filesystem containing root (see Deletion).
 `valuation_instruction_limit` bounds each valuation's computational work,
 measured as wasmi fuel: metered WebAssembly execution, roughly but not
@@ -37,8 +38,9 @@ exactly one unit per executed instruction. `valuation_memory_limit` bounds
 each valuation's whole child process, module memory included, and
 `output_limit` bounds the stdout Janise captures from a valuation or the
 agent. `invocation_timeout` is the wall-clock limit for every hook, the
-agent and the valuation backstop. The initial values are starting points
-to be tuned.
+agent and the valuation backstop. `deleted_path_retention` is how long a
+registration of a path Janise deleted stays once its path is idle (see
+Retention). The initial values are starting points to be tuned.
 
 The CLI and the daemon share the registry, a SQLite database with one
 table:
@@ -49,22 +51,26 @@ CREATE TABLE registration (
     store BLOB NOT NULL,
     notification_script INTEGER NOT NULL,
     warning_script INTEGER NOT NULL,
-    metadata TEXT
+    metadata TEXT,
+    idle_since INTEGER,
+    idle_state TEXT
 )
 ```
 
 `path` and `store` hold the exact bytes of their paths. The two script
 columns say whether the registration has its own notification and
-warning scripts. SQLite is embedded through rusqlite with its bundled
-SQLite build. The registry is not edited manually.
+warning scripts. `idle_since` and `idle_state` hold the retention clock
+of a registration whose path Janise deleted, and are null otherwise.
+SQLite is embedded through rusqlite with its bundled SQLite build. The
+registry is not edited manually.
 
 Commands: `janise init`, `janise run`, `janise register --path PATH --valuation MODULE`
 (with optional `--notification-script`, `--warning-script`, `--metadata`),
 `janise unregister --path PATH`, and `janise list`. Metadata is an opaque
-string. Registering the same path replaces its record. Registration
-persists after deletion. Nonexistent paths can be registered.
-`janise list` prints every registration with its store, its scripts and
-its metadata.
+string. Registering the same path replaces its record and its retention
+clock. Nonexistent paths can be registered. `janise list` prints every
+registration with its store, its scripts, its metadata and, for a
+deleted path, when its path became idle.
 
 `janise register` runs the copied valuation on the path once, under the
 configured limits, before recording anything, so it needs a valid
@@ -95,10 +101,10 @@ Use `$XDG_CONFIG_HOME/janise/config.json` (default `~/.config`) and
 `$XDG_DATA_HOME/janise/registry.sqlite` (default `~/.local/share`), with
 the store at `$XDG_DATA_HOME/janise/store/`. Reload configuration and
 registry at each wake-up. A registry that cannot be opened or read
-aborts collection for that wake-up. `janise init` explicitly creates the
-database with an empty registry if absent; it must never replace an
-existing registry. Other commands do not implicitly initialize it. Only
-one daemon may run for a given registry.
+aborts collection and retention for that wake-up. `janise init`
+explicitly creates the database with an empty registry if absent; it
+must never replace an existing registry. Other commands do not
+implicitly initialize it. Only one daemon may run for a given registry.
 
 Every change to the registry, by the CLI or the daemon, runs in an
 immediate SQLite transaction, which excludes other writers until it
@@ -106,8 +112,24 @@ commits; a writer waits for the one before it. Reload the registry
 before each decision, and in the transaction that deletes, check that
 it is unchanged; if it changed, discard the decision and restart
 discovery. The transaction lasts through the move of the selected item
-into the bin, but not removing it from the bin or running hooks. This
-lets a completed registration affect the very next deletion.
+into the bin and the start of its retention clock, but not removing it
+from the bin or running hooks. This lets a completed registration
+affect the very next deletion.
+
+## Retention
+
+When Janise deletes a registered path, the registration stays, with its
+store, and its retention clock starts. At every wake-up, before
+measuring space, Janise looks at the path of each registration whose
+clock runs. The path is idle when it is missing or is a directory
+holding only its deletion notice. Anything else at the path is
+activity, and so is a change from one idle form to the other, such as
+the notice's directory being removed. Activity restarts the clock. A
+registration whose path stayed idle for `deleted_path_retention` is
+removed with its store. Registering the path again replaces the
+registration and stops its clock. Janise checks each such path with one
+metadata lookup and at most two directory entries; it never scans
+beneath it.
 
 ## Candidates and inherited valuation
 
@@ -508,6 +530,7 @@ Acceptance tests must establish that:
 - Paths that are not valid UTF-8 survive the registry, listings and the agent exchange exactly and stay distinct.
 - Failed deletions and hooks do not prevent progress on other candidates; timeout behavior follows the specified contract.
 - A completed registration change is observed before the next deletion.
+- A deleted path's registration stays until its path is idle for the retention period; activity at the path restarts the clock.
 
 Deliberately out of scope for the alpha: revalidating filesystem
 identity, hardening store permissions, a reserved system-path allowlist,
