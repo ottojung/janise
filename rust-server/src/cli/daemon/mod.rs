@@ -1,22 +1,12 @@
-use super::{Paths, System, config, dry_run, registry, wake_up};
+mod flags;
+
+use super::{Mode, Paths, RunOptions, System, config, registry, run_wake};
 use std::ffi::OsString;
 
 /// Run one wake-up unless daemon mode is selected. Dry previews take no lock.
 pub fn run(paths: &Paths, args: &[OsString]) -> Result<(), String> {
-    let (mut daemon, mut dry) = (false, false);
-    for arg in args {
-        if arg == "--daemon" && !daemon {
-            daemon = true;
-        } else if arg == "--dry" && !dry {
-            dry = true;
-        } else {
-            return Err(format!(
-                "unknown or repeated run option: {}",
-                arg.to_string_lossy()
-            ));
-        }
-    }
-    let _lock = if dry {
+    let (daemon, options) = flags::parse(args)?;
+    let _lock = if options.dry {
         None
     } else {
         Some(
@@ -30,11 +20,10 @@ pub fn run(paths: &Paths, args: &[OsString]) -> Result<(), String> {
         match config::load(&paths.config_file()) {
             Ok(config) => {
                 interval = Some(config.wake_up_interval);
-                if dry {
-                    dry_run(&world, &config, paths);
-                } else {
-                    wake_up(&world, &config, paths);
+                if options.agent == Some(true) && config.agent_script.is_none() {
+                    return Err("--with-agent requires a configured agent_script".into());
                 }
+                run_wake(&world, &config, paths, options);
             }
             Err(e) if interval.is_some() => eprintln!("janise: {e}; skipping this wake-up"),
             Err(e) => return Err(e),

@@ -1,11 +1,8 @@
 use super::pool::Pool;
-use super::{Candidate, HashSet, Session, agent, measure, warn_once};
+use super::{Candidate, HashSet, Mode, RunOptions, Session, agent, measure, warn_once};
 use std::path::PathBuf;
 
-/// Under light pressure, warn the deterministic pick and consult the
-/// agent; at emergency pressure, take the deterministic pick. Returns the
-/// choice and the pool's available space measured for it, or `None` when
-/// the agent abstained or pressure eased.
+/// Return the chosen target after consulting the selected policy and rechecking pressure.
 pub fn choose(
     session: &mut Session,
     candidates: &mut [Candidate],
@@ -13,34 +10,30 @@ pub fn choose(
     available: u64,
     pool: &Pool,
     (warned, asked): (&mut HashSet<PathBuf>, &mut HashSet<PathBuf>),
+    options: RunOptions,
 ) -> Option<(usize, u64)> {
     let config = session.config;
-    let mut choice = first;
-    if available > config.space_limit_emergency {
+    let mode = options.mode_at(available, config)?;
+    if mode == Mode::Light {
         warn_once(session, &candidates[first], warned);
-        let agent = match session.dry {
-            Some(dry) => {
-                if config.agent_script.is_some() {
-                    dry.would(
-                        "consult an agent under light pressure; using deterministic order instead"
-                            .into(),
-                    );
-                }
-                Some(first)
-            }
-            None => agent::consult(session, candidates, first, available, &pool.rep, asked),
-        };
-        let Some(chosen) = agent else {
-            println!("janise: the agent abstained");
+    }
+    let mut choice = first;
+    if options.asks_agent(mode) {
+        let fallback = (options.agent.is_none()).then_some(first);
+        let Some(chosen) =
+            agent::consult(session, candidates, fallback, available, &pool.rep, asked)
+        else {
+            println!("janise: the agent abstained or did not provide an eligible choice");
             return None;
         };
         choice = chosen;
     }
-    let below_light = |a: &u64| *a < config.space_limit_light;
-    let now = measure(session.world, pool.id, &pool.rep, session.dry).filter(below_light)?;
-    match now <= config.space_limit_emergency {
-        true => choice = first,
-        false => warn_once(session, &candidates[choice], warned),
+    let now = measure(session.world, pool.id, &pool.rep, session.dry)?;
+    match options.mode_at(now, config)? {
+        Mode::Warning => return None,
+        Mode::Critical if options.agent != Some(true) => choice = first,
+        Mode::Light => warn_once(session, &candidates[choice], warned),
+        _ => {}
     }
     Some((choice, now))
 }

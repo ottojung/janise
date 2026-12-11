@@ -1,3 +1,4 @@
+mod controls;
 mod runs;
 
 use super::support::{Env, JANISE, wasm};

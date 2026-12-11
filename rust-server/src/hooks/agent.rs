@@ -10,6 +10,7 @@ pub enum Choice {
 /// The agent's decision and its space negotiation requests.
 pub struct Answer {
     pub choice: Choice,
+    pub reason: Option<String>,
     pub warn: Vec<Result<(PathBuf, String), String>>,
 }
 
@@ -34,7 +35,15 @@ pub fn consult(script: &Path, input: &Value, config: &Config) -> Result<Answer, 
         Some(Value::Array(entries)) => entries.iter().map(entry).collect(),
         Some(_) => vec![Err("agent warn is not a list".into())],
     };
-    Ok(Answer { choice, warn })
+    let reason = value
+        .get("reason")
+        .and_then(Value::as_str)
+        .map(str::to_owned);
+    Ok(Answer {
+        choice,
+        reason,
+        warn,
+    })
 }
 
 fn entry(value: &Value) -> Result<(PathBuf, String), String> {
