@@ -1,7 +1,9 @@
-use super::{Config, Invocation, run_ok};
+use super::{Config, Invocation, random, run_ok};
 use std::path::Path;
 
-pub const WARNING_FILE: &str = "JANISE_WARNING.md";
+/// Default warnings are `JANISE_WARNING-<16 hex digits>.md`, a fresh
+/// random name each time, so that warnings rarely replace one another.
+pub const WARNING_PREFIX: &str = "JANISE_WARNING-";
 
 /// Warn the owner of `directory`, through the custom script if registered.
 pub fn warn(directory: &Path, script: Option<&Path>, reason: &str, config: &Config) {
@@ -24,10 +26,7 @@ pub fn warn(directory: &Path, script: Option<&Path>, reason: &str, config: &Conf
 }
 
 fn write_warning(directory: &Path, reason: &str) -> Result<(), String> {
-    let file = directory.join(WARNING_FILE);
+    let file = directory.join(format!("{WARNING_PREFIX}{:016x}.md", random()));
     let text = format!("# Janise warning\n\n{reason}\n");
-    if std::fs::read_to_string(&file).is_ok_and(|old| old == text) {
-        return Ok(());
-    }
     std::fs::write(&file, text).map_err(|e| format!("cannot write {}: {e}", file.display()))
 }

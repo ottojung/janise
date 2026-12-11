@@ -118,7 +118,8 @@ the daemon's environment and the `invocation_timeout` limit, after which
 their whole process group is killed.
 
 - A warning script receives the directory and the reason. Without one,
-  Janise writes `JANISE_WARNING.md` into the directory.
+  Janise writes a new `JANISE_WARNING-<random hex>.md` into the
+  directory for each warning.
 - A notification script receives the deleted path and the reason.
   Without one, a deleted directory is recreated holding only
   `JANISE_NOTISE.md`.

@@ -1,5 +1,4 @@
 use super::{Env, Fake, wasm};
-use janise::hooks::WARNING_FILE;
 use janise::registry;
 
 #[test]
@@ -25,6 +24,6 @@ fn only_exhausting_instructions_deletes_a_stored_module() {
         assert!(module(kept).valuation_module().exists(), "{kept}");
     }
     assert!(original.exists() && env.at("e/f/data").exists());
-    let warning = std::fs::read_to_string(env.at("e/f").join(WARNING_FILE)).unwrap();
-    assert!(warning.contains("10000000 units of metered WebAssembly work"));
+    let exhausted = |w: &String| w.contains("10000000 units of metered WebAssembly work");
+    assert!(env.warnings("e/f").iter().any(exhausted));
 }

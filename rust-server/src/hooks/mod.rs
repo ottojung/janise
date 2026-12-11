@@ -5,10 +5,11 @@ mod wait;
 mod warn;
 
 use super::config::Config;
+use super::registry::store::random;
 pub use agent::{Answer, Choice, consult};
 pub use notice::{NOTICE_FILE, global, notify};
 pub use run::{Invocation, run};
-pub use warn::{WARNING_FILE, warn};
+pub use warn::{WARNING_PREFIX, warn};
 
 /// Run and require a successful exit, returning captured stdout.
 pub fn run_ok(call: Invocation) -> Result<Vec<u8>, String> {

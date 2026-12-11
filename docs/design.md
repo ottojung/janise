@@ -366,7 +366,7 @@ Space negotiation is the agent's tool for an item that is too valuable
 to delete as a whole but occupies more space than it should. Each `warn`
 entry must name a current candidate. Janise delivers it like any
 prospective warning (custom warning script of the effective
-registration, otherwise `JANISE_WARNING.md`; for a file candidate, its
+registration, otherwise a default warning file; for a file candidate, its
 containing directory), with the agent's reason. The owner answers by
 reducing the footprint, registering the large part separately with a
 lower value, or improving `why_so_much_space`. Negotiation warnings are
@@ -410,9 +410,12 @@ the item now takes its ancestors' valuation. Agent negotiation warnings
 are described under Agent interface.
 
 Run the custom warning script with the directory path and reason.
-Otherwise write `$DIRECTORY/JANISE_WARNING.md` with the reason.
-Update the file when the reason changes; an unchanged warning need
-not be rewritten. No separate warning history is required.
+Otherwise write the reason to a new file
+`$DIRECTORY/JANISE_WARNING-<16 random hex digits>.md`. The fresh random
+name avoids routine collisions, so one warning does not replace another;
+collision avoidance is probabilistic. Warnings accumulate across
+wake-ups; Janise does not detect collisions, validate the target, or
+clean up, deduplicate or list earlier warnings.
 
 After successfully deleting a directory, run its custom
 notification script with the original path and reason. Otherwise

@@ -1,5 +1,5 @@
 use super::support::{Env, Fake, wasm};
-use janise::hooks::{NOTICE_FILE, WARNING_FILE};
+use janise::hooks::{NOTICE_FILE, warn};
 
 #[test]
 fn collection_stops_once_the_light_limit_is_reached() {
@@ -37,6 +37,18 @@ fn the_warning_band_warns_without_deleting() {
     env.register("file", &wasm::value("MAJOR", "null"), &[]);
     env.wake(&Fake::new(&env, 1000), &env.config(900, 700, 500));
     assert!(env.at("dir/data").exists() && env.at("file").exists());
-    let warning = std::fs::read_to_string(env.at("dir").join(WARNING_FILE)).unwrap();
-    assert!(warning.contains("may delete"));
+    assert!(env.warnings("dir").iter().any(|w| w.contains("may delete")));
+}
+
+#[test]
+fn default_warnings_keep_every_reason() {
+    let env = Env::new();
+    env.file("dir/data", 1);
+    let config = env.config(3, 2, 1);
+    for reason in ["first reason", "second reason"] {
+        warn(&env.at("dir"), None, reason, &config);
+    }
+    let warnings = env.warnings("dir");
+    let text = |reason| format!("# Janise warning\n\n{reason}\n");
+    assert_eq!(warnings, [text("first reason"), text("second reason")]);
 }

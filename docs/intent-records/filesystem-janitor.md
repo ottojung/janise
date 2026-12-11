@@ -93,9 +93,14 @@ kind: requirement
 
 When Janise predicts that a directory is likely to be deleted soon if
 nothing changes except disk pressure, execute its warning script. In the
-absence of a custom warning script, create JANISE_WARNING.md inside the
-directory explaining the anticipated deletion to its owner. This applies
-to both registered and unregistered directories, including system paths.
+absence of a custom warning script, create a warning file inside the
+directory explaining the anticipated deletion to its owner. Each default
+warning gets a fresh randomized name such as
+JANISE_WARNING-7f3a12b09c648e25.md, so that routine collisions are
+unlikely and one warning does not overwrite another; this is
+probabilistic collision avoidance, not a filesystem safety guarantee.
+This applies to both registered and unregistered directories, including
+system paths.
 Between the warning and light thresholds, predict and warn without
 deleting storage candidates. Warnings are informational, with no
 mandatory grace period. Emergency
