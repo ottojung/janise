@@ -22,7 +22,7 @@ impl Paths {
         }
     }
     pub fn config_file(&self) -> PathBuf {
-        self.config.join("config.toml")
+        self.config.join("config.json")
     }
     pub fn registry(&self) -> PathBuf {
         self.data.join("registry.toml")

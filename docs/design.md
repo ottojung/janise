@@ -7,25 +7,29 @@ requirements. No remote execution or container infrastructure belongs here.
 
 ## Configuration and registration
 
-```toml
-wake_up_interval = "5 minutes"
-space_limit_warning = "50GB"
-space_limit_light = "20GB"
-space_limit_emergency = "10GB"
-root = "/"
-bin = "/.janise-bin"
-valuation_instruction_limit = 1000000000
-valuation_memory_limit = "32MB"
-output_limit = "8MB"
-invocation_timeout = "1 minute"
-agent_script = "/home/lubko/.local/share/janise/agent.sh"
-notification_script = "/home/lubko/.local/share/janise/notify.sh"
+```json
+{
+  "wake_up_interval": "5 minutes",
+  "space_limit_warning": "50GB",
+  "space_limit_light": "20GB",
+  "space_limit_emergency": "10GB",
+  "root": "/",
+  "bin": "/.janise-bin",
+  "valuation_instruction_limit": 1000000000,
+  "valuation_memory_limit": "32MB",
+  "output_limit": "8MB",
+  "invocation_timeout": "1 minute",
+  "agent_script": "/home/lubko/.local/share/janise/agent.sh",
+  "notification_script": "/home/lubko/.local/share/janise/notify.sh"
+}
 ```
 
-Both scripts are optional. Thresholds refer to available bytes on the
-filesystem containing root. Require emergency < light < warning. GB denotes decimal gigabytes.
-Intervals are a positive whole number of seconds or minutes, such as
-`300 seconds` or `5 minutes`.
+The configuration is a JSON object and has no defaults: every key must
+be present. A script that is not used is set to `null`. Thresholds refer
+to available bytes on the filesystem containing root. Require emergency <
+light < warning. GB denotes decimal gigabytes. Intervals are a positive
+whole number of seconds or minutes, such as `300 seconds` or
+`5 minutes`.
 `bin` must be on the filesystem containing root (see Deletion).
 `valuation_instruction_limit` bounds each valuation's computational work,
 measured as wasmi fuel: metered WebAssembly execution, roughly but not
@@ -87,7 +91,7 @@ the operator's originals are never touched. To change a valuation or
 hook, register the path again. A registration whose stored
 `valuation.wasm` is missing has no valuation.
 
-Use `$XDG_CONFIG_HOME/janise/config.toml` (default `~/.config`) and
+Use `$XDG_CONFIG_HOME/janise/config.json` (default `~/.config`) and
 `$XDG_DATA_HOME/janise/registry.toml` (default `~/.local/share`), with
 the store at `$XDG_DATA_HOME/janise/store/`. The registry is shared by the CLI and daemon; CLI edits replace the file
 atomically. Reload configuration and registry at each wake-up. An

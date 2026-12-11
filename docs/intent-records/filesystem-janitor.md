@@ -372,3 +372,13 @@ agent's input and answer, listings and diagnostics), one simple reversible
 encoding keeps readable Unicode as it is and escapes the escape character
 and every byte that is not valid UTF-8. Paths the agent names decode to
 exact candidate paths and pass the same candidate checks as any other.
+
+$id-1336151680351757
+title: Configuration without defaults
+date: 2026/12/11
+source: @ottojung
+kind: requirement
+
+Every configuration value must be set; Janise supplies no default
+values. A setting that is not needed, such as an unused script, is set
+to null.

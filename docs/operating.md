@@ -22,23 +22,25 @@ install -m 755 target/release/janise ~/.local/bin/janise
 
 ## Configure
 
-Write `$XDG_CONFIG_HOME/janise/config.toml` (by default
-`~/.config/janise/config.toml`). Every key is required except the two
-scripts:
+Write `$XDG_CONFIG_HOME/janise/config.json` (by default
+`~/.config/janise/config.json`). Every key is required. Set a script you
+do not use to `null`:
 
-```toml
-wake_up_interval = "5 minutes"
-space_limit_warning = "50GB"
-space_limit_light = "20GB"
-space_limit_emergency = "10GB"
-root = "/"
-bin = "/.janise-bin"
-valuation_instruction_limit = 1000000000
-valuation_memory_limit = "32MB"
-output_limit = "8MB"
-invocation_timeout = "1 minute"
-agent_script = "/home/me/.local/share/janise-hooks/agent.sh"
-notification_script = "/home/me/.local/share/janise-hooks/notify.sh"
+```json
+{
+  "wake_up_interval": "5 minutes",
+  "space_limit_warning": "50GB",
+  "space_limit_light": "20GB",
+  "space_limit_emergency": "10GB",
+  "root": "/",
+  "bin": "/.janise-bin",
+  "valuation_instruction_limit": 1000000000,
+  "valuation_memory_limit": "32MB",
+  "output_limit": "8MB",
+  "invocation_timeout": "1 minute",
+  "agent_script": "/home/me/.local/share/janise-hooks/agent.sh",
+  "notification_script": null
+}
 ```
 
 `valuation_instruction_limit` bounds each valuation's metered

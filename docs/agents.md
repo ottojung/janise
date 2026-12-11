@@ -34,8 +34,9 @@ registration that values it highly.
    systemctl --user status janise    # if the operator uses the systemd unit
    ```
 
-2. Read its configuration, by default `~/.config/janise/config.toml`
-   (or `$XDG_CONFIG_HOME/janise/config.toml`). Note `root` (everything
+2. Read its configuration, a JSON file, by default
+   `~/.config/janise/config.json` (or `$XDG_CONFIG_HOME/janise/config.json`).
+   Note `root` (everything
    on that filesystem beneath it is managed), `bin`, the three space
    limits and `wake_up_interval`.
 
@@ -430,7 +431,7 @@ the bin. Look in it only if the daemon log reports that a removal from
 the bin failed:
 
 ```sh
-ls -la "$(sed -n 's/^bin *= *"\(.*\)"/\1/p' ~/.config/janise/config.toml)"
+ls -la "$(jq -r .bin ~/.config/janise/config.json)"
 ```
 
 Copy what you need out of it before the next wake-up, and do not put

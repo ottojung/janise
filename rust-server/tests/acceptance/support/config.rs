@@ -1,5 +1,6 @@
 use super::Env;
 use janise::config::Config;
+use serde_json::json;
 use std::time::Duration;
 
 impl Env {
@@ -24,14 +25,20 @@ impl Env {
     /// The configuration file that `janise register` runs valuations under.
     pub fn write_config(&self) {
         std::fs::create_dir_all(&self.paths.config).unwrap();
-        let config = format!(
-            "wake_up_interval = \"5 minutes\"\nspace_limit_warning = \"3KB\"\n\
-             space_limit_light = \"2KB\"\nspace_limit_emergency = \"1KB\"\nroot = \"{0}\"\n\
-             bin = \"{0}/.bin\"\nvaluation_instruction_limit = 1000000\n\
-             valuation_memory_limit = \"64MB\"\noutput_limit = \"1MB\"\n\
-             invocation_timeout = \"5 seconds\"\n",
-            self.root.display()
-        );
-        std::fs::write(self.paths.config_file(), config).unwrap();
+        let config = json!({
+            "wake_up_interval": "5 minutes",
+            "space_limit_warning": "3KB",
+            "space_limit_light": "2KB",
+            "space_limit_emergency": "1KB",
+            "root": self.root,
+            "bin": self.root.join(".bin"),
+            "valuation_instruction_limit": 1_000_000,
+            "valuation_memory_limit": "64MB",
+            "output_limit": "1MB",
+            "invocation_timeout": "5 seconds",
+            "agent_script": null,
+            "notification_script": null,
+        });
+        std::fs::write(self.paths.config_file(), config.to_string()).unwrap();
     }
 }
