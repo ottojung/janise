@@ -9,7 +9,7 @@ const SCHEMA: &str = "CREATE TABLE registration (
     warning_script INTEGER NOT NULL,
     metadata TEXT,
     idle_since INTEGER,
-    idle_state TEXT
+    observed TEXT
 )";
 
 /// Create the database with an empty registry. Returns false if it exists.

@@ -53,14 +53,16 @@ CREATE TABLE registration (
     warning_script INTEGER NOT NULL,
     metadata TEXT,
     idle_since INTEGER,
-    idle_state TEXT
+    observed TEXT
 )
 ```
 
 `path` and `store` hold the exact bytes of their paths. The two script
 columns say whether the registration has its own notification and
-warning scripts. `idle_since` and `idle_state` hold the retention clock
+warning scripts. `idle_since` and `observed` hold the retention clock
 of a registration whose path Janise deleted, and are null otherwise.
+`observed` is how the path looked at the last wake-up: `missing`,
+`notice` or `active`, or null before the first look.
 SQLite is embedded through rusqlite with its bundled SQLite build. The
 registry is not edited manually.
 
@@ -122,9 +124,11 @@ When Janise deletes a registered path, the registration stays, with its
 store, and its retention clock starts. At every wake-up, before
 measuring space, Janise looks at the path of each registration whose
 clock runs. The path is idle when it is missing or is a directory
-holding only its deletion notice. Anything else at the path is
-activity, and so is a change from one idle form to the other, such as
-the notice's directory being removed. Activity restarts the clock. A
+holding only its deletion notice; anything else at the path is active.
+Janise records what it saw and restarts the clock when the path is
+active, when it becomes idle after being active, and when it changes
+from one idle form to the other, such as the notice's directory being
+removed. A
 registration whose path stayed idle for `deleted_path_retention` is
 removed with its store. Registering the path again replaces the
 registration and stops its clock. Janise checks each such path with one

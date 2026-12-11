@@ -143,7 +143,8 @@ When Janise deletes a registered path, it keeps the registration and its
 stored copies, and starts a retention clock. The path is idle while it
 is missing or is a directory holding only `JANISE_NOTISE.md`. Anything
 else there, such as new files or the notice being deleted, restarts the
-clock, and so does a change between those two idle forms. Once the path
+clock, and so do the path becoming idle again and a change between
+those two idle forms. Once the path
 has been idle for `deleted_path_retention`, Janise
 removes the registration and its store and logs it. Registering the path
 again stops the clock. Janise checks these paths at every wake-up.
