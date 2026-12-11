@@ -75,9 +75,13 @@ This lets a completed registration affect the very next deletion.
 
 Registrations may be nested, including at the configured root.
 An item's effective registration is its nearest registered ancestor,
-including the item itself. The most specific registration wins, even
-when its valuation fails. Absence of any applicable registration or
-failure of the applicable script gives the same lowest value.
+including the item itself. Its valuation is that of the nearest
+registration in this ancestry whose valuation succeeds: a failed
+valuation falls through to the next registered ancestor. Only when no
+registration in the ancestry yields a valuation does the item have the
+lowest value. Thus a nested registration can lower an inherited value,
+and its failure can raise it back to the ancestor's value, including
+infinity.
 
 For example, if / is registered as infinitely valuable, /workspace
 as worthless, and /workspace/qai-repo as highly valuable:
@@ -100,10 +104,12 @@ boundary, not necessarily a deletion unit.
 
 Evaluate a registration once per decision iteration, passing its
 registered path to the valuation script; its result applies to all
-candidates governed by that registration. Reevaluate as needed after
-deletion. Custom warning and notification hooks from that same
-registration apply to its candidates, receiving the actual affected
-path; a valuation timeout warns at the registered path itself.
+candidates governed by that registration. Run an ancestor's valuation
+only when a descendant's failure makes it necessary. Reevaluate as
+needed after deletion. Custom warning and notification hooks from the
+effective registration apply to its candidates, receiving the actual
+affected path, even when its valuation failed and the value came from an
+ancestor; a valuation timeout warns at the registered path itself.
 Do not fall back to an ancestor's hook when the effective registration
 does not provide one: use the default.
 
@@ -160,7 +166,8 @@ remain lost even after practical recovery?
   "INFINITE"}` with optional `text` and no recovery estimate. This
   explicitly excludes the governed candidates from deletion in both
   modes, including agent selection. A nested registration can override
-  this value. A failed script is not an infinite valuation.
+  this value. A failed valuation is not itself infinite, though it may
+  inherit infinity from an ancestor.
 - `text`: optional but encouraged explanation of the recovery route,
   dependencies, uncertainty, upcoming uses, and consequences. Both
   estimates are required for finite valuations; the explanation is not
@@ -184,18 +191,19 @@ valuation copy, and execute the affected item's warning hook (or default
 warning notice) explaining the timeout and its consequence. Do not
 immediately delete the registered item solely because of a timeout.
 Keep the registration and its other hooks; the missing script now
-counts as a failed valuation. If deletion of the script fails, report
-that outcome in the warning and still use the default low value.
+counts as a failed valuation, which falls through to the ancestors.
+If deletion of the script fails, report that outcome in the warning and
+still treat the valuation as failed.
 Ordinary failures do not delete the script.
 
 Exclude infinitely valued candidates first. The deterministic order
-is lexicographic: items without a successful valuation first, then
-successfully valued finite items by ascending
-permanent loss (NONE, MINOR, MAJOR, CRITICAL, UNKNOWN), ascending
-recovery seconds (null after finite values), older access time, larger
-size, then path. Missing registration, missing script, nonzero exit,
-malformed output and timeout all receive exactly the same lowest
-default valuation. Within the lowest-value group, select by path alone. The same shortcut
+is lexicographic: items without a successful valuation anywhere in
+their ancestry first, then finite items by their effective valuation's
+ascending permanent loss (NONE, MINOR, MAJOR, CRITICAL, UNKNOWN),
+ascending recovery seconds (null after finite values), older access
+time, larger size, then path. Missing script, nonzero exit, malformed
+output and timeout are all failures and fall through identically.
+Within the lowest-value group, select by path alone. The same shortcut
 applies to successfully valued items with NONE permanent loss and zero
 recovery seconds, after the default-lowest group is exhausted. Do not
 inspect access times or calculate subtree sizes for these items.
@@ -294,7 +302,8 @@ even if the agent abstains. Warn a selected directory before light-pressure
 deletion, without a mandatory grace period. Emergency deletion proceeds
 without a prospective warning. A valuation
 timeout also triggers the item's warning hook, with a reason explaining
-the one-second limit, script removal outcome and low default valuation.
+the one-second limit, the script removal outcome, and that the item
+now takes its ancestors' valuation.
 
 Run the custom warning script with the directory path and reason.
 Otherwise write `$DIRECTORY/JANISE_WARNING.md` with the reason.
@@ -308,10 +317,11 @@ it was deleted. These defaults apply to unregistered directories too.
 
 If configured, the global notification script receives
 `--urgency LOW|HIGH`, the path and the reason after a deletion.
-Use LOW when permanent loss is NONE and recovery is estimated to take
-at most 3600 seconds (one hour); use HIGH for longer or unknown recovery
-cost or positive or unknown permanent loss
-(including unregistered paths and failed valuations). Low valuation priority
+Judge by the effective valuation, including one inherited through a
+failed valuation. Use LOW when permanent loss is NONE and recovery is
+estimated to take at most 3600 seconds (one hour); use HIGH for longer
+or unknown recovery cost or positive or unknown permanent loss
+(including items with no successful valuation in their ancestry). Low valuation priority
 does not establish that an item is safe to delete. Hook failures do
 not undo successful deletions or interrupt collection; report them as
 failures.
@@ -322,6 +332,7 @@ Test destructive behavior only on isolated temporary filesystem fixtures.
 Acceptance tests must establish that:
 
 - Nested inheritance works at arbitrary depth, including overrides of infinity.
+- A failed valuation falls through to the nearest ancestor with a valuation, including an infinite one.
 - Registered scripts run from private store copies; originals are never run or deleted.
 - Infinitely valued candidates cannot be deleted in either mode.
 - Collection stops when the applicable threshold is satisfied.

@@ -5,8 +5,9 @@ It periodically measures available space, consults registered path valuation
 scripts, warns of likely deletions, and deletes selected filesystem items under pressure. An optional
 agent can advise the light-pressure collector; emergency collection does not
 invoke that agent. Nested path registrations inherit from the most
-specific ancestor. Items without a successful applicable valuation have
-the lowest semantic value; infinite valuations exclude deletion.
+specific ancestor whose valuation succeeds. Items without any successful
+valuation in their ancestry have the lowest semantic value; infinite
+valuations exclude deletion.
 
 **Status:** scaffold only. No daemon, registration CLI, valuation hooks or
 filesystem deletion has been implemented. Do not deploy it as a janitor yet.

@@ -19,9 +19,9 @@ Paths and their valuation scripts are registered through the Janise CLI,
 not by manually editing the registration file. Items can have optional
 notification and warning scripts and metadata. Valuation scripts supply
 machine-readable hard estimates and are encouraged to supply explanatory
-text. Failed valuations and absence of any applicable registration have
-the same lowest semantic value, including system paths. Registrations
-are retained after deletion and may name nonexistent paths.
+text. Absence of any applicable registration has the lowest semantic
+value, including for system paths. Registrations are retained after
+deletion and may name nonexistent paths.
 
 $id-7130090656175662
 title: Registered scripts are private copies
@@ -33,6 +33,19 @@ Registration copies the valuation and hook files into Janise's local
 store. Each registration owns its copies; copies are never shared
 between registrations. Janise runs and deletes only these copies,
 never the operator's originals.
+
+$id-0390895992103999
+title: Failed valuations fall through to ancestors
+date: 2026/12/10
+source: @ottojung
+kind: requirement
+
+A failed valuation counts as if that registration had no valuation:
+the path takes the valuation of the next registered ancestor, so a
+failing nested registration can gain protection from its ancestor.
+Registering a path may also lower its value below the inherited one.
+Only when no registration in the ancestry yields a valuation does the
+path have the lowest semantic value.
 
 $id-3071649825637084
 title: Optional agent under light pressure
