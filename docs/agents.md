@@ -159,8 +159,10 @@ Janise may delete /workspace/project/target soon if free space on / stays low: i
 
 The date is UTC. Each distinct message gets its own file, so warnings
 accumulate; a repeated message does not create a new file and keeps its
-first date. Janise never deletes or tidies warning files, so remove
-them yourself once you have dealt with them. A warning about a file is
+first date. Janise does not tidy warning files away, so remove them
+yourself once you have dealt with them. They are ordinary files, so
+collection can delete one, or the directory that holds it, like any
+other content. A warning about a file is
 written into the file's directory. Warnings come in three kinds:
 
 - **Forecast**: "Janise may delete X soon". X is the next thing Janise

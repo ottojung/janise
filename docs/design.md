@@ -444,8 +444,11 @@ advisory: they neither delete nor protect anything, and they do not
 replace the warning for the selected deletion. Invalid entries are
 reported and skipped without invalidating the decision. Janise delivers
 at most one negotiation warning per path in a wake-up and silently skips
-later requests for the same path, so an agent that asks every round
-cannot keep writing warning files that collection then deletes.
+later requests for the same path. This bounds the negotiation warnings
+of one wake-up; it does not bound them across wake-ups, so an agent that
+asks for the same path at every wake-up gets one warning delivered at
+every wake-up (a default warning whose reason is unchanged is a
+duplicate and writes nothing).
 
 ## Hook execution
 
@@ -496,7 +499,9 @@ nothing. The date is not part of the comparison. If writing a new
 warning file fails, Janise removes the file it created, so a later
 warning with the same reason is written in full; a failure to remove it
 is reported with the write error. Janise does not
-validate the target, or clean up or list earlier warnings. Prospective
+validate the target, or clean up or list earlier warnings. Warning files
+are ordinary files: valuation and collection treat them like any other
+content. Prospective
 warnings state the warning and light limits, which stay the same between
 wake-ups, so a repeated forecast for the same item is a duplicate.
 

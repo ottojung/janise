@@ -293,9 +293,8 @@ kind: requirement
 
 The agent receives the valuations' explanations and may ask Janise to
 warn an item's owner, opening a negotiation about its footprint. Each
-path receives at most one such warning per wake-up, so repeated requests
-cannot keep producing warning files that collection then deletes
-without making progress.
+path receives at most one such warning per wake-up, which bounds the
+warnings that repeated requests produce within a wake-up.
 
 $id-6628401066299622
 title: Self-damage is an accepted risk
