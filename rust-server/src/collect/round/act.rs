@@ -16,7 +16,11 @@ pub fn act(
     if let Some(dry) = ctx.dry {
         super::dry::delete(session, candidate, now, &valuation, dry);
         ctx.skip.insert(candidate.path.clone());
-        return Outcome::Go;
+        return if ctx.options.one {
+            Outcome::StopWake
+        } else {
+            Outcome::Go
+        };
     }
     let reason = deleted(ctx.config, candidate, now, &valuation);
     match attempt(session, candidate, ctx.paths, &effective, &reason) {
@@ -24,5 +28,9 @@ pub fn act(
         Attempt::Abort => return Outcome::StopWake,
         Attempt::Deleted | Attempt::Changed => {}
     }
-    Outcome::Go
+    if ctx.options.one {
+        Outcome::StopWake
+    } else {
+        Outcome::Go
+    }
 }

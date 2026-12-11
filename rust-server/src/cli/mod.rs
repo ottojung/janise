@@ -8,7 +8,7 @@ mod register;
 mod unregister;
 mod valuate;
 
-use super::collect::{System, dry_run, wake_up};
+use super::collect::{Mode, RunOptions, System, run_wake};
 use super::config::{self, Paths, normalize};
 use super::hooks;
 use super::registry::{self, Item};

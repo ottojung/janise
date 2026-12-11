@@ -1,7 +1,8 @@
 use super::pool::Pool;
 use super::reasons::forecast;
-use super::{Bins, Candidate, Config, Dry, HashSet, Item, Mount, Session, World, discover, select};
-use std::path::PathBuf;
+use super::{
+    Bins, Config, HashSet, Item, Mode, Mount, Run, Session, World, agent, discover, measure, select,
+};
 
 /// Warning-only band on one pool: warn the predicted next victim, if it
 /// is a directory, without deleting.
@@ -12,31 +13,41 @@ pub fn predict(
     mounts: &[Mount],
     pool: &Pool,
     bins: &mut Bins,
-    dry: Option<&Dry>,
+    run: Run,
 ) -> bool {
-    let bin_paths = bins.paths();
-    let mut session = Session::new(world, config, items, dry, &mut *bins);
     let mut candidates = discover(
         &config.root,
         mounts,
         &pool.targets,
-        &bin_paths,
+        &bins.paths(),
         items,
         &HashSet::new(),
     );
-    if let Some(index) =
-        select::first(&mut session, &mut candidates).filter(|&i| candidates[i].directory)
-    {
+    let mut session = Session::new(world, config, items, run.dry, bins);
+    let Some(first) = select::first(&mut session, &mut candidates) else {
+        return false;
+    };
+    let mut index = first;
+    if run.options.asks_agent(Mode::Warning) {
+        let Some(available) = measure(world, pool.id, &pool.rep, run.dry) else {
+            return false;
+        };
+        let result = agent::consult(
+            &mut session,
+            &mut candidates,
+            None,
+            available,
+            &pool.rep,
+            &mut HashSet::new(),
+        );
+        let Some(chosen) = result else {
+            return false;
+        };
+        index = chosen;
+    }
+    if candidates[index].directory {
         let reason = forecast(&mut session, &candidates[index]);
         session.warn(&candidates[index], &reason);
     }
-    false
-}
-
-/// Warn a directory once per wake-up under light pressure.
-pub fn warn_once(session: &mut Session, candidate: &Candidate, warned: &mut HashSet<PathBuf>) {
-    if candidate.directory && warned.insert(candidate.path.clone()) {
-        let reason = forecast(session, candidate);
-        session.warn(candidate, &reason);
-    }
+    run.options.one
 }

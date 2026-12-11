@@ -1,4 +1,5 @@
-use super::{Candidate, Config, Session, encode};
+use super::{Candidate, Config, HashSet, Session, encode};
+use std::path::PathBuf;
 
 pub fn forecast(session: &mut Session, candidate: &Candidate) -> String {
     let config = session.config;
@@ -22,4 +23,12 @@ pub fn deleted(config: &Config, candidate: &Candidate, now: u64, valuation: &str
         candidate.mount.display(),
         config.space_limit_light,
     )
+}
+
+/// Warn a directory once per wake-up under light pressure.
+pub fn warn_once(session: &mut Session, candidate: &Candidate, warned: &mut HashSet<PathBuf>) {
+    if candidate.directory && warned.insert(candidate.path.clone()) {
+        let reason = forecast(session, candidate);
+        session.warn(candidate, &reason);
+    }
 }

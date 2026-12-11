@@ -6,7 +6,8 @@ Usage:
                   [--warning-script SCRIPT]
   janise unregister --path PATH
   janise list
-  janise run [--daemon] [--dry]
+  janise run [--daemon] [--dry] [--one]
+             [--mode auto|warning|light|critical] [--with-agent | --without-agent]
   janise --version | --help";
 
 pub fn print(text: &str) -> Result<(), String> {

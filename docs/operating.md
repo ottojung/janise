@@ -186,11 +186,31 @@ their whole process group is killed.
 - The agent reads JSON describing the pressure and the eligible
   candidates on stdin and prints `{"delete": "/path"}` or
   `{"abstain": true}`, optionally with
-  `"warn": [{"path": "/path", "reason": "..."}]` to ask owners about
+  a short `reason` for its decision and `"warn": [{"path": "/path", "reason": "..."}]` to ask owners about
   their space (at most once per path in a wake-up). Paths in both directions use the `%XX` encoding above.
   It is consulted only below the light limit and above the emergency
   limit. If it abstains, collection on that filesystem ends until the
-  next wake-up; other filesystems remain independent.
+  next wake-up; other filesystems remain independent. Janise logs the
+  agent’s decision and reason in both live and dry runs when consulted.
+
+### Example: Antonina adviser
+
+[`examples/antonina-agent.sh`](../examples/antonina-agent.sh) limits the
+decision to a shortlist, asks a fresh Antonina agent for one
+recommendation, and validates the answer against the shortlist. The
+agent does not perform cleanup. Invalid replies, missing configuration,
+and timeouts return `{"abstain":true}`.
+
+Set `JANISE_ANTONINA_IMAGE` in Janise’s service environment to a trusted,
+locally available Podman image containing `antonina`, its configured model
+backend, `jq`, and GNU `timeout`. The example does not pull images or
+mount the host workspace, credentials, or daemon sockets. The container
+root is read-only, with temporary writable state for Antonina. All the
+context it needs comes from Janise’s candidate JSON. To use a hosted
+model, supply a restricted network with `JANISE_ANTONINA_NETWORK` and
+configure credentials inside that isolated environment; review what
+candidate paths and valuation descriptions the provider will receive
+before enabling it. Networking is off by default.
 
 ## Run Janise
 
@@ -229,12 +249,35 @@ It wakes up once with the current configuration and registry. Use
 the available space for each filesystem and each deletion and warning as a `janise: would
 ...` line. A deletion line names the path, its size, the
 pressure, and the permanent loss and recovery time of the valuation
-that applies to it. Under light pressure it reports when the daemon
-would consult an agent, but does not execute it; the forecast uses
-deterministic order. To get past the first deletion it counts each reported
+that applies to it. The selected mode and agent override determine
+whether Janise consults the agent, just as they do in a live run.
+To get past the first deletion it counts each reported
 item's apparent size as freed on its own filesystem, so later lines are
 estimates. It creates no bins and changes no bin records. It can run while
 the daemon runs.
+
+Options combine independently:
+
+- `--mode auto` (the default) selects warning, light, or critical behavior
+  from measured free space. Use `--mode warning` for warnings only, or
+  `--mode light` / `--mode critical` to select that collection policy.
+  Explicit modes do not invent a free-space reading or collect from a
+  filesystem that is already above the configured light limit.
+- Light mode consults the configured agent by default; critical and
+  warning mode do not. The defaults are the same for live and dry runs.
+  `--with-agent` and `--without-agent` override those
+  defaults, even in critical mode. They are mutually exclusive. If
+  explicitly requested, a missing, invalid, or abstaining agent does
+  not authorize fallback deletion.
+- `--one` processes the first selected target and stops for this
+  wake-up. A directory or `.` batch is one selection. It also skips
+  ordinary bin recovery and registry-retention cleanup. Combine it with
+  `--dry` to preview only that selection; with `--daemon` the limit applies
+  separately to each wake-up.
+- `janise run --dry --mode critical --with-agent --one` consults the agent
+  for one preview without Janise deleting anything. Only use this with
+  an agent hook you trust to make recommendations without making
+  changes of its own.
 
 The daemon can delete only what its user may rename. Running it for a
 whole system root requires a user with that access.

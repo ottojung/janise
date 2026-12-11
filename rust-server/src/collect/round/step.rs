@@ -41,6 +41,7 @@ pub fn step(ctx: &mut Ctx, bins: &mut Bins) -> Outcome {
         available,
         pool,
         (&mut ctx.warned, &mut ctx.asked),
+        ctx.options,
     );
     let Some((choice, now)) = chosen else {
         return Outcome::PoolDone;

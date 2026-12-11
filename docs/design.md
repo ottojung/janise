@@ -460,8 +460,12 @@ The loop maintains no persistent filesystem inventory or dependency graph.
 `janise run --dry` previews one wake-up and exits. Adding `--daemon`
 repeats the preview at the configured interval.
 It changes nothing: it deletes nothing, creates, empties or removes no
-bins, writes no warning files or notices, runs no warning, notification or agent
-hooks, keeps a failed valuation's stored module, and leaves the
+bins and writes no warning files or notices. It runs no warning or
+notification hooks. It consults the agent using the same mode and
+overrides as a live run; the response is used only for the preview.
+The configured agent must itself be safe to run without making changes
+during a preview.
+It keeps a failed valuation's stored module and leaves the
 registry, including retention clocks, as it is (opening it read-only). It takes no daemon lock,
 so it can run beside the daemon. It needs the same configuration and
 registry as the daemon.
@@ -476,8 +480,6 @@ at most once per dry run:
   fails, with the reason its warning would carry;
 - `would warn DIRECTORY: REASON` for forecasts and light-pressure
   warnings of selected directories;
-- `would consult an agent under light pressure; using deterministic order instead`
-  if a configured agent would be consulted;
 - `would delete PATH (SIZE bytes) under light pressure` or `under
   emergency pressure`, with the available space and the limit it is
   measured against, followed by the effective valuation's description:
@@ -485,10 +487,11 @@ at most once per dry run:
 
 It also prints each affected filesystem and the available space measured
 on it. Valuations run as
-usual; they are read-only. The agent is never executed in a dry run;
-under light pressure the report notes that it would be consulted and
-uses deterministic order. Agent choices and negotiation warnings are
-therefore not predicted. Reported retention removals are excluded from
+usual; they are read-only. When the selected mode or explicit override
+consults an agent, the forecast uses the agent’s eligible choice and
+reports any warnings without delivering them.
+The reported disk pressure is the actual measurement, including when
+an explicit mode or agent flag changes the decision policy. Reported retention removals are excluded from
 subsequent discovery, and a module whose failure was reported is treated
 as absent for the rest of the dry run.
 
