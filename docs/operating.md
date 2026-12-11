@@ -25,16 +25,16 @@ Write `$XDG_CONFIG_HOME/janise/config.toml` (by default
 scripts:
 
 ```toml
-wake_up_interval = "300 seconds"
-space_limit_warning = "20GB"
-space_limit_light = "10GB"
-space_limit_emergency = "2GB"
+wake_up_interval = "5 minutes"
+space_limit_warning = "50GB"
+space_limit_light = "20GB"
+space_limit_emergency = "10GB"
 root = "/"
 bin = "/.janise-bin"
 valuation_instruction_limit = 1000000000
 valuation_memory_limit = "32MB"
 output_limit = "8MB"
-invocation_timeout = "60 seconds"
+invocation_timeout = "1 minute"
 agent_script = "/home/me/.local/share/janise-hooks/agent.sh"
 notification_script = "/home/me/.local/share/janise-hooks/notify.sh"
 ```
@@ -46,7 +46,9 @@ WebAssembly work (wasmi fuel, roughly one unit per executed instruction).
 agent. `invocation_timeout` limits every hook, the agent and each
 valuation in wall-clock time.
 
-Sizes take the decimal units `B`, `KB`, `MB`, `GB` and `TB`. The limits
+Sizes take the decimal units `B`, `KB`, `MB`, `GB` and `TB`; intervals
+take a positive whole number of `seconds` or `minutes` (or `second`,
+`minute`). The limits
 must satisfy emergency < light < warning; they refer to space available
 on the filesystem containing `root`. `bin` must be on that filesystem;
 Janise treats everything in it as disposable. Janise skips entries on
