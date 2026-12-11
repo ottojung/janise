@@ -197,5 +197,20 @@ systemctl --user enable --now janise
 journalctl --user -u janise -f
 ```
 
+To see what one wake-up would do without changing anything, run
+
+```sh
+janise run --dry
+```
+
+It wakes up once with the current configuration and registry, prints
+the available space and each deletion and warning as a `janise: would
+...` line, and exits. A deletion line names the path, its size, the
+pressure, and the permanent loss and recovery time of the valuation
+that applies to it. Under light pressure it consults the agent as the
+daemon would. To get past the first deletion it counts each reported
+item's size as freed, so later lines are estimates. It can run while
+the daemon runs.
+
 The daemon can delete only what its user may rename. Running it for a
 whole system root requires a user with that access.
