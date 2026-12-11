@@ -45,7 +45,6 @@ fn valuation(valuation: &Valuation) -> Value {
             "recovery_seconds": finite.recovery_seconds,
             "permanent_loss": finite.permanent_loss.name(),
             "text": finite.text,
-            "why_so_much_space": finite.why_so_much_space,
         }),
     }
 }

@@ -33,7 +33,6 @@ pub struct Finite {
     pub recovery_seconds: Option<f64>,
     pub permanent_loss: Loss,
     pub text: Option<String>,
-    pub why_so_much_space: Option<String>,
 }
 
 /// A successful valuation's answer.
@@ -50,7 +49,6 @@ impl Valuation {
             recovery_seconds: None,
             permanent_loss: Loss::Unknown,
             text: None,
-            why_so_much_space: None,
         })
     }
 }

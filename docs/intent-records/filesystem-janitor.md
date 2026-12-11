@@ -173,8 +173,9 @@ date: 2026/12/10
 source: @ottojung
 kind: requirement
 
-Valuations may explain why their item occupies so much space, for
-example a checkout whose rebuildable build outputs are large. The agent
+Valuations are encouraged to explain in their text why their item
+occupies so much space, for example a checkout whose rebuildable build
+outputs are large; there is no separate field for it. The agent
 receives these explanations and may ask Janise to warn an item's owner,
 opening a negotiation about its footprint. Each path receives at most one
 such warning per wake-up, so repeated requests cannot keep producing

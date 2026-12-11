@@ -33,7 +33,6 @@ pub fn parse(output: &[u8]) -> Result<Valuation, String> {
         recovery_seconds,
         permanent_loss: loss,
         text,
-        why_so_much_space: optional(object, "why_so_much_space")?,
     }))
 }
 

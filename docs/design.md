@@ -219,8 +219,7 @@ Read one JSON object from stdout:
 {
   "recovery_seconds": 3600,
   "permanent_loss": "NONE",
-  "text": "The source is committed; rebuilding restores equivalent functionality.",
-  "why_so_much_space": "target/ holds Rust build outputs for three toolchains; they rebuild in about 20 minutes."
+  "text": "The source is committed; rebuilding restores equivalent functionality. target/ holds Rust build outputs for three toolchains; they rebuild in about 20 minutes."
 }
 ```
 
@@ -249,15 +248,14 @@ remain lost even after practical recovery?
   this value. A failed valuation is not itself infinite, though it may
   inherit infinity from an ancestor.
 - `text`: optional but encouraged explanation of the recovery route,
-  dependencies, uncertainty, upcoming uses, and consequences. Both
-  estimates are required for finite valuations; the explanation is not
-  parsed into a score.
-- `why_so_much_space`: optional but encouraged explanation of what
-  occupies the item's space and why it is kept, for example large
-  rebuildable build outputs inside a valuable checkout. It is the
-  registrant's side of a space negotiation (see Agent interface). It is
-  not parsed into a score, does not affect deterministic order, and does
-  not oblige Janise to measure sizes.
+  dependencies, uncertainty, upcoming uses, and consequences. Valuations
+  are also encouraged to explain here what occupies the item's space and
+  why it is kept, for example large rebuildable build outputs inside a
+  valuable checkout: this is the registrant's side of a space
+  negotiation (see Agent interface). Both estimates are required for
+  finite valuations; the explanation is not parsed into a score and
+  does not oblige Janise to measure sizes. There is no separate field
+  for the space explanation; other fields are ignored.
 
 An equivalent replacement is sufficient: bitwise determinism is not a
 valuation criterion. A nondeterministic simulation may be replaceable
@@ -374,7 +372,7 @@ does not maintain a persistent inventory or dependency graph.
 ## Agent interface
 
 The agent receives JSON on stdin with pressure, candidate paths,
-effective valuations (including `text` and `why_so_much_space`), the
+effective valuations (including `text`), the
 registration each valuation came from (null for an unregistered item,
 whose valuation is UNKNOWN permanent loss with null recovery seconds),
 and valuation failures. It
@@ -409,7 +407,7 @@ prospective warning (custom warning script of the effective
 registration, otherwise a default warning file; for a file candidate, its
 containing directory), with the agent's reason. The owner answers by
 reducing the footprint, registering the large part separately with a
-lower value, or improving `why_so_much_space`. Negotiation warnings are
+lower value, or explaining the space in its valuation's `text`. Negotiation warnings are
 advisory: they neither delete nor protect anything, and they do not
 replace the warning for the selected deletion. Invalid entries are
 reported and skipped without invalidating the decision. Janise delivers

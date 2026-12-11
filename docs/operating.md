@@ -75,9 +75,11 @@ followed. Janise needs Linux 5.6 or later for this. It must print one
 JSON object on stdout:
 
 ```json
-{"recovery_seconds": 1200, "permanent_loss": "NONE", "text": "Rebuildable with cargo build.", "why_so_much_space": "target/ holds build outputs."}
+{"recovery_seconds": 1200, "permanent_loss": "NONE", "text": "Rebuildable with cargo build. target/ holds build outputs."}
 ```
 
+Use `text` to explain recovery, uncertainty and, for a large item, what
+takes up its space and why it is kept; Janise's agent reads it.
 `permanent_loss` is one of `NONE`, `UNKNOWN`, `MINOR`, `MAJOR` and
 `CRITICAL`, in the order Janise deletes them; `recovery_seconds` is a nonnegative number or `null` when no
 estimate is possible. `{"permanent_loss": "INFINITE"}` protects
