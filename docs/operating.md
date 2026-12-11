@@ -176,8 +176,8 @@ their whole process group is killed.
   `"warn": [{"path": "/path", "reason": "..."}]` to ask owners about
   their space (at most once per path in a wake-up). Paths in both directions use the `%XX` encoding above.
   It is consulted only below the light limit and above the emergency
-  limit. If it abstains, Janise does nothing more until the next
-  wake-up.
+  limit. If it abstains, collection on that filesystem ends until the
+  next wake-up; other filesystems remain independent.
 
 ## Run the daemon
 

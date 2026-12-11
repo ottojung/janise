@@ -726,6 +726,7 @@ can avoid; you can look closer. You receive JSON on stdin:
 {
   "pressure": {
     "available": 15000000000,
+    "available_on": "/workspace",
     "space_limit_warning": 50000000000,
     "space_limit_light": 20000000000,
     "space_limit_emergency": 10000000000
@@ -733,6 +734,7 @@ can avoid; you can look closer. You receive JSON on stdin:
   "candidates": [
     {
       "path": "/workspace/billing/target",
+      "mount": "/workspace",
       "directory": true,
       "registration": "/workspace/billing/target",
       "valuation": {"recovery_seconds": 1200, "permanent_loss": "NONE", "text": "Cargo build outputs of the billing service checkout..."},
@@ -740,6 +742,7 @@ can avoid; you can look closer. You receive JSON on stdin:
     },
     {
       "path": "/workspace/scratch",
+      "mount": "/workspace",
       "directory": true,
       "registration": null,
       "valuation": {"recovery_seconds": null, "permanent_loss": "UNKNOWN", "text": null},
@@ -747,6 +750,7 @@ can avoid; you can look closer. You receive JSON on stdin:
     },
     {
       "path": "/home/me/archive/photos",
+      "mount": "/home/me",
       "directory": true,
       "registration": "/home/me/archive/photos",
       "valuation": {"recovery_seconds": null, "permanent_loss": "UNKNOWN", "text": null},
@@ -754,6 +758,7 @@ can avoid; you can look closer. You receive JSON on stdin:
     },
     {
       "path": "/workspace/sweep",
+      "mount": "/workspace",
       "directory": true,
       "registration": "/workspace/sweep",
       "valuation": {"recovery_seconds": 518400, "permanent_loss": "MAJOR", "text": "Completed sweep; summary.csv and best checkpoint are needed."},
@@ -763,7 +768,9 @@ can avoid; you can look closer. You receive JSON on stdin:
 }
 ```
 
-Candidates are listed in the order Janise found them, not ranked, and
+All candidates belong to the current filesystem's pressure budget;
+`available_on` identifies the measured mount and `mount` identifies each
+candidate's rename boundary. Candidates are not ranked, and
 `INFINITE` items are left out. A `null` registration means nobody
 registered the item. `failure` is set when the item's registration has
 no working valuation; such an item is `UNKNOWN` however valuable its
@@ -788,8 +795,9 @@ or wait until the next wake-up:
 
 - `delete` must name a current candidate; anything else counts as a
   failure, and Janise uses its own choice.
-- `abstain` ends the wake-up. If pressure reaches emergency, the next
-  wake-up deletes without you.
+- `abstain` ends collection for the current filesystem in this wake-up.
+  Other filesystems remain independent. If pressure reaches emergency,
+  the next wake-up deletes without you on that filesystem.
 - `warn` entries are optional with either answer and must name current
   candidates. Janise delivers each as a space question, at most once per
   path in a wake-up.

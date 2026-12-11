@@ -482,8 +482,8 @@ wake-up may decide differently after its first deletion.
 ## Agent interface
 
 The agent receives JSON on stdin with the current filesystem's pressure,
-its eligible candidate paths,
-effective valuations (including `text`), the
+the measured mount (`pressure.available_on`), its eligible candidate paths
+and their mounts (`mount`), effective valuations (including `text`), the
 effective registration (null for an unregistered item, whose valuation
 is UNKNOWN permanent loss with null recovery seconds), and the failure
 of that registration's valuation (null when it succeeded). A failed
