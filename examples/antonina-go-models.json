@@ -1,0 +1,8 @@
+{
+  "models": [
+    {"model": "opencode-go/iceman-contributor-free", "comment": "Free Iceman contributor route."},
+    {"model": "opencode-go/beam-contributor", "comment": "Free Beam contributor route."},
+    {"model": "opencode-go/muse-ember-1.1-free", "comment": "Free Muse Ember route."},
+    {"model": "opencode-go/subq-savant-1.4-free", "comment": "Free SubQ Savant route."}
+  ]
+}

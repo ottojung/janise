@@ -39,12 +39,18 @@ if [ "${1:-}" != --inside-container ]; then
     network=${JANISE_ANTONINA_NETWORK:-none}
     [ "$network" != host ] || abstain
     script=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)/$(basename -- "$0")
+    set --
+    if [ -n "${JANISE_ANTONINA_GO_AUTH_FILE:-}" ]; then
+        [ -r "${JANISE_ANTONINA_GO_MODELS_FILE:-}" ] || abstain
+        set -- --mount "type=bind,src=$JANISE_ANTONINA_GO_AUTH_FILE,target=/run/janise-go-auth.json,ro=true" \
+            --mount "type=bind,src=$JANISE_ANTONINA_GO_MODELS_FILE,target=/run/janise-go-models.json,ro=true"
+    fi
     reply=$(printf '%s\n' "$context" | timeout 42s podman run --rm -i --pull=never \
         --read-only --cgroups=disabled --cap-drop=all --security-opt=no-new-privileges \
         --network "$network" --tmpfs /state:rw,nosuid,nodev --tmpfs /tmp:rw,nosuid,nodev \
         --env HOME=/state --env XDG_STATE_HOME=/state/state --env XDG_CONFIG_HOME=/state/config \
         --mount "type=bind,src=$script,target=/janise-review.sh,ro=true" \
-        --entrypoint /bin/sh "$image" /janise-review.sh --inside-container) || abstain
+        "$@" --entrypoint /bin/sh "$image" /janise-review.sh --inside-container) || abstain
     valid_choice "$reply" "$context" || abstain
     exit 0
 fi
