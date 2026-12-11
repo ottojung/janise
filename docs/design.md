@@ -142,8 +142,17 @@ hardware performance counters. Janise runs the stored copy in an
 embedded interpreter with instruction (fuel) metering, such as wasmi,
 with the registered path as its sole argument after the program name,
 the configured root preopened read-only at the same absolute path, an
-empty environment, closed stdin and no other capabilities. Read one JSON
-object from stdout:
+empty environment, closed stdin and no other capabilities.
+
+Read-only access is Janise's responsibility, because the WASI
+implementation's preopened directories grant full write access. Wrap
+the preopened directory so that only reading operations pass through
+(listing, reading links, file status, and opening files for reading).
+Refuse creating, removing, renaming and linking entries, changing
+timestamps, and opening files for writing, creation or truncation.
+Without a writable handle, file contents and sizes cannot change.
+
+Read one JSON object from stdout:
 
 ```json
 {
@@ -388,6 +397,7 @@ Acceptance tests must establish that:
 - A failed valuation falls through to the nearest ancestor with a valuation, including an infinite one.
 - Exhausting the instruction limit deletes only that registration's stored module; the backstop deletes nothing.
 - Registered scripts run from private store copies; originals are never run or deleted.
+- A valuation cannot modify the filesystem through any WASI call.
 - Infinitely valued candidates cannot be deleted in either mode.
 - Collection stops when the applicable threshold is satisfied.
 - Warning-only mode does not remove candidates.
