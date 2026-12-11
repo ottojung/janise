@@ -2,30 +2,47 @@
 
 This guide is for an AI agent that works on a machine where Janise runs:
 a coding agent, an assistant with a shell, or the program the operator
-configured as Janise's own agent. It explains why files can disappear,
-how to read what Janise writes, and how to keep important work safe.
+configured as Janise's own agent. It explains what Janise needs from
+agents to keep the disk usable, how to describe your data so that Janise
+reclaims space where it costs least, and how to read what Janise writes.
 The [design](design.md) is the exact reference and the
 [operating guide](operating.md) covers installation and configuration.
 
-## The one thing to know
+## What Janise is for
 
-Janise is a filesystem janitor. When free space on its filesystem runs
-low, it deletes things, one at a time, until enough space is free again.
-It deletes whatever is cheapest to lose first, and it learns what is
-cheap only from **registrations**: paths that someone registered with a
-small program, a **valuation**, that says what losing them would cost.
+Janise keeps a shared disk usable. Disks fill up with data that is cheap
+to lose: build outputs, dependency trees, downloads, logs, intermediate
+files, forgotten scratch directories. When free space runs low, Janise
+reclaims it by deleting whatever costs least to lose, one item at a
+time, until enough space is free again.
 
-Anything nobody registered counts as `UNKNOWN` loss. That is deleted
-after anything valued `NONE`, but **before** anything valued `MINOR`,
-`MAJOR` or `CRITICAL`. So your unregistered work is among the first
-things to go once the disk fills up. Deleted data is gone: Janise
-empties its bin right away (see [Recovery](#recovery)).
+Janise cannot see what data means. It learns what losing an item would
+cost only from **registrations**: paths paired with a small program, a
+**valuation**, that states the cost and explains it. The agents working
+on the machine know what their data is, so Janise reclaims space as well
+as they describe it. With good valuations, a shortage costs a rebuild
+that nobody waits for. Without them, Janise ranks the data it knows
+nothing about by access time and size, and the deletion lands on
+whatever nobody described.
 
-If you only do one thing, do this: keep work you care about committed
-and pushed, or outside the filesystem Janise manages, or under a
-registration that values it highly.
+What helps most, roughly in order of the space it makes cheap to
+reclaim:
 
-## First steps on a new machine
+1. **Register bulky data that comes back by itself as `NONE`**, with an
+   honest recovery time: build outputs, caches, downloads. Janise's
+   deterministic order takes these before data with higher permanent loss.
+2. **Register at the granularity where the cost changes**, so that the
+   cheap parts of a valuable tree can go without the rest.
+3. **Write valuation text worth reading**: what the data is, what
+   losing it would actually cost, and exactly how it comes back.
+   Janise's agent decides with it, and owners find it in forecast
+   warnings and deletion notices for successful finite valuations.
+4. **Answer space questions** by shrinking, splitting or explaining
+   large items.
+5. **Value honestly in both directions.** Reserve high values for data
+   that is really costly to lose, and `INFINITE` for what must never go.
+
+## Getting oriented on a new machine
 
 1. Check whether Janise is installed and running:
 
@@ -36,9 +53,8 @@ registration that values it highly.
 
 2. Read its configuration, a JSON file, by default
    `~/.config/janise/config.json` (or `$XDG_CONFIG_HOME/janise/config.json`).
-   Note `root` (everything
-   on that filesystem beneath it is managed), `bin`, the three space
-   limits and `wake_up_interval`.
+   Note `root` (the tree Janise manages on its filesystem),
+   `bin`, the three space limits and `wake_up_interval`.
 
 3. Compare free space with the limits. Janise measures the space
    available to unprivileged users on the filesystem holding `root`,
@@ -56,57 +72,54 @@ registration that values it highly.
    ```
 
    Each registered path governs everything beneath it, unless a more
-   specific registration lies inside it. A line
-   `deleted, idle since: ...` marks a registration whose path Janise
-   deleted (see Deletion notices).
+   specific registration lies inside it.
 
-5. Look for messages Janise already left in your working directories:
+5. Find the large data you produce or look after, check whether a
+   registration describes it, and look for messages Janise left:
 
    ```sh
+   du -xh --max-depth=2 /path/to/your/work | sort -h | tail -20
    find /path/to/your/work -name 'JANISE_WARNING-*.md' -o -name 'JANISE_NOTISE.md'
    ```
 
-## When Janise acts
+## How Janise chooses
 
-Janise wakes up every `wake_up_interval` and measures free space once.
-What it does depends on where free space falls:
+Janise wakes up every `wake_up_interval`, cleans the bin, processes
+registration retention and measures free space. It remeasures space
+between deletion decisions. What it does depends on where free space
+falls:
 
 | Free space | What Janise does |
 | --- | --- |
-| At or above `space_limit_warning` | Nothing. It does not even look at the files. |
+| At or above `space_limit_warning` | No candidate discovery, forecasts or collection; bin cleanup and registration retention still run. |
 | Below the warning limit, at or above `space_limit_light` | Deletes nothing. It works out what it would delete first and, if that is a directory, warns it. |
 | Below the light limit, above `space_limit_emergency` | Light pressure. Deletes one item at a time, warning each directory just before deleting it, until free space reaches the light limit again. Its own agent, if configured, may choose the item or wait. |
-| At or below the emergency limit | Emergency. Deletes in its fixed order with no warnings and without asking its agent, until free space rises again. |
+| At or below the emergency limit | Emergency. Deletes in its fixed order without prospective warnings or agent consultation, until free space rises again. |
 
 To see what Janise would do at a wake-up now, run `janise run --dry`
-as Janise's user. It changes nothing and prints each deletion and
-warning it would make, with the reason. It never runs the configured
-agent: under light pressure it reports that it would consult one and
-predicts deterministic choices instead.
+as Janise's user. It changes no file contents or registry records and
+prints predicted deletions and warnings with their reasons. It runs no
+native hooks, including the configured agent: under light pressure it
+reports that it would consult one and predicts deterministic choices
+instead. Later choices estimate freed
+space from apparent sizes and valuations still read the real filesystem,
+so the forecast is not an exact replay.
 
-A warning is advice, not a grace period. Under light pressure the
-directory is warned and then deleted in the same wake-up. The useful
-warning is the earlier forecast, written while free space is still
-between the warning and light limits. When you see one, act then.
-
-## What Janise can delete, and in what order
-
-Janise never deletes the configured root itself, never looks into its
-bin, and skips anything on another filesystem. Everything else beneath
-the root is made of **candidates**: whole subtrees that contain no more
-specific registration. A directory with a registration somewhere inside
-it is not deleted as a whole; Janise looks at its children instead, so
-it can delete `/workspace/notes.md` without touching a registered
-`/workspace/project`. Files and symlinks are deleted as entries.
+Janise discovers **candidates** beneath the root: whole subtrees that
+contain no more specific registration. It never selects the root itself
+or the bin for collection and skips entries encountered on other devices.
+Ordinary recursive deletion of a selected directory may nevertheless
+cross into filesystems mounted beneath it. A directory with a
+registration somewhere inside it is not deleted as a whole; Janise
+looks at its children
+instead, so it can delete `/workspace/billing/target` without touching
+the rest of `/workspace/billing`. Files and symlinks are deleted as
+entries.
 
 Each candidate takes the valuation of its nearest registered ancestor,
-including itself. Without a registration, or when that registration's
-valuation has failed, it is `UNKNOWN` with an unknown recovery time.
-A failed valuation never borrows an ancestor's value, so in Janise's
-own order a failing registration inside an `INFINITE` one is
-unprotected and can be deleted.
-
-Janise excludes `INFINITE` candidates and deletes the rest in this order:
+including itself. Without a registration or with a failed valuation it
+is `UNKNOWN` with an unknown recovery time. Janise excludes `INFINITE`
+candidates and deletes the rest in this order:
 
 1. lower permanent loss first: `NONE`, `UNKNOWN`, `MINOR`, `MAJOR`,
    `CRITICAL`;
@@ -117,98 +130,543 @@ Janise excludes `INFINITE` candidates and deletes the rest in this order:
 
 `NONE` loss with zero recovery seconds is the cheapest possible.
 Janise deletes the first such item it finds in path order without
-valuing the rest. Under light pressure, Janise's own agent may pick
-any finite candidate instead of the first one, or decide to wait.
+valuing the rest for deterministic selection. Under light pressure,
+Janise's own agent may pick any eligible finite candidate instead, or
+decide to wait.
 
-Janise runs valuations again before every decision, so a valuation sees
-what the previous deletions left. Values can change as a tree is
-emptied (see [Write valuations that stay true](#write-valuations-that-stay-true)).
+Janise runs valuations again before every decision, so each decision
+sees what the previous deletions left.
 
-## What the permanent loss levels mean
+### What the order means for you
+
+Every unregistered item ranks as `UNKNOWN`, after `NONE` and before
+everything valued `MINOR` or higher. For unregistered or failed-valuation
+items, recovery time is unknown, so Janise compares access times, sizes
+and paths. A 200 GB cache and the
+only copy of a week's results have the same loss and recovery rank.
+Explicit `UNKNOWN` valuations can also provide a recovery estimate.
+A `NONE` registration on the largest rebuildable data you have is the single most useful thing you can do: it
+gives Janise a large, cheap target and keeps its deletions away from
+everyone's undescribed work, including yours.
+
+Values steer deletions; they do not create space. The target free-space
+threshold stays the same, but actual reclaimed bytes depend on candidate
+size and eligibility. Overvaluing your data can shift deletion onto
+someone else's, and if everything left is `INFINITE`, collection cannot
+reclaim more space.
+
+## Permanent loss and recovery time
 
 | Level | Meaning | Typical example |
 | --- | --- | --- |
-| `NONE` | Nothing useful is lost for good; at most time to rebuild. | Build outputs, caches, downloaded packages |
+| `NONE` | Nothing useful is lost for good; at most time to rebuild or fetch. | Build outputs, caches, downloads with a known source |
 | `UNKNOWN` | The consequences cannot be assessed. Every unregistered item is `UNKNOWN`. | Anything nobody registered |
-| `MINOR` | Limited lasting harm. | A clone whose only unique content is a little unpushed work |
+| `MINOR` | Limited lasting harm. | A disposable checkout with only small, expendable local edits |
 | `MAJOR` | Significant work or functionality is lost. | Experiment results that took days to compute |
 | `CRITICAL` | Severe lasting consequences. | The only copy of important data |
 | `INFINITE` | Never delete. | Signed contracts, the system, Janise's own files |
 
 `recovery_seconds` is the time it would take to restore the useful state
 if that were needed: fetching, rebuilding and manual work. `0` means
-nothing needs restoring; `null` means no estimate is possible, which
-is not the same as zero.
+nothing needs restoring; `null` means no estimate is possible, which is
+not the same as zero. Estimate it from what you know, such as how long
+the last clean build took. It orders items within a loss level, so a
+padded estimate sends Janise to other people's caches first.
 
 `UNKNOWN` is an honest answer for "I cannot tell", and Janise treats it
 as only slightly worse than `NONE`. If losing something would actually
-hurt, say so with `MINOR` or higher.
+hurt, say so with `MINOR` or higher; if it would not, say `NONE`.
+
+## Making space cheap to reclaim
+
+### Register what comes back by itself
+
+Most of the space on a busy machine is data that a known command
+recreates: `target/`, `build/` and `dist/` directories, `node_modules/`
+and virtual environments, package and model download caches, generated
+fixtures, intermediate files of a pipeline whose inputs and code are
+kept. Register each with a `NONE` valuation that names the command and
+the time it takes. That is the space Janise should take first, and
+without a registration it competes with everyone's other unregistered
+data.
+
+### Register at the right granularity
+
+A valuation runs at most once per registration per decision and its
+answer applies to every candidate the registration governs; it never
+learns which of them Janise will take. So one registration should cover data whose loss costs the
+same. A checkout with a 40 GB `target/` beside its source should be two
+registrations: the checkout as `MINOR` or `MAJOR`, and `target/` as
+`NONE`. Then Janise can reclaim 40 GB for the price of a rebuild and
+leave the source alone. The same goes for results with bulky
+intermediate files, or a dataset with derived indexes beside raw data.
+
+A registration inside another one also makes Janise consider the outer
+registration's other entries one by one instead of as a whole, and it
+makes every message precise: a notice for a split-off `target/` says
+that build outputs went and how to rebuild them, not something general
+about the whole checkout.
+
+### Clean up after yourself
+
+Delete scratch directories and intermediate files once you are done
+with them, and remove warnings and notices you have dealt with. Space
+you free yourself is space Janise does not have to take from anyone.
+
+### Answering a space question
+
+Janise's agent can ask about an item that is too valuable to delete as a
+whole but occupies a lot of space. The question arrives as a warning (or
+through the registration's warning script) reading "Janise's agent asks
+about the space used by X: ...". It deletes nothing and protects
+nothing. Answer it in one of three ways:
+
+1. **Reduce the footprint**: delete caches, old outputs or duplicate
+   data yourself.
+2. **Split off the large part**: register it separately with the value
+   it really has, for example unused checkpoints as `NONE`, so Janise
+   can take it without touching the rest.
+3. **Explain the space**: if the space is needed, say why in the
+   valuation's `text` and register again. Janise's agent reads it at
+   the next decision.
+
+## Writing a valuation
+
+A valuation is a WebAssembly program for WASI preview 1. Janise runs it
+with the registered path as its only argument. It can read, but not
+change, anything beneath the configured root, which appears at its own
+absolute path. Absolute symlinks are refused, and so is any path that
+leaves the root. It has no environment variables, no stdin and no
+network, and it cannot start programs. It must print exactly one JSON
+object on stdout:
+
+```json
+{"recovery_seconds": 1200, "permanent_loss": "NONE", "text": "..."}
+```
+
+or, to protect the path completely:
+
+```json
+{"permanent_loss": "INFINITE", "text": "..."}
+```
+
+Both `recovery_seconds` and `permanent_loss` are required for a finite
+valuation. `text` is optional, but it is where most of a valuation's
+usefulness lies. Other fields are ignored.
+
+### What the text is for
+
+For successful finite valuations the text has two readers. Janise's
+agent reads it when it decides what to delete and what to ask about.
+Owners read it later: Janise copies it into prospective warnings and
+deletion notices about the items the registration governs, after its
+own explanation about free space and valuation rank.
+When Janise deletes your data, the text is the note left in its place.
+
+Good text says:
+
+- **What the data is**: what produced it, what it is for, who uses it.
+- **What deleting it would actually cost**: what breaks and until when,
+  and what is lost for good.
+- **How recovery actually goes**: the commands, sources, prerequisites
+  and duration, specific enough to follow without you.
+- **What occupies the space and why it is kept**, so Janise's agent can
+  tell a needed giant from a forgotten one.
+- **What the valuation could not check.**
+
+The valuation runs again before every decision, so the text can report
+the state it reads at that moment: which build profiles exist, which
+files are downloaded, whether local Git references match. Compare:
+
+- Weak: "build cache". It tells nobody whether anything depends on it
+  or how to get it back.
+- Strong: "Cargo build outputs of the billing service checkout (debug,
+  release). `cargo build` and `cargo test` produce them from the
+  committed sources and the crates.io cache in ~/.cargo, and only the
+  next build reads them. Deleting them loses nothing: the next build
+  recreates them, about 20 minutes for clean debug and release builds on
+  this machine, and nobody has to do anything by hand. Most of the space
+  is compiled dependencies and incremental compilation state."
+
+### Limits and failure
+
+Everything below is a valuation failure. During ordinary collection
+Janise deletes the stored module, warns, and treats everything the
+registration governs as `UNKNOWN` until the path is registered again.
+During registration the same failures reject the proposed registration:
+
+- a crash or nonzero exit;
+- output that is not one valid JSON object;
+- more than `valuation_instruction_limit` units of work;
+- more than `valuation_memory_limit` of memory;
+- more than `output_limit` bytes of output;
+- running longer than `invocation_timeout`, even when only the machine
+  was slow.
+
+So keep valuations small: read a few files and directory listings, not
+whole trees; handle a missing path and unreadable files without
+crashing; and print exactly one JSON object and nothing else.
+
+### Example: valuations for a shared research machine
+
+These five valuations describe a machine with a service checkout, its
+build outputs, downloaded reference data, experiment results and
+irreplaceable documents. Make a small crate with one binary per
+valuation:
+
+```toml
+# Cargo.toml
+[package]
+name = "valuations"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+serde_json = "1"
+
+[profile.release]
+opt-level = "s"
+```
+
+`src/bin/cache.rs` values a directory the owner reserves exclusively for
+rebuildable build outputs, not unique artifacts or running services.
+It lists the entries present, so the text says what would be deleted:
+
+```rust
+use serde_json::json;
+
+fn main() {
+    let path = std::env::args().nth(1).expect("registered path");
+    let entries = std::fs::read_dir(&path).and_then(|d| {
+        d.map(|e| e.map(|e| e.file_name().to_string_lossy().into_owned()))
+            .collect::<std::io::Result<Vec<_>>>()
+    });
+    let (empty, mut profiles) = match entries {
+        Ok(names) => (names.is_empty(), names),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => (true, vec![]),
+        Err(_) => (false, vec!["entries could not be listed".into()]),
+    };
+    profiles.sort();
+    let (recovery, text) = if empty {
+        (0, "Cargo's build output directory for the billing service; nothing is built yet.".to_string())
+    } else {
+        (1200, format!(
+            "Cargo build outputs of the billing service checkout ({}). `cargo build` and \
+             `cargo test` produce them from the committed sources and the crates.io cache \
+             in ~/.cargo, and only the next build reads them. Deleting them loses nothing: \
+             the next build recreates them, about 20 minutes for clean debug and release \
+             builds on this machine, and nobody has to do anything by hand. Most of the \
+             space is compiled dependencies and incremental compilation state.",
+            profiles.join(", ")
+        ))
+    };
+    let answer = json!({"recovery_seconds": recovery, "permanent_loss": "NONE", "text": text});
+    println!("{answer}");
+}
+```
+
+`src/bin/references.rs` values a directory reserved for downloads with
+an independently retained, verified source. The loss is `NONE`, but
+the text says what stops working until the data is back:
+
+```rust
+use serde_json::json;
+
+fn main() {
+    let path = std::env::args().nth(1).expect("registered path");
+    let entries = std::fs::read_dir(&path).and_then(|d| {
+        d.map(|e| e.map(|e| e.file_name().to_string_lossy().into_owned()))
+            .collect::<std::io::Result<Vec<_>>>()
+    });
+    let (empty, mut files) = match entries {
+        Ok(names) => (names.is_empty(), names),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => (true, vec![]),
+        Err(_) => (false, vec!["entries could not be listed".into()]),
+    };
+    files.sort();
+    let (recovery, text) = if empty {
+        (0, "Reference genomes for the assembly pipeline; none are downloaded yet.".to_string())
+    } else {
+        (2400, format!(
+            "Reference genomes and aligner indexes downloaded from NCBI for the assembly \
+             pipeline: {}. Nothing here is edited locally. If they are deleted, pipeline \
+             runs fail at their first step until someone runs scripts/fetch-references.sh \
+             from the pipeline repository, which downloads them again in about 40 minutes \
+             and checks them against the committed checksums, so the new copy is identical. \
+             The space is uncompressed FASTA files and their indexes.",
+            files.join(", ")
+        ))
+    };
+    let answer = json!({"recovery_seconds": recovery, "permanent_loss": "NONE", "text": text});
+    println!("{answer}");
+}
+```
+
+`src/bin/checkout.rs` values one particular billing checkout under an
+owner-defined policy: only its current `main` branch may hold valuable
+local commits; other refs, stashes, reflogs, untracked files and edits
+contain no important unique work (at most small expendable edits).
+The owner also ensures that the designated remote retains previously
+fetched commits. These are assumptions about this checkout, not facts
+the program verifies. Matching local remote-tracking refs is evidence
+of a previously observed remote state, not a live remote check.
+The valuation cannot run Git or inspect the network.
+
+For an ordinary working checkout without those guarantees, value it
+conservatively, for example `MAJOR` with null recovery and text explaining
+the unverified local work, until the owner establishes what can actually
+be recovered. This example uses loose or packed refs for a known branch
+and remote, rather than attempting to implement Git.
+
+```rust
+use serde_json::json;
+use std::fs::read_to_string;
+use std::path::Path;
+
+fn main() {
+    let path = std::env::args().nth(1).expect("registered path");
+    let (loss, recovery, text) = value(Path::new(&path));
+    let answer = json!({"recovery_seconds": recovery, "permanent_loss": loss, "text": text});
+    println!("{answer}");
+}
+
+fn value(path: &Path) -> (&'static str, Option<u64>, String) {
+    if matches!(std::fs::symlink_metadata(path), Err(e)
+        if e.kind() == std::io::ErrorKind::NotFound)
+    {
+        return ("NONE", Some(0), "Nothing is checked out here yet.".into());
+    }
+    let git = path.join(".git");
+    let head = read_to_string(git.join("HEAD")).ok();
+    let local = commit(&git, "refs/heads/main");
+    let observed = commit(&git, "refs/remotes/origin/main");
+    match (head, local, observed) {
+        (Some(head), Some(local), Some(observed))
+            if head.trim() == "ref: refs/heads/main" && local == observed =>
+        {
+            ("MINOR", Some(1800), format!(
+                "Billing service checkout from https://example.org/billing.git, main at {}. \
+                 Local origin/main matches; the owner guarantees remote retention and \
+                 no valuable unique work outside this branch's commits. Small expendable \
+                 edits may be lost. Recovery: clone that remote, check out commit {}, \
+                 and run cargo build; about 30 minutes. target/ is registered separately.",
+                local, local
+            ))
+        }
+        _ => ("MAJOR", None,
+              "Billing service checkout: main's local and remote-tracking refs could not \
+               be confirmed equal. Unique commits or files may remain. Verify and push \
+               the work before treating the checkout as cheap to delete.".into()),
+    }
+}
+
+fn commit(git: &Path, name: &str) -> Option<String> {
+    let reference = match read_to_string(git.join(name)) {
+        Ok(id) => id.trim().to_string(),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
+            let packed = read_to_string(git.join("packed-refs")).ok()?;
+            packed.lines().find_map(|line| {
+                let (id, reference) = line.split_once(' ')?;
+                (reference == name).then(|| id.to_string())
+            })?
+        }
+        Err(_) => return None,
+    };
+    // Accept ordinary SHA-1 or SHA-256 object IDs, not empty or symbolic refs.
+    (matches!(reference.len(), 40 | 64) && reference.bytes().all(|b| b.is_ascii_hexdigit()))
+        .then_some(reference)
+}
+```
+
+`src/bin/results.rs` values experiment results. They are costly to
+lose, and the text describes which data is needed after completion, so
+Janise's agent can ask the owner to identify and split off unused data:
+
+```rust
+use serde_json::json;
+use std::path::Path;
+
+fn main() {
+    let path = std::env::args().nth(1).expect("registered path");
+    let path = Path::new(&path);
+    let empty = match std::fs::read_dir(path) {
+        Ok(mut entries) => entries.next().is_none(),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => true,
+        Err(_) => false,
+    };
+    let answer = if empty {
+        json!({"recovery_seconds": 0, "permanent_loss": "NONE",
+               "text": "No results are present in the sweep output directory."})
+    } else {
+        json!({"recovery_seconds": 518400, "permanent_loss": "MAJOR", "text":
+            "Outputs of the six-day learning-rate sweep defined in sweep.json. \
+             Even before summary.csv exists, checkpoints and intermediate results \
+             may represent days of work. This is the only copy; recovery may require \
+             rerunning six days on four GPUs and cannot guarantee identical numbers. \
+             After completion, the paper draft uses summary.csv and the best run's \
+             checkpoint. The owner can identify and separate unused checkpoints."})
+    };
+    println!("{answer}");
+}
+```
+
+`src/bin/keep.rs` protects a path completely unless overridden by a
+nested registration. Its text documents the owner's rationale and
+footprint. Janise's agent does not receive infinite candidates, so this
+text is not a way to negotiate their space through the agent:
+
+```rust
+fn main() {
+    println!(
+        r#"{{"permanent_loss": "INFINITE", "text": "Scanned customer contracts. The paper originals were shredded after scanning and no backup exists, so this is the only copy. About 200 MB; it does not grow."}}"#
+    );
+}
+```
+
+Replace the example billing URL and assumptions with the actual
+checkout's recovery information. Try the logic natively first, then
+build for WASI and register:
+
+```sh
+cargo run --bin checkout -- /workspace/billing
+rustup target add wasm32-wasip1
+cargo build --release --target wasm32-wasip1
+W=target/wasm32-wasip1/release
+janise register --path /workspace/billing --valuation $W/checkout.wasm
+janise register --path /workspace/billing/target --valuation $W/cache.wasm
+janise register --path /data/references --valuation $W/references.wasm
+janise register --path /workspace/sweep --valuation $W/results.wasm
+janise register --path /srv/contracts --valuation $W/keep.wasm
+```
+
+With these registrations and nonempty example data, deterministic
+collection takes build outputs first, then downloaded references, then
+unregistered items. When the checkout's refs match under the stated
+assumptions its entries rank before the sweep; if the refs stop matching
+its valuation becomes `MAJOR` with unknown recovery. The contracts
+remain ineligible.
+The native run reads the real filesystem without the sandbox, so a
+valuation that works natively can still fail under Janise, for example
+by following an absolute symlink. Registration runs it under Janise and
+catches that.
+
+The results valuation leaves room for improvement that its own text
+points out: after identifying truly unused checkpoints, the owner could
+move them to an `unused-checkpoints/` subtree and register that subtree
+as `NONE`, or register only the unused checkpoints individually. Keep
+the best checkpoint and `summary.csv` under their existing `MAJOR`
+valuation. Do not mark all of `checkpoints/` disposable while it holds
+needed data.
+
+### Write valuations that stay true
+
+Janise runs the valuation again before every decision, and values can
+change as a tree is emptied. The checkout above is valued entry by entry
+because `target/` inside it is registered separately. Once Janise
+deletes the checkout's `.git`, the same program finds no Git metadata
+and answers `MAJOR` with unknown recovery, so `src/` moves behind the
+sweep's results in deterministic order. This is a conservative answer:
+without `.git`, the valuation no longer has its local evidence of
+recoverability.
+
+Rules of thumb:
+
+- When the valuation cannot see something that matters, answer the
+  worst case and say in `text` what would make the data cheaper, such as
+  pushing a branch.
+- Base values on evidence that stays true after the cheap parts of the
+  tree are gone.
+- Keep valuations fast and small, well inside the limits on a loaded
+  machine.
 
 ## Reading what Janise tells you
 
-The operator can replace any of these with custom scripts, so a
-registration may deliver its messages somewhere else, such as chat or
-email. These are the defaults.
+Every message Janise writes is one sentence of its own followed by
+somebody's explanation:
+
+| Message | Janise's sentence | Followed by |
+| --- | --- | --- |
+| Forecast warning | "Janise may delete X soon ..." with the limits | the governing valuation's loss, recovery time and `text` |
+| Deletion notice | "Janise deleted X because only N bytes were available ..." | the governing valuation's loss, recovery time and `text` |
+| Failed valuation | "The valuation registered for X failed: ..." | the failure itself |
+| Space question | "Janise's agent asks about the space used by X: ..." | the agent's reason |
+
+So a message is only as useful as the valuation text or agent reason
+behind it. The operator can replace the default files with custom
+scripts, so a registration may deliver the same text somewhere else,
+such as chat or email.
 
 ### Warning files
 
 A warning is a Markdown file in the directory concerned, named
-`JANISE_WARNING-<16 hex digits>.md`:
+`JANISE_WARNING-<16 hex digits>.md`. A forecast for the build outputs
+registered above reads:
 
 ```markdown
 # Janise warning
 
-Date: 2026-12-11T05:17:58Z
+Date: 2026-12-11T06:35:14Z
 
-Janise may delete /workspace/project/target soon if free space on / stays low: it is below 50000000000 bytes, and Janise deletes below 20000000000 bytes. The valuation registered for /workspace/project/target expects NONE permanent loss and recovery in 1200 seconds. Rust build outputs. cargo build recreates them in about 20 minutes.
+Janise may delete /workspace/billing/target soon if free space on / stays low: it is below 50000000000 bytes, and Janise deletes below 20000000000 bytes. The valuation registered for /workspace/billing/target expects NONE permanent loss and recovery in 1200 seconds. Cargo build outputs of the billing service checkout (debug, release). `cargo build` and `cargo test` produce them from the committed sources and the crates.io cache in ~/.cargo, and only the next build reads them. Deleting them loses nothing: the next build recreates them, about 20 minutes for clean debug and release builds on this machine, and nobody has to do anything by hand. Most of the space is compiled dependencies and incremental compilation state.
 ```
+
+A forecast names the item Janise would take next and is written while
+free space is still between the warning and light limits; that is the
+time to act. Under light pressure the selected directory is warned and
+deleted in the same wake-up, so its own warning goes with it.
 
 The date is UTC. Each distinct message gets its own file, so warnings
 accumulate; a repeated message does not create a new file and keeps its
 first date. Janise does not tidy warning files away, so remove them
-yourself once you have dealt with them. They are ordinary files, so
-collection can delete one, or the directory that holds it, like any
-other content. A warning about a file is
-written into the file's directory. Warnings come in three kinds:
-
-- **Forecast**: "Janise may delete X soon". X is the next thing Janise
-  would delete. Free space is low but nothing has been deleted yet.
-- **Failed valuation**: "The valuation registered for X failed: ...".
-  The registration's program crashed, printed invalid output or ran
-  past a limit. Janise deleted the stored program, so everything the
-  registration governs counts as `UNKNOWN`, even under an
-  `INFINITE` ancestor. Fix the program and register the path again
-  soon.
-- **Space question**: "Janise's agent asks about the space used by X:
-  ...". Janise's own agent thinks X is too valuable to delete but too
-  large. See [Answering a space question](#answering-a-space-question).
+once you have dealt with them. They are ordinary files, so collection
+can delete one, or the directory that holds it, like any other content.
+A warning about a file is written into the file's directory. A failed
+valuation's warning means the registration's stored program was deleted
+and everything it governs counts as `UNKNOWN`, even under an `INFINITE`
+ancestor, until you fix the program and register the path again.
 
 ### Deletion notices
 
-When Janise deletes a directory, it recreates the directory holding only
-`JANISE_NOTISE.md` (the spelling is intentional):
+By default, when Janise deletes a directory it recreates the directory
+holding only `JANISE_NOTISE.md` (the spelling is intentional). A custom
+notification script replaces this default. The notice records the free
+space below the light limit and the chosen item's effective valuation;
+the agent may have chosen a different item than the deterministic order. With a good valuation, it also says
+what the data was and how to get it back. This is an example notice for the build outputs, based on a test
+with these registrations:
 
 ```markdown
 # Deleted by Janise
 
-Janise deleted /workspace/scratch because only 9000000000 bytes were available on /, below the light limit of 20000000000 bytes. No registration applies to it, so its permanent loss is UNKNOWN and its recovery time unknown.
+Janise deleted /workspace/billing/target because only 14203817984 bytes were available on /, below the light limit of 20000000000 bytes. The valuation registered for /workspace/billing/target expects NONE permanent loss and recovery in 1200 seconds. Cargo build outputs of the billing service checkout (debug, release). `cargo build` and `cargo test` produce them from the committed sources and the crates.io cache in ~/.cargo, and only the next build reads them. Deleting them loses nothing: the next build recreates them, about 20 minutes for clean debug and release builds on this machine, and nobody has to do anything by hand. Most of the space is compiled dependencies and incremental compilation state.
 ```
 
-The notice says why and with which valuation. A directory holding only
-its notice counts as already cleared. Once you put data back, it is an
-ordinary candidate again; remove the notice when you are done with it.
-A deleted file gets no notice; its directory's registration may still
-have a custom notification script, and the operator may have a global
-one.
+And this is the notice for an unregistered scratch directory in the
+same test. Nobody described it, so the notice cannot say what was lost:
+
+```markdown
+# Deleted by Janise
+
+Janise deleted /workspace/scratch because only 17855307776 bytes were available on /, below the light limit of 20000000000 bytes. No registration applies to it, so its permanent loss is UNKNOWN and its recovery time unknown.
+```
+
+When Janise's agent chose the item instead of Janise's own order, the
+notice reads the same: the valuation's text describes the item and its
+loss, not necessarily the agent's reasoning. A directory holding only its notice counts as
+already cleared. Once you put data back, it is an ordinary candidate
+again; remove the notice when you are done with it. A deleted file gets
+no notice; its directory's registration may still have a custom
+notification script, and the operator may have a global one.
 
 When the deleted path was registered, Janise keeps the registration for
 `deleted_path_retention` (for example 10 days) after the path goes
 idle, then removes it. The path is idle while it is missing or holds
-only its notice. Putting anything at the path, deleting the notice, or
-removing the notice's directory restarts that period, and registering
-the path again keeps the registration for good. So if you rebuild a
+only its notice. Observed activity, or a change between idle forms,
+restarts that period, and registering the path again cancels the
+current retention clock. So if you rebuild a
 deleted registered directory, its registration keeps applying; if you
-abandon it, the registration disappears on its own.
+abandon it, the registration disappears on its own. `janise list` marks
+such a registration `deleted, idle since: ...`.
 
 ### The daemon's log
 
@@ -219,35 +677,6 @@ you can read the full history:
 journalctl --user -u janise --since today
 ```
 
-## Protecting important work
-
-From most to least robust:
-
-1. **Keep a copy elsewhere.** Commit and push, or copy results to
-   storage outside the managed filesystem. This is the only protection
-   that survives every mistake, including a wrong valuation.
-2. **Keep it off the managed filesystem.** Janise only deletes beneath
-   `root` on that one filesystem.
-3. **Register it with an honest valuation.** `INFINITE` excludes the
-   whole subtree; `CRITICAL` and `MAJOR` put it at the end of the queue.
-4. **Shrink it.** Delete your own caches and build outputs, or register
-   them separately as `NONE` so that Janise takes them first and leaves
-   the rest alone.
-
-Some cautions:
-
-- `INFINITE` protects everything beneath the path except nested
-  registrations. Anyone who registers a path inside yours with a lower
-  value makes that part deletable.
-- Protection depends on the valuation working. A valuation that fails
-  is deleted, and the path counts as `UNKNOWN` until it is registered
-  again, even inside an `INFINITE` registration. A nested registration
-  with a fragile valuation can therefore expose data its ancestor
-  protects. Check for failure warnings.
-- Do not mark everything `INFINITE`. If Janise can free no space, the
-  disk fills up and everything on it stops working.
-- Register only what is yours or what you were asked to look after.
-
 ## Registering a path
 
 Registration needs the operator's Janise setup: you must run as the user
@@ -255,7 +684,7 @@ whose `XDG_CONFIG_HOME` and `XDG_DATA_HOME` hold Janise's configuration
 and registry, and the configuration must exist.
 
 ```sh
-janise register --path /workspace/project --valuation project.wasm \
+janise register --path /workspace/billing --valuation checkout.wasm \
     --metadata "main checkout of the billing service"
 ```
 
@@ -269,205 +698,26 @@ janise register --path /workspace/project --valuation project.wasm \
   and records nothing; the old registration, if any, stays. Success
   prints nothing.
 - The path need not exist yet. Your valuation runs on it all the same,
-  so it must cope with a missing path.
-- `janise unregister --path /workspace/project` removes a registration.
+  so it must cope with a missing path. Registering a build directory
+  before the first build is a good habit.
+- `janise unregister --path /workspace/billing` removes a registration.
   `janise list` shows them all.
-- A registration whose path Janise deletes lasts until the path has been
-  idle for `deleted_path_retention`; see Deletion notices.
+- Register only what is yours or what you were asked to look after.
 
 A warning script receives the directory and the reason as its two
 arguments. A notification script receives the deleted path and the
 reason. Both run with the root as working directory and must finish
-within `invocation_timeout`.
-
-## Writing a valuation
-
-A valuation is a WebAssembly program for WASI preview 1. Janise runs it
-with the registered path as its only argument. It can read, but not
-change, anything beneath the configured root, which appears at its own
-absolute path. Absolute symlinks are refused, and so is any path that
-leaves the root. It has no environment variables, no stdin and no
-network. It must print exactly one JSON object on stdout:
-
-```json
-{"recovery_seconds": 1200, "permanent_loss": "NONE", "text": "Rust build outputs; cargo build recreates them in about 20 minutes."}
-```
-
-or, to protect the path completely:
-
-```json
-{"permanent_loss": "INFINITE", "text": "Signed contracts; no other copy exists."}
-```
-
-Both `recovery_seconds` and `permanent_loss` are required for a finite
-valuation. `text` is optional, but write it. Janise copies it into its
-warnings and notices, and its agent reads it when deciding what to
-delete. Explain the recovery route, what is uncertain, and, for a large
-item, what takes up the space and why it is kept. Other fields are
-ignored.
-
-Everything below is a failure, after which Janise deletes the stored
-module and warns:
-
-- a crash or nonzero exit;
-- output that is not one valid JSON object;
-- more than `valuation_instruction_limit` units of work;
-- more than `valuation_memory_limit` of memory;
-- more than `output_limit` bytes of output;
-- running longer than `invocation_timeout`, even when only the machine
-  was slow.
-
-### Example: three valuations in Rust
-
-Make a small crate with one binary per valuation:
-
-```toml
-# Cargo.toml
-[package]
-name = "valuations"
-version = "0.1.0"
-edition = "2024"
-
-[profile.release]
-opt-level = "s"
-```
-
-`src/bin/keep.rs` protects a path completely:
-
-```rust
-fn main() {
-    println!(r#"{{"permanent_loss": "INFINITE", "text": "Signed contracts; no other copy exists."}}"#);
-}
-```
-
-`src/bin/cache.rs` marks build outputs as free to delete:
-
-```rust
-fn main() {
-    println!(
-        r#"{{"recovery_seconds": 1200, "permanent_loss": "NONE", "text": "Rust build outputs. cargo build recreates them in about 20 minutes. They take most of the checkout's space because three toolchains are cached."}}"#
-    );
-}
-```
-
-`src/bin/checkout.rs` inspects the path. A checkout with a remote is
-cheap to restore; one without is not:
-
-```rust
-use std::path::Path;
-
-fn main() {
-    let path = std::env::args().nth(1).expect("registered path");
-    let path = Path::new(&path);
-    if !path.exists() {
-        println!(r#"{{"recovery_seconds": 0, "permanent_loss": "NONE", "text": "Nothing is there yet."}}"#);
-        return;
-    }
-    let config = std::fs::read_to_string(path.join(".git/config")).unwrap_or_default();
-    if config.contains("[remote \"") {
-        println!(
-            r#"{{"recovery_seconds": 1800, "permanent_loss": "MINOR", "text": "Git checkout with a remote: clone again and rebuild in about 30 minutes. Uncommitted and unpushed work would be lost. target/ is registered separately as a build cache."}}"#
-        );
-    } else {
-        println!(
-            r#"{{"recovery_seconds": null, "permanent_loss": "MAJOR", "text": "Work without a remote copy; most of it could not be restored."}}"#
-        );
-    }
-}
-```
-
-Try the logic natively first, then build for WASI and register:
-
-```sh
-cargo run --bin checkout -- /workspace/project
-rustup target add wasm32-wasip1
-cargo build --release --target wasm32-wasip1
-W=target/wasm32-wasip1/release
-janise register --path /workspace/project --valuation $W/checkout.wasm
-janise register --path /workspace/project/target --valuation $W/cache.wasm
-janise register --path /workspace/contracts --valuation $W/keep.wasm
-```
-
-With these registrations, a full disk costs `target/` first, then
-unregistered items, then the checkout's other entries, and never
-`contracts/`. The native run reads the real filesystem without the
-sandbox, so a valuation that works natively can still fail under
-Janise, for example by following an absolute symlink. Registration
-catches that.
-
-### Write valuations that stay true
-
-Janise runs the valuation again before every decision, and the checkout
-above is valued entry by entry because `target/` inside it is registered
-separately. Once Janise deletes the checkout's `.git`, the same program
-finds no remote and answers `MAJOR`, and Janise may go on to delete
-`src/` as a `MAJOR` item. Values that depend on things Janise itself can
-delete are fragile. Rules of thumb:
-
-- Value the worst case. If unpushed work might exist, say `MAJOR`, or
-  check for it and say so in `text`.
-- Keep valuations fast and small: no full-tree scans, and stay well
-  inside the limits on a loaded machine.
-- Handle a missing path and unreadable files without crashing.
-- Print exactly one JSON object and nothing else on stdout.
-
-## Answering a space question
-
-Janise's agent can ask about an item that is too valuable to delete but
-occupies a lot of space. The question arrives as a warning (or through
-the registration's warning script) reading "Janise's agent asks about
-the space used by X: ...". It deletes nothing and protects nothing.
-Answer it in one of three ways:
-
-1. **Reduce the footprint**: delete caches, old outputs or duplicate
-   data yourself.
-2. **Split off the large part**: register it separately with a lower
-   value, for example `target/` as `NONE`, so Janise can take it without
-   touching the rest.
-3. **Explain the space**: if the space is needed, say why in the
-   valuation's `text`, register again and Janise's agent will read it
-   next time, for example "datasets/ holds 120 GB of raw captures that
-   cannot be re-recorded; the analysis in results/ depends on them."
-
-## Under emergency pressure
-
-At or below the emergency limit, Janise deletes in its fixed order
-immediately, without warnings and without asking its agent, until free
-space rises above the emergency limit; then it continues with light
-pressure behavior until free space is above the light limit. Nothing
-you write during an emergency will be read in time. Prevention is all
-there is: register honestly, keep copies, and act on forecasts.
-
-If you see free space fall quickly, for example because your own job is
-writing a lot, the best response is to stop writing and free your own
-space. Janise's deletions will otherwise land on whatever is cheapest,
-which is often someone else's unregistered work.
-
-## Recovery
-
-Janise deletes an item by renaming it into its bin and then removing it
-from the bin straight away. It also empties the bin at the start of
-every wake-up. In practice there is no window to get anything back from
-the bin. Look in it only if the daemon log reports that a removal from
-the bin failed:
-
-```sh
-ls -la "$(jq -r .bin ~/.config/janise/config.json)"
-```
-
-Copy what you need out of it before the next wake-up, and do not put
-anything into the bin: Janise treats all of it as disposable.
-
-To recover from a deletion, use your own copies: clone again from the
-remote, restore from backup, rebuild, or rerun the computation. The
-notice and the valuation's `text` should say how. Then decide whether
-the path needs a registration so that the next shortage takes something
-else.
+within `invocation_timeout`. A notification script replaces the default
+notice, so it is the place to deliver the reason where the owner will
+see it, such as a chat channel.
 
 ## If you are Janise's agent
 
 The operator can configure a program as `agent_script`. Janise runs it
-only under light pressure, with JSON on stdin:
+only under light pressure. Your job is to reclaim the space Janise needs
+at the lowest real cost, and to get owners to make more space cheap to
+reclaim. Janise's own order ranks by valuations and measures nothing it
+can avoid; you can look closer. You receive JSON on stdin:
 
 ```json
 {
@@ -479,10 +729,10 @@ only under light pressure, with JSON on stdin:
   },
   "candidates": [
     {
-      "path": "/workspace/project/target",
+      "path": "/workspace/billing/target",
       "directory": true,
-      "registration": "/workspace/project/target",
-      "valuation": {"recovery_seconds": 1200, "permanent_loss": "NONE", "text": "Rust build outputs..."},
+      "registration": "/workspace/billing/target",
+      "valuation": {"recovery_seconds": 1200, "permanent_loss": "NONE", "text": "Cargo build outputs of the billing service checkout..."},
       "failure": null
     },
     {
@@ -498,31 +748,39 @@ only under light pressure, with JSON on stdin:
       "registration": "/home/me/archive/photos",
       "valuation": {"recovery_seconds": null, "permanent_loss": "UNKNOWN", "text": null},
       "failure": "The valuation registered for /home/me/archive/photos failed: ..."
+    },
+    {
+      "path": "/workspace/sweep",
+      "directory": true,
+      "registration": "/workspace/sweep",
+      "valuation": {"recovery_seconds": 518400, "permanent_loss": "MAJOR", "text": "Completed sweep; summary.csv and best checkpoint are needed."},
+      "failure": null
     }
   ]
 }
 ```
 
-Candidates are listed in the order Janise found them, not ranked, and `INFINITE` items are left out. A
-`null` registration means nobody registered the item. `failure` is set
-when the item's registration has no working valuation; such an item is
-`UNKNOWN` however valuable its ancestors are. Janise's own order ignores
-the ancestors, but you need not: look at the registration's parents with
-`janise list` and the files themselves before choosing a failed item. Sizes
-and access times are not included; measure what you need yourself
-within `invocation_timeout`. Paths are exact except that `%` is written
-`%25` and bytes that are not valid UTF-8 are written `%XX`.
+Candidates are listed in the order Janise found them, not ranked, and
+`INFINITE` items are left out. A `null` registration means nobody
+registered the item. `failure` is set when the item's registration has
+no working valuation; such an item is `UNKNOWN` however valuable its
+ancestors are. Janise's own order ignores the ancestors, but you need
+not: look at the registration's parents with `janise list` and the
+files themselves before choosing a failed item. Sizes and access times
+are not included; measure what you need yourself within
+`invocation_timeout`. Paths are exact except that `%` is written `%25`
+and bytes that are not valid UTF-8 are written `%XX`.
 
 Print one JSON object:
 
 ```json
-{"delete": "/workspace/scratch"}
+{"delete": "/workspace/billing/target"}
 ```
 
 or wait until the next wake-up:
 
 ```json
-{"abstain": true, "warn": [{"path": "/workspace/datasets", "reason": "datasets/ holds 300 GB; register the raw captures you do not need as NONE or explain them in the valuation's text."}]}
+{"abstain": true, "warn": [{"path": "/workspace/sweep", "reason": "/workspace/sweep takes 310 GB, 305 GB of it in 40 files under checkpoints/, and its valuation says only the best run's checkpoint is still used. After confirming the needed checkpoint, move the unused checkpoints into unused-checkpoints/ and register that subtree as NONE, or delete only the unused checkpoints. This may free about 300 GB while preserving the best checkpoint and summary.csv."}]}
 ```
 
 - `delete` must name a current candidate; anything else counts as a
@@ -534,11 +792,58 @@ or wait until the next wake-up:
   path in a wake-up.
 - A crash, a timeout or invalid output means Janise uses its own choice.
 
-Good practice: prefer the lowest permanent loss and the shortest
-recovery unless the `text` gives a reason not to; never delete something whose `text` says
-it is in use or unique when a cheaper candidate exists; use `warn` for
-large valuable items rather than deleting them; and abstain only when
-free space is not shrinking and waiting is safe.
+Good practice:
+
+- **Know the deficit.** Janise stops once free space reaches
+  `space_limit_light`, so `space_limit_light - available` is roughly
+  what you need to free. Estimate allocated bytes of the cheapest candidates with
+  `du -sx -B1` (not `du -b`, which reports apparent size), within your
+  time limit. Shared blocks, links and filesystem behavior can make
+  actual freed bytes differ. Prefer one cheap candidate
+  that covers the deficit over a series of small deletions that each
+  disturb someone.
+- **Read the text.** It may say that an item is in use today, that a
+  cheaper part lives inside it, or that a recovery needs a person.
+  Prefer the lowest permanent loss and the shortest recovery unless the
+  text gives a reason not to.
+- **Look at `UNKNOWN` items.** An old directory of logs may be cheaper
+  than its rank suggests, and one holding unique-looking results may
+  be costlier; choose accordingly and warn the second kind.
+- **Ask specific questions.** Use `warn` for large valuable items. Say
+  what you measured, which part looks reclaimable and what the owner
+  can do. The owner's answer, a split registration or better text,
+  makes every later decision cheaper.
+- **Abstain only when waiting is safe**: free space is not shrinking and
+  is well above the emergency limit.
+
+## Limits worth knowing
+
+- `INFINITE` excludes everything beneath the path except nested
+  registrations. Anyone who registers a path inside yours with a lower
+  value makes that part deletable.
+- A valuation that fails is deleted, and the path counts as `UNKNOWN`
+  until it is registered again, even inside an `INFINITE` registration.
+  Check for failure warnings and keep valuations simple.
+- At or below the emergency limit, Janise deletes in its fixed order
+  immediately, without prospective warnings and without asking its agent, until free
+  space rises above the emergency limit; then it continues with light
+  pressure behavior. Nothing written during an emergency is read in
+  time. If your own job is filling the disk, stop writing and free your
+  own space.
+- There is no undo. Janise deletes an item by renaming it into its bin
+  and then removing it from the bin straight away, and it empties the
+  bin at the start of every wake-up. Recover from your own copies, as
+  the notice and the valuation's text describe. Look in the bin only if
+  the daemon log reports that a removal from the bin failed, copy what
+  you need out before the next wake-up, and never put anything into it:
+
+  ```sh
+  ls -la "$(jq -r .bin ~/.config/janise/config.json)"
+  ```
+
+- A valuation can be wrong. For work that matters, a copy elsewhere
+  (committed and pushed, or outside the managed filesystem) is the only
+  protection that survives every mistake.
 
 ## Troubleshooting
 
