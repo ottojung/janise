@@ -2,16 +2,11 @@ use super::{Valuation, encode};
 use std::path::Path;
 
 /// Explain an effective valuation to an item's owner.
-pub fn describe(source: Option<(&Path, &Valuation)>, failures: usize) -> String {
-    let (registration, valuation) = match source {
-        None if failures == 0 => {
-            return "No registration values it, so it has the lowest value.".into();
-        }
-        None => {
-            return "Every registered valuation in its ancestry failed, so it has the lowest value."
-                .into();
-        }
-        Some(source) => source,
+pub fn describe(source: Option<(&Path, &Valuation)>) -> String {
+    let Some((registration, valuation)) = source else {
+        return "No registered valuation applies to it, so its permanent loss is UNKNOWN \
+                and its recovery time unknown."
+            .into();
     };
     let from = format!("The valuation registered for {}", encode(registration));
     match valuation {
@@ -31,9 +26,9 @@ pub fn describe(source: Option<(&Path, &Valuation)>, failures: usize) -> String 
 }
 
 /// LOW only for no permanent loss and recovery within one hour.
-pub fn urgency(valuation: Option<&Valuation>) -> &'static str {
+pub fn urgency(valuation: &Valuation) -> &'static str {
     match valuation {
-        Some(Valuation::Finite(finite))
+        Valuation::Finite(finite)
             if finite.permanent_loss == super::Loss::None
                 && finite.recovery_seconds.is_some_and(|s| s <= 3600.0) =>
         {

@@ -1,3 +1,4 @@
+mod check;
 mod child;
 mod describe;
 mod parse;
@@ -5,23 +6,25 @@ mod parse;
 use super::config::Config;
 use super::hooks::{Invocation, run as run_process};
 use super::registry::encode;
+pub use check::interpret;
 pub use child::{EXHAUSTED_EXIT, Raw, run};
 pub use describe::{describe, urgency};
 pub use parse::parse;
 
-/// Expected residual harm after practical recovery, in ascending order.
+/// Expected residual harm after practical recovery, in ascending order:
+/// UNKNOWN is above NONE and below every known loss.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Loss {
     None,
+    Unknown,
     Minor,
     Major,
     Critical,
-    Unknown,
 }
 
 impl Loss {
     pub fn name(self) -> &'static str {
-        ["NONE", "MINOR", "MAJOR", "CRITICAL", "UNKNOWN"][self as usize]
+        ["NONE", "UNKNOWN", "MINOR", "MAJOR", "CRITICAL"][self as usize]
     }
 }
 
@@ -38,4 +41,16 @@ pub struct Finite {
 pub enum Valuation {
     Infinite { text: Option<String> },
     Finite(Finite),
+}
+
+impl Valuation {
+    /// What an item has when no registration values it.
+    pub fn unknown() -> Valuation {
+        Valuation::Finite(Finite {
+            recovery_seconds: None,
+            permanent_loss: Loss::Unknown,
+            text: None,
+            why_so_much_space: None,
+        })
+    }
 }

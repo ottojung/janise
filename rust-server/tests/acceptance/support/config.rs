@@ -1,0 +1,37 @@
+use super::Env;
+use janise::config::Config;
+use std::time::Duration;
+
+impl Env {
+    /// Limits in bytes; the bin lives inside the root.
+    pub fn config(&self, warning: u64, light: u64, emergency: u64) -> Config {
+        Config {
+            wake_up_interval: Duration::from_secs(1),
+            space_limit_warning: warning,
+            space_limit_light: light,
+            space_limit_emergency: emergency,
+            root: self.root.clone(),
+            bin: self.root.join(".bin"),
+            valuation_instruction_limit: 1_000_000,
+            valuation_memory_limit: 256_000_000,
+            output_limit: 1_000_000,
+            invocation_timeout: Duration::from_secs(5),
+            agent_script: None,
+            notification_script: None,
+        }
+    }
+
+    /// The configuration file that `janise register` runs valuations under.
+    pub fn write_config(&self) {
+        std::fs::create_dir_all(&self.paths.config).unwrap();
+        let config = format!(
+            "wake_up_interval = \"5 minutes\"\nspace_limit_warning = \"3KB\"\n\
+             space_limit_light = \"2KB\"\nspace_limit_emergency = \"1KB\"\nroot = \"{0}\"\n\
+             bin = \"{0}/.bin\"\nvaluation_instruction_limit = 1000000\n\
+             valuation_memory_limit = \"64MB\"\noutput_limit = \"1MB\"\n\
+             invocation_timeout = \"5 seconds\"\n",
+            self.root.display()
+        );
+        std::fs::write(self.paths.config_file(), config).unwrap();
+    }
+}

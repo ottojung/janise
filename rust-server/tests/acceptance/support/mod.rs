@@ -1,5 +1,7 @@
+mod config;
 mod env;
 mod log;
+mod registration;
 mod scripts;
 mod temp;
 mod usage;

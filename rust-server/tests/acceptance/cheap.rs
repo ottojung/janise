@@ -14,24 +14,19 @@ fn nothing_is_measured_above_the_warning_limit() {
 }
 
 #[test]
-fn a_known_lowest_candidate_needs_no_unrelated_valuation() {
+fn a_negligible_candidate_needs_no_later_valuation() {
     let env = Env::new();
-    for name in ["a", "u", "v"] {
+    for name in ["a", "b", "c", "u"] {
         env.file(name, 10);
     }
-    env.register("a", &wasm::value("NONE", "0"), &[]);
-    env.register("v", &wasm::value("NONE", "0"), &[]);
+    env.register("a", &wasm::value("MAJOR", "0"), &[]);
+    env.register("b", &wasm::value("NONE", "0"), &[]);
+    env.register("c", &wasm::value("NONE", "0"), &[]);
     let world = Fake::new(&env, 1505);
-    env.wake(&world, &env.config(3000, 1485, 1000));
-    assert_eq!(world.counts(), [0, 0, 0]);
-    assert!(env.at("a").exists() && !env.at("u").exists() && env.at("v").exists());
-    env.file("b", 10);
-    env.register("b", &wasm::broken(), &[]);
-    env.register("a", &wasm::broken(), &[]);
-    let world = Fake::new(&env, 1505);
-    env.wake(&world, &env.config(3000, 1485, 1000));
-    assert_eq!(world.valuations.get(), 1);
-    assert!(!env.at("a").exists() && env.at("b").exists());
+    env.wake(&world, &env.config(3000, 1475, 1000));
+    assert_eq!(world.counts(), [2, 0, 0]);
+    assert!(!env.at("b").exists());
+    assert!(["a", "c", "u"].iter().all(|name| env.at(name).exists()));
 }
 
 #[test]

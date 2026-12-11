@@ -8,7 +8,7 @@ impl Session<'_> {
         let script = first.and_then(|&i| self.items[i].notify_script());
         hooks::notify(path, candidate.directory, script.as_deref(), reason, config);
         if let Some(global) = &config.notification_script {
-            let urgency = valuation::urgency(effective.source.as_ref().map(|(_, v)| v));
+            let urgency = valuation::urgency(&effective.valuation());
             hooks::global(global, urgency, path, reason, config);
         }
     }

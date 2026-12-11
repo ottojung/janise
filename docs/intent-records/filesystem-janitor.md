@@ -19,8 +19,8 @@ Paths and their valuations are registered through the Janise CLI,
 not by manually editing the registration file. Items can have optional
 notification and warning scripts and metadata. Valuations supply
 machine-readable hard estimates and are encouraged to supply explanatory
-text. Absence of any applicable registration has the lowest semantic
-value, including for system paths. Registrations are retained after
+text. Absence of any applicable registration means exactly a permanent
+loss of UNKNOWN, including for system paths. Registrations are retained after
 deletion and may name nonexistent paths.
 
 $id-7130090656175662
@@ -45,7 +45,7 @@ the path takes the valuation of the next registered ancestor, so a
 failing nested registration can gain protection from its ancestor.
 Registering a path may also lower its value below the inherited one.
 Only when no registration in the ancestry yields a valuation does the
-path have the lowest semantic value.
+path count as unregistered, with a permanent loss of UNKNOWN.
 
 $id-3071649825637084
 title: Optional agent under light pressure
@@ -148,13 +148,12 @@ kind: requirement
 Valuations are bounded by metered computational work (interpreter fuel,
 approximately executed instructions), not by wall-clock time, so that
 slowness under load does not count against them. The limit is
-configurable. A valuation that exceeds it must be terminated and its
-stored copy deleted. Execute the item's warning script or default warning
-notice with a message explaining what happened. Treat the resulting
-failed valuation identically to absence of registration. A valuation
-that blocks without exhausting its fuel is stopped by a wall-clock
-backstop; that counts as an ordinary failure, without deleting the
-valuation.
+configurable. A valuation that exceeds it must be terminated. A
+valuation that blocks without exhausting its fuel is stopped by a
+wall-clock backstop. Both are failures, and every failed valuation has
+its stored copy deleted, which leaves that registration without a
+valuation. Execute the item's warning script or default warning notice
+with a message explaining what happened.
 
 $id-2777555455886857
 title: Bounded valuation memory and output
@@ -165,9 +164,8 @@ kind: requirement
 Each valuation's memory, including the native process that runs it, and
 its output are bounded by configurable limits, and Janise never captures
 unbounded output from a valuation or the agent. Exceeding the memory or
-output limit is an ordinary failure: the stored module is kept and the
-valuation falls through to its ancestors. Resource failures are never
-treated as fuel exhaustion.
+output limit is a failure like any other, so the stored module is
+deleted. Resource failures are never reported as fuel exhaustion.
 
 $id-9408020836093692
 title: Space negotiation through the agent
@@ -286,3 +284,15 @@ agent's input and answer, listings and diagnostics), one simple reversible
 encoding keeps readable Unicode as it is and escapes the escape character
 and every byte that is not valid UTF-8. Paths the agent names decode to
 exact candidate paths and pass the same candidate checks as any other.
+
+$id-4805065812257921
+title: Unknown loss and missing registrations
+date: 2026/12/11
+source: @ottojung
+kind: requirement
+
+A permanent loss of UNKNOWN is ordered above NONE and below every other
+permanent loss. A missing registration means exactly a permanent loss
+of UNKNOWN. A valuation that failed is deleted, so its path is valued
+as if that registration were missing: by the nearest valued ancestor,
+or as UNKNOWN through this rule when there is none.

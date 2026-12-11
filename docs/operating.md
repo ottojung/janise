@@ -4,8 +4,9 @@ This guide covers installing Janise, configuring it, writing valuations,
 registering paths and running the daemon. The [design](design.md) is the
 reference for the exact behavior.
 
-Janise deletes data. Until a path is registered with a valuation, it has
-the lowest value and is the first to go. Register what you need to keep,
+Janise deletes data. Until a path is registered with a valuation, its
+permanent loss counts as `UNKNOWN`, which goes before anything valued
+`MINOR` or worse. Register what you need to keep,
 including Janise's own files and hooks, or keep them outside the managed
 filesystem.
 
@@ -77,14 +78,14 @@ JSON object on stdout:
 {"recovery_seconds": 1200, "permanent_loss": "NONE", "text": "Rebuildable with cargo build.", "why_so_much_space": "target/ holds build outputs."}
 ```
 
-`permanent_loss` is one of `NONE`, `MINOR`, `MAJOR`, `CRITICAL` and
-`UNKNOWN`; `recovery_seconds` is a nonnegative number or `null` when no
+`permanent_loss` is one of `NONE`, `UNKNOWN`, `MINOR`, `MAJOR` and
+`CRITICAL`, in the order Janise deletes them; `recovery_seconds` is a nonnegative number or `null` when no
 estimate is possible. `{"permanent_loss": "INFINITE"}` protects
 everything the registration governs unless a nested registration says
-otherwise. A valuation that fails in any way takes the valuation of its
-nearest registered ancestor. One that exceeds
-`valuation_instruction_limit` loses its stored module and its owner gets
-a warning; exceeding the memory, output or time limit keeps the module.
+otherwise. A valuation that fails in any way, including by exceeding
+the instruction, memory, output or time limit, loses its stored module
+and its owner gets a warning. Its path then takes the valuation of its
+nearest valued ancestor, or `UNKNOWN` if there is none.
 
 A Rust valuation can use the standard library to inspect the filesystem:
 

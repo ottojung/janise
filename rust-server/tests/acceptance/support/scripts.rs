@@ -32,18 +32,6 @@ impl Env {
         path
     }
 
-    /// Register `relative` with a valuation module and extra CLI options.
-    pub fn register(&self, relative: &str, module: &[u8], extra: &[&str]) -> PathBuf {
-        let original = self.temp.path().join(relative.replace('/', "_") + ".wasm");
-        std::fs::write(&original, module).unwrap();
-        let path = self.at(relative);
-        let (path, module) = (path.to_str().unwrap(), original.to_str().unwrap());
-        let args = [&["register", "--path", path, "--valuation", module], extra].concat();
-        let output = self.janise(&args);
-        assert!(output.status.success(), "{output:?}");
-        original
-    }
-
     /// A path under the root whose name is raw bytes.
     pub fn raw(&self, name: &[u8]) -> PathBuf {
         self.root.join(OsStr::from_bytes(name))

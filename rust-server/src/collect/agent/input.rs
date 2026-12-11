@@ -22,7 +22,7 @@ pub fn input(
                 "path": encode(&candidates[*index].path),
                 "directory": candidates[*index].directory,
                 "registration": effective.source.as_ref().map(|(i, _)| encode(&items[*i].path)),
-                "valuation": effective.source.as_ref().map(|(_, v)| valuation(v)),
+                "valuation": valuation(&effective.valuation()),
                 "failures": failures,
             })
         })

@@ -26,7 +26,7 @@ fn infinitely_valued_candidates_survive_emergency_collection() {
     assert_eq!(env.deleted(), ["gone"]);
     assert!(env.at("keep/data").exists());
     let notice = std::fs::read_to_string(env.at("gone").join(NOTICE_FILE)).unwrap();
-    assert!(notice.contains("No registration values it"));
+    assert!(notice.contains("No registered valuation applies to it"));
 }
 
 #[test]
@@ -48,7 +48,7 @@ fn default_warnings_keep_every_reason() {
     let env = Env::new();
     env.file("dir/data", 1);
     let reasons = ["first reason", "second reason"];
-    reasons.map(|reason| warn(&env.at("dir"), None, reason, &env.config(3, 2, 1)));
+    let _ = reasons.map(|reason| warn(&env.at("dir"), None, reason, &env.config(3, 2, 1)));
     let text = reasons.map(|reason| format!("# Janise warning\n\n{reason}\n"));
     assert_eq!(env.warnings("dir"), text);
 }

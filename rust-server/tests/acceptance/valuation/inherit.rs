@@ -17,20 +17,32 @@ fn nested_registrations_override_ancestors_at_any_depth() {
 }
 
 #[test]
-fn failed_valuations_fall_through_to_the_nearest_valued_ancestor() {
+fn failed_valuations_are_deleted_and_fall_through_to_the_nearest_valued_ancestor() {
     let env = Env::new();
     for file in ["p/q/f", "m/n/f", "u/f", "z"] {
         env.file(file, 10);
     }
     env.register("p", &wasm::infinite(), &[]);
-    env.register("p/q", &wasm::broken(), &[]);
+    env.register_failing("p/q", &wasm::broken());
     env.register("m", &wasm::value("MINOR", "60"), &[]);
-    env.register("m/n", &wasm::prints("not json"), &[]);
-    env.register("u", &wasm::spin(), &[]);
+    env.register_failing("m/n", &wasm::prints("not json"));
+    env.register_failing("u", &wasm::spin());
     let mut config = env.config(3000, 2000, 1000);
     config.valuation_instruction_limit = 10_000;
     env.logging(&mut config);
     env.wake(&Fake::new(&env, 0), &config);
-    assert_eq!(env.deleted(), ["z", "u", "m/n"]);
-    assert!(env.at("p/q/f").exists());
+    let mut deleted = env.deleted();
+    let last = deleted.pop();
+    deleted.sort();
+    assert_eq!(
+        (deleted, last),
+        (vec!["u".into(), "z".into()], Some("m/n".into()))
+    );
+    assert!(env.at("p/q/f").exists() && env.warnings("p/q").len() == 1);
+    let items = janise::registry::read(&env.paths.registry()).unwrap();
+    let missing = items.iter().filter(|i| !i.valuation_module().exists());
+    let missing: Vec<_> = missing
+        .map(|i| i.path.strip_prefix(&env.root).unwrap())
+        .collect();
+    assert_eq!(missing, ["m/n", "p/q", "u"].map(std::path::Path::new));
 }

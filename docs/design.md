@@ -77,8 +77,8 @@ fresh store directory owned by that registration, as `valuation.wasm`,
 when their contents are identical. Replacing or unregistering a record
 removes its store directory. Janise runs and deletes only these copies;
 the operator's originals are never touched. To change a valuation or
-hook, register the path again. A missing `valuation.wasm` is a failed
-valuation.
+hook, register the path again. A registration whose stored
+`valuation.wasm` is missing has no valuation.
 
 Use `$XDG_CONFIG_HOME/janise/config.toml` (default `~/.config`) and
 `$XDG_DATA_HOME/janise/registry.toml` (default `~/.local/share`), with
@@ -103,10 +103,11 @@ registration affect the very next deletion.
 Registrations may be nested, including at the configured root.
 An item's effective registration is its nearest registered ancestor,
 including the item itself. Its valuation is that of the nearest
-registration in this ancestry whose valuation succeeds: a failed
-valuation falls through to the next registered ancestor. Only when no
-registration in the ancestry yields a valuation does the item have the
-lowest value. Thus a nested registration can lower an inherited value,
+registration in this ancestry that has a valuation and whose valuation
+succeeds: a failed valuation falls through to the next registered
+ancestor. Only when no registration in the ancestry yields a valuation
+does the item count as unregistered. A missing registration means
+exactly `permanent_loss` UNKNOWN with a null `recovery_seconds`. Thus a nested registration can lower an inherited value,
 and its failure can raise it back to the ancestor's value, including
 infinity.
 
@@ -233,7 +234,7 @@ remain lost even after practical recovery?
   or functionality is lost; CRITICAL means severe lasting consequences;
   UNKNOWN means the consequences cannot be reasonably assessed.
   These are ordered categories, not numerical damage units or deletion
-  vetoes. Loss of irrelevant bytes is not permanent loss in this sense.
+  vetoes. UNKNOWN is above NONE and below MINOR, MAJOR and CRITICAL. Loss of irrelevant bytes is not permanent loss in this sense.
 - To express infinite value, return the JSON object `{"permanent_loss":
   "INFINITE"}` with optional `text` and no recovery estimate. This
   explicitly excludes the governed candidates from deletion in both
@@ -265,15 +266,18 @@ entries and respect filesystem and registration boundaries.
 
 A valuation must complete within `valuation_instruction_limit` units of
 fuel. Time spent waiting on the filesystem consumes no fuel, so load
-does not count against a valuation. When the
-limit is exhausted, stop the valuation, delete its stored
-`valuation.wasm`, and execute the affected item's warning hook (or
-default warning notice) explaining the limit and its consequence. Do
+does not count against a valuation's fuel. When the limit is exhausted,
+stop the valuation; it has failed.
+
+Whenever a stored valuation fails, for any reason, delete its stored
+`valuation.wasm` and execute the affected item's warning hook (or
+default warning notice) explaining the failure and its consequence. Do
 not immediately delete the registered item solely because of this.
-Keep the registration and its hooks; the missing module now counts as
-a failed valuation, which falls through to the ancestors. If deletion
-of the module fails, report that outcome in the warning and still treat
-the valuation as failed.
+Keep the registration and its hooks; it no longer has a valuation, so
+its items take the valuation of the nearest valued ancestor, or UNKNOWN
+permanent loss when there is none. If deletion of the module fails,
+report that outcome in the warning and still treat the valuation as
+failed.
 
 A valuation blocked in a host call consumes no fuel. The
 `invocation_timeout` wall-clock backstop stops it. Each valuation runs in
@@ -283,30 +287,26 @@ blocking host call. The child limits its own address space to
 and module compilation are all bounded; host reads never allocate more
 than the module's memory. Printing more than `output_limit` bytes traps
 the module, and the parent never captures more than that. Exceeding the
-memory or output limit, or the backstop, is an ordinary failure: it keeps
-the stored module and falls through like any other failure. Only fuel
-exhaustion deletes the module.
+memory or output limit, or the backstop, is a failure like any other: it
+deletes the stored module, even when the backstop fired only because
+the machine was slow.
 
-Exclude infinitely valued candidates first. Items without a successful
-valuation anywhere in their ancestry form the default-lowest group, which
-always comes first. Then come finite items by their effective valuation's
-ascending permanent loss (NONE, MINOR, MAJOR, CRITICAL, UNKNOWN),
-ascending recovery seconds (null after finite values), older access
-time, larger size, then path. Missing module, trap, nonzero exit,
-malformed output, exhausted fuel, the memory and output limits and the
-wall-clock backstop are all failures and fall through identically.
+Exclude infinitely valued candidates first. Order the rest by their
+effective valuation's ascending permanent loss (NONE, UNKNOWN, MINOR,
+MAJOR, CRITICAL), ascending recovery seconds (null after finite values),
+older access time, larger size, then path. An unregistered item takes
+UNKNOWN with null recovery seconds. Trap, nonzero exit, malformed
+output, exhausted fuel, the memory and output limits and the wall-clock
+backstop are all failures; each deletes the stored module and falls
+through identically.
 
-Efficiency takes precedence over a single global path order within the
-default-lowest group. An unregistered candidate is known to be
-default-lowest without running anything, so if one exists, the first by
-path is selected and no valuation runs. Otherwise candidates are valued in
-path order, and the first one found to be default-lowest (every valuation
-in its ancestry failed) is selected at once, without valuing the rest. A
-registered item whose valuations would all fail may therefore sort before
-the selected item by path and still survive this round. Successfully valued
-items with NONE permanent loss and zero recovery seconds rank above the
-default-lowest group and are selected among themselves by path alone. Do
-not inspect access times or calculate subtree sizes for either group.
+NONE permanent loss with zero recovery seconds is the lowest possible
+rank, and items with it are ordered by path alone. Efficiency takes
+precedence over a single global path order among them: candidates are
+ranked in path order, unregistered ones without running anything, and
+the first one found with this rank is selected at once, without valuing
+the rest. Do not inspect access times or calculate subtree sizes for
+it.
 
 For remaining items, consult access times only if the valuation alone
 does not distinguish the best candidates, and calculate sizes only if
@@ -326,11 +326,9 @@ warning-only band. The instruction-limit policy still applies to stored
 valuation modules. Below the light limit, repeat:
 
 1. Discover current candidates and evaluate only as far as necessary
-   to make the next decision. In deterministic mode, an eligible
-   candidate without an applicable registration suffices without
-   running unrelated valuations. If no such candidate exists, obtain
-   fresh valuations in path order, stopping at the first default-lowest
-   candidate.
+   to make the next decision. In deterministic mode, obtain fresh
+   valuations in path order, stopping at the first candidate with NONE
+   permanent loss and zero recovery seconds.
    When consulting the agent, supply fresh valuations for its candidates
    without eagerly measuring sizes or access times.
 2. If there are no eligible candidates, stop this wake-up.
@@ -370,7 +368,9 @@ does not maintain a persistent inventory or dependency graph.
 
 The agent receives JSON on stdin with pressure, candidate paths,
 effective valuations (including `text` and `why_so_much_space`), the
-registration each valuation came from, and valuation failures. It
+registration each valuation came from (null for an unregistered item,
+whose valuation is UNKNOWN permanent loss with null recovery seconds),
+and valuation failures. It
 contains no sizes or access times, even ones Janise already measured
 for its own ordering; the agent measures whatever it needs itself
 within its time limit.
@@ -442,10 +442,10 @@ a directory, even if the agent abstains. Warnings about files (fuel
 exhaustion and agent negotiation) still go to their containing
 directory. Warn a selected directory before light-pressure
 deletion, without a mandatory grace period. Emergency deletion proceeds
-without a prospective warning. A valuation that exhausts its
-instructions also triggers the item's warning hook, with a reason
-explaining the instruction limit, the module removal outcome, and that
-the item now takes its ancestors' valuation. Agent negotiation warnings
+without a prospective warning. A failed valuation also triggers the
+item's warning hook, with a reason explaining the failure (for fuel,
+the instruction limit), the module removal outcome, and that the item
+now takes its nearest valued ancestor's valuation, or UNKNOWN. Agent negotiation warnings
 are described under Agent interface.
 
 Run the custom warning script with the directory path and reason.
@@ -467,7 +467,7 @@ Judge by the effective valuation, including one inherited through a
 failed valuation. Use LOW when permanent loss is NONE and recovery is
 estimated to take at most 3600 seconds (one hour); use HIGH for longer
 or unknown recovery cost or positive or unknown permanent loss
-(including items with no successful valuation in their ancestry). Low valuation priority
+(including unregistered items, which are UNKNOWN). Low valuation priority
 does not establish that an item is safe to delete. Hook failures do
 not undo successful deletions or interrupt collection; report them as
 failures.
@@ -479,14 +479,15 @@ Acceptance tests must establish that:
 
 - Nested inheritance works at arbitrary depth, including overrides of infinity.
 - A failed valuation falls through to the nearest ancestor with a valuation, including an infinite one.
-- Exhausting fuel deletes only that registration's stored module; the memory and output limits and the backstop are ordinary failures that delete nothing.
+- Every valuation failure, including exhausted fuel, the memory and output limits and the backstop, deletes only that registration's stored module.
+- An unregistered item ranks as UNKNOWN permanent loss: above NONE and below MINOR, MAJOR and CRITICAL.
 - Registered scripts run from private store copies; originals are never run or deleted.
 - A valuation, including one compiled from ordinary source, reads beneath the root but cannot modify the filesystem or reach outside the root, including through symlinks.
 - Infinitely valued candidates cannot be deleted in either mode.
 - Collection stops when the applicable threshold is satisfied.
 - Warning-only mode does not remove candidates.
 - Agent failure cannot prevent emergency collection; the agent is not invoked there.
-- Cheap decisions skip unnecessary discovery, valuations, atime and size measurements; a known default-lowest candidate is selected without unrelated valuations.
+- Cheap decisions skip unnecessary discovery, valuations, atime and size measurements; a candidate with NONE loss and zero recovery is selected without valuing later candidates.
 - Paths that are not valid UTF-8 survive the registry, listings and the agent exchange exactly and stay distinct.
 - Failed deletions and hooks do not prevent progress on other candidates; timeout behavior follows the specified contract.
 - A completed registration change is observed before the next deletion.

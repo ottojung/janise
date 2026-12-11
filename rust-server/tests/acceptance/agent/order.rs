@@ -1,5 +1,4 @@
 use super::{Fake, JANISE, delete, light, wasm};
-use janise::hooks::WARNING_PREFIX;
 
 #[test]
 fn emergency_collection_does_not_consult_the_agent() {
@@ -43,8 +42,6 @@ fn an_agent_warning_reaches_each_path_once_per_wake_up() {
     let agent = format!("cat >/dev/null; echo '{answer}'");
     config.agent_script = Some(env.script("insistent", &agent));
     env.wake(&Fake::new(&env, 900), &config);
-    let deleted = env.deleted();
-    assert_eq!(deleted.len(), 2);
-    assert!(deleted[0] == "c" && deleted[1].starts_with(WARNING_PREFIX));
-    assert!(env.at("a").exists() && env.at("b").exists());
+    assert_eq!(env.deleted(), ["c", "a"]);
+    assert!(env.at("b").exists() && env.warnings("").len() == 1);
 }

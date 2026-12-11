@@ -1,8 +1,9 @@
-use super::{Raw, Session, Valuation, encode, exhaust, valuation};
+use super::{Session, Valuation, encode, failure, valuation};
 
 impl Session<'_> {
-    /// Evaluate a registration once per iteration; later calls reuse the result.
-    pub(super) fn outcome(&mut self, index: usize) -> Result<Valuation, String> {
+    /// Evaluate a registration once per iteration; later calls reuse the
+    /// result. A missing module is no valuation; a failure deletes the module.
+    pub(super) fn outcome(&mut self, index: usize) -> Result<Option<Valuation>, String> {
         if let Some(outcome) = self.outcomes.get(&index) {
             return outcome.clone();
         }
@@ -10,12 +11,10 @@ impl Session<'_> {
         let module = item.valuation_module();
         let config = self.config;
         let outcome = match module.exists() {
-            false => Err(format!("{} is missing", module.display())),
-            true => match self.world.valuate(&module, &item.path, config) {
-                Raw::Output(output) => valuation::parse(&output),
-                Raw::Failed(reason) => Err(reason),
-                Raw::Exhausted => Err(exhaust::exhausted(item, config)),
-            },
+            false => Ok(None),
+            true => valuation::interpret(self.world.valuate(&module, &item.path, config), config)
+                .map(Some)
+                .map_err(|why| failure::failed(item, config, &why)),
         };
         if let Err(reason) = &outcome {
             let path = encode(&item.path);

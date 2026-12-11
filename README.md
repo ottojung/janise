@@ -7,8 +7,8 @@ selected filesystem items under pressure. An optional agent can advise the
 light-pressure collector and negotiate oversized items with their owners;
 emergency collection does not invoke that agent. Nested path registrations
 inherit from the most specific ancestor whose valuation succeeds. Items without
-any successful valuation in their ancestry have the lowest semantic value;
-infinite valuations exclude deletion.
+any valuation in their ancestry have UNKNOWN permanent loss, which ranks above
+NONE and below every known loss; infinite valuations exclude deletion.
 
 **Status:** alpha. The daemon, the registration CLI, read-only, root-confined
 WebAssembly valuations with fuel, memory and output limits, warning and notification hooks,

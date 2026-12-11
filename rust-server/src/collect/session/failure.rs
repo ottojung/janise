@@ -1,17 +1,17 @@
 use super::{Config, Item, encode, hooks};
 
-/// Delete the exhausted module and warn at the registered path itself.
-pub fn exhausted(item: &Item, config: &Config) -> String {
+/// Delete a failed valuation's stored module and warn at the registered
+/// path itself; the registration keeps its hooks but no longer values.
+pub fn failed(item: &Item, config: &Config, why: &str) -> String {
     let removal = match std::fs::remove_file(item.valuation_module()) {
         Ok(()) => "Janise deleted its stored module".to_string(),
         Err(e) => format!("deleting its stored module failed: {e}"),
     };
     let reason = format!(
-        "The valuation registered for {} exceeded its limit of {} units of \
-         metered WebAssembly work, so {removal}. Until the path is registered \
-         again, it takes the valuation of its registered ancestors.",
+        "The valuation registered for {} failed: {why}. So {removal}. Until \
+         the path is registered again, it takes the valuation of its nearest \
+         valued registered ancestor, or UNKNOWN permanent loss if there is none.",
         encode(&item.path),
-        config.valuation_instruction_limit
     );
     let directory = match item.path.is_file() {
         true => item.path.parent().unwrap_or(&config.root),
