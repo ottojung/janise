@@ -6,7 +6,7 @@ Usage:
                   [--warning-script SCRIPT] [--metadata TEXT]
   janise unregister --path PATH
   janise list
-  janise run
+  janise run [--dry]
   janise --version | --help";
 
 pub fn print(text: &str) -> Result<(), String> {

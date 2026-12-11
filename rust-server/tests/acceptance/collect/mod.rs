@@ -1,6 +1,7 @@
 use super::support::{Env, Fake, wasm};
 use janise::hooks::NOTICE_FILE;
 
+mod dry;
 mod incomplete;
 mod retention;
 mod warnings;

@@ -1,10 +1,10 @@
-use super::{Candidate, Config, HashSet, Item, Session, World, discover, encode, select};
+use super::{Candidate, Config, Dry, HashSet, Item, Session, World, discover, encode, select};
 use std::path::PathBuf;
 
 /// Warning-only band: warn the predicted next victim, if it is a directory,
 /// without deleting.
-pub fn predict(world: &dyn World, config: &Config, items: &[Item]) {
-    let mut session = Session::new(world, config, items);
+pub fn predict(world: &dyn World, config: &Config, items: &[Item], dry: Option<&Dry>) {
+    let mut session = Session::new(world, config, items, dry);
     let candidates = discover(&config.root, &config.bin, items, &HashSet::new());
     let first = select::first(&mut session, &candidates);
     if let Some(index) = first.filter(|&i| candidates[i].directory) {
