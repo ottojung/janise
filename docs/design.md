@@ -492,7 +492,10 @@ Otherwise write the reason, headed by the current UTC date and time
 64-bit FNV-1a hash of the reason. Distinct warnings accumulate across
 wake-ups. A warning whose reason matches an existing file's is a
 duplicate: Janise leaves that file, with its original date, and writes
-nothing. The date is not part of the comparison. Janise does not
+nothing. The date is not part of the comparison. If writing a new
+warning file fails, Janise removes the file it created, so a later
+warning with the same reason is written in full; a failure to remove it
+is reported with the write error. Janise does not
 validate the target, or clean up or list earlier warnings. Prospective
 warnings state the warning and light limits, which stay the same between
 wake-ups, so a repeated forecast for the same item is a duplicate.

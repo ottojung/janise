@@ -1,5 +1,5 @@
-use super::{Config, Invocation, date, run_ok};
-use std::io::{ErrorKind, Write};
+use super::{Config, Invocation, create_once, date, run_ok};
+use std::io::Write;
 use std::path::Path;
 
 /// Default warnings are `JANISE_WARNING-<16 hex digits>.md`, named by a
@@ -29,11 +29,8 @@ pub fn warn(directory: &Path, script: Option<&Path>, reason: &str, config: &Conf
 fn write_warning(directory: &Path, reason: &str) -> Result<(), String> {
     let file = directory.join(format!("{WARNING_PREFIX}{:016x}.md", fnv(reason)));
     let text = format!("# Janise warning\n\nDate: {}\n\n{reason}\n", date::now());
-    let created = std::fs::File::create_new(&file).and_then(|mut f| f.write_all(text.as_bytes()));
-    match created {
-        Err(e) if e.kind() == ErrorKind::AlreadyExists => Ok(()),
-        created => created.map_err(|e| format!("cannot write {}: {e}", file.display())),
-    }
+    create_once(&file, |f| f.write_all(text.as_bytes()))
+        .map_err(|e| format!("cannot write {}: {e}", file.display()))
 }
 
 /// 64-bit FNV-1a, stable across builds so duplicates stay recognizable.

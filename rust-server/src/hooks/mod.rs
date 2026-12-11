@@ -1,4 +1,5 @@
 mod agent;
+mod create;
 mod date;
 mod notice;
 mod run;
@@ -8,6 +9,7 @@ mod warn;
 use super::config::Config;
 use super::registry::decode;
 pub use agent::{Answer, Choice, consult};
+pub use create::create_once;
 pub use date::utc;
 pub use notice::{NOTICE_FILE, global, notify, only_notice};
 pub use run::{Invocation, run};
