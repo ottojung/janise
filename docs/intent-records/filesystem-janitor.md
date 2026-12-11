@@ -98,6 +98,16 @@ and deleted. Execute the item's warning script or default warning notice
 with a message explaining what happened. Treat the resulting failed
 valuation identically to absence of registration.
 
+$id-6628401066299622
+title: Self-damage is an accepted risk
+date: 2026/12/10
+source: @ottojung
+kind: requirement
+
+Deleting files that Janise, its hooks or valuations depend on is an
+accepted risk. Janise adds no protection for its dependencies beyond
+ordinary registrations.
+
 $id-3187046295810362
 title: Avoid unnecessary work during collection
 date: 2026/12/10
