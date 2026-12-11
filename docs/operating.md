@@ -104,6 +104,15 @@ the instruction, memory, output or time limit, loses its stored module
 and its owner gets a warning. Its path then counts as `UNKNOWN`, whatever its
 ancestors' valuations, until it is registered again.
 
+To propose just one descendant, output a relative `subpath` along with
+the recovery time and loss rating for that descendant. For example,
+`{"subpath":"cache/obsolete","recovery_seconds":20,"permanent_loss":"NONE"}`
+proposes only `cache/obsolete`. Omit `subpath` or use `"."` to propose the
+whole item. An invalid proposal rates the normal parent region as
+`UNKNOWN`; normal mount, registration, bin, and symlink boundaries still
+apply. Janise asks the valuation again after a live deletion if more
+space is needed.
+
 A Rust valuation can use the standard library to inspect the filesystem:
 
 ```rust

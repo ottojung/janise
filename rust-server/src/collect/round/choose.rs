@@ -8,7 +8,7 @@ use std::path::PathBuf;
 /// the agent abstained or pressure eased.
 pub fn choose(
     session: &mut Session,
-    candidates: &[Candidate],
+    candidates: &mut [Candidate],
     first: usize,
     available: u64,
     pool: &Pool,

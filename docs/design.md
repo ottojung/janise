@@ -279,7 +279,21 @@ Read one JSON object from stdout:
 }
 ```
 
-The valuation answers a counterfactual: if this item were deleted now,
+A finite result can add `"subpath":"cache/obsolete"` to propose one
+descendant relative to the path Janise passed to the module. Omit
+`subpath` or use `"."` to propose the whole item, subject to the usual
+boundaries. An explicit relative proposal narrows the eligible discovery
+region; it never makes a larger region eligible.
+Only ordinary path segments are allowed, using the path encoding below
+for non-UTF-8 bytes and literal percent signs. An absolute path, an
+empty segment, a dot or parent segment inside a path, a symlink ancestor,
+or a proposal crossing a mount, another registration, or a bin is
+invalid. The ordinary parent region then ranks as UNKNOWN.
+A proposed entry that is no longer present or was already cleared is
+not selected. A live pass reevaluates after a successful deletion; a
+dry preview does not remove entries and will not repeat a proposal.
+
+The valuation answers a counterfactual: if this proposed item were deleted now,
 given everything else currently available, what would it cost to restore
 its useful information or functionality, and what useful value would
 remain lost even after practical recovery?

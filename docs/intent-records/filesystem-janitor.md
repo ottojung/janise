@@ -464,3 +464,16 @@ kind: requirement
 `janise run` performs one wake-up and exits. `--daemon` repeats wake-ups
 at the configured interval. `--dry` is independent of `--daemon` and
 previews each wake-up without making changes.
+
+$id-2156924630390397
+title: Valuations can propose one relative deletion target
+date: 2026/12/11
+source: @ottojung
+kind: requirement
+
+A finite valuation may provide one `subpath` relative to its input path.
+Omitting it or returning "." proposes the whole item subject to existing
+boundaries. Its recovery time and permanent loss describe only the
+proposed target. An invalid proposal is UNKNOWN for the ordinary parent
+region and does not remove any protections. Janise reevaluates after
+each live deletion, with no special cases for particular paths.

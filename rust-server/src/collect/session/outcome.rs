@@ -17,6 +17,7 @@ impl Session<'_> {
         let outcome = match stored {
             false => Err(DELETED.to_string()),
             true => valuation::interpret(self.world.valuate(&module, &item.path, config), config)
+                .map(|value| self.guard(index, value))
                 .map_err(|why| failure::failed(item, config, &why, self.dry)),
         };
         if let (true, Err(reason)) = (stored, &outcome) {
