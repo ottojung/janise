@@ -7,11 +7,10 @@ mod fs;
 mod io;
 mod mem;
 mod proc;
+mod root;
 mod state;
 
 use state::{Handle, State};
-use std::fs::File;
-use std::os::unix::fs::OpenOptionsExt;
 use std::path::Path;
 use wasmi::{Config, Engine, Store, TrapCode};
 
@@ -24,16 +23,17 @@ pub enum Exit {
     Error(String),
 }
 
-/// Run `module` with `arg` as its sole argument and `root` preopened
+/// Run `module` with its path and pressure arguments and `root` preopened
 /// read-only, with `fuel` units of metered work. Printing more than
 /// `output` bytes on stdout is an error. Returns its stdout.
-pub fn run(module: &[u8], arg: &[u8], root: &Path, fuel: u64, output: u64) -> (Exit, Vec<u8>) {
-    let mut options = File::options();
-    let dir = match options
-        .read(true)
-        .custom_flags(libc::O_DIRECTORY)
-        .open(root)
-    {
+pub fn run(
+    module: &[u8],
+    args: [&[u8]; 2],
+    root: &Path,
+    fuel: u64,
+    output: u64,
+) -> (Exit, Vec<u8>) {
+    let dir = match root::open(root) {
         Ok(dir) => dir,
         Err(e) => {
             return (
@@ -45,7 +45,7 @@ pub fn run(module: &[u8], arg: &[u8], root: &Path, fuel: u64, output: u64) -> (E
     let mut config = Config::default();
     config.consume_fuel(true);
     let engine = Engine::new(&config);
-    let args = vec![b"valuation".to_vec(), arg.to_vec()];
+    let args = vec![b"valuation".to_vec(), args[0].to_vec(), args[1].to_vec()];
     let mut store = Store::new(&engine, State::new(args, root.to_path_buf(), dir, output));
     let exit = match engine::execute(&engine, &mut store, module, fuel) {
         Ok(()) => Exit::Code(0),

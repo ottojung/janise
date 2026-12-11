@@ -9,16 +9,17 @@ mod rename;
 mod sibling;
 
 use super::delete::Attempt;
+use super::hooks::NOTICE_FILE;
 use super::registry;
 pub use super::session::{Dry, Session};
-use super::{Candidate, Config, Item, Mount, World};
+use super::{Candidate, Config, Item, Mount, World, discover};
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 
 pub use place::initialize;
 pub use recover::recover;
 pub use remove::remove;
-pub use rename::move_in;
+pub use rename::{mount_children, transfer};
 
 /// The bin immediately beneath a mount root is `.janise-bin`; numbered
 /// variants follow when that name is taken by something Janise does not own.

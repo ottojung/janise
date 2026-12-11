@@ -1,4 +1,4 @@
-mod measure;
+pub(super) mod measure;
 mod mounts;
 mod parse;
 

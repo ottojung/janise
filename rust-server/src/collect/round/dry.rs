@@ -1,8 +1,24 @@
-use super::{Candidate, Dry, Session, encode};
+use super::{Candidate, Dry, Session, bin, encode};
 
 /// Report a deletion and count the candidate's apparent size as freed
 /// on its filesystem pool.
 pub fn delete(session: &Session, candidate: &Candidate, now: u64, valuation: &str, dry: &Dry) {
+    if let Some(children) = bin::mount_children(session, candidate) {
+        let mut children: Vec<_> = children.into_iter().collect();
+        children.sort();
+        for path in children {
+            let item = Candidate {
+                path,
+                ..candidate.clone()
+            };
+            report(session, &item, now, valuation, dry);
+        }
+        return;
+    }
+    report(session, candidate, now, valuation, dry);
+}
+
+fn report(session: &Session, candidate: &Candidate, now: u64, valuation: &str, dry: &Dry) {
     let config = session.config;
     let size = session.world.size(&candidate.path);
     dry.free(candidate.pool, size);

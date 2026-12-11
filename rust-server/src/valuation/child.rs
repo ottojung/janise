@@ -1,4 +1,4 @@
-use super::{Config, Invocation, run_process};
+use super::{Config, Invocation, available, run_process};
 use std::path::Path;
 
 /// Exit status of `janise valuate` when the instruction limit is exhausted.
@@ -23,6 +23,14 @@ pub fn run(janise: &Path, module: &Path, path: &Path, config: &Config) -> Raw {
     let mut args = vec!["valuate".into(), module.into(), path.into()];
     args.push(config.root.clone().into());
     args.extend(limits.map(|limit| limit.to_string().into()));
+    let free = path.ancestors().find_map(|parent| available(parent).ok());
+    args.push(
+        serde_json::json!({
+            "available_bytes": free, "target_free_bytes": config.space_limit_light,
+        })
+        .to_string()
+        .into(),
+    );
     let call = Invocation {
         program: janise,
         args,

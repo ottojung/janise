@@ -12,7 +12,7 @@ use super::bin::Bins;
 use super::delete::{Attempt, attempt};
 use super::session::{Dry, Session};
 use super::{
-    Candidate, Config, Item, Mount, Paths, World, discover, encode, load, measure, select,
+    Candidate, Config, Item, Mount, Paths, World, bin, discover, encode, load, measure, select,
 };
 use forecast::warn_once;
 use std::collections::HashSet;

@@ -20,7 +20,7 @@ pub fn act(
     }
     let reason = deleted(ctx.config, candidate, now, &valuation);
     match attempt(session, candidate, ctx.paths, &effective, &reason) {
-        Attempt::Failed => drop(ctx.skip.insert(candidate.path.clone())),
+        Attempt::Failed | Attempt::Contents => drop(ctx.skip.insert(candidate.path.clone())),
         Attempt::Abort => return Outcome::StopWake,
         Attempt::Deleted | Attempt::Changed => {}
     }

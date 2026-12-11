@@ -8,7 +8,11 @@ fn main() {
     let item = std::env::args().nth(1).unwrap();
     let at = |name: &str| Path::new(&item).join(name);
     let text = |name: &str| fs::read_to_string(at(name)).unwrap_or_default();
+    let pressure = std::env::args().nth(2).unwrap_or_default();
     let outcomes = [
+        ("pressure", pressure.contains(r#""available_bytes":"#)
+            && !pressure.contains(r#""available_bytes":null"#)
+            && pressure.contains(r#""target_free_bytes":2"#)),
         ("inside", text("inside") == "in"),
         ("near", text("near") == "deep"),
         ("list", fs::read_dir(&item).is_ok_and(|d| d.count() == 6)),

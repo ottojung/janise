@@ -1,9 +1,10 @@
 use super::session::{Effective, Session};
-use super::{Candidate, Paths, bin, encode, registry};
+use super::{Candidate, Paths, bin, registry};
 use registry::retention;
 
 pub enum Attempt {
     Deleted,
+    Contents,
     Failed,
     Changed,
     Abort,
@@ -19,7 +20,6 @@ pub fn attempt(
     effective: &Effective,
     reason: &str,
 ) -> Attempt {
-    let path = encode(&candidate.path);
     let Some(bin) = session.bins.for_candidate(candidate, &paths.registry()) else {
         return Attempt::Failed;
     };
@@ -28,12 +28,17 @@ pub fn attempt(
         if registry::read(database)? != session.items {
             return Ok(Attempt::Changed);
         }
-        match bin::move_in(candidate, &bin) {
-            Ok(entry) => moved = Some(entry),
+        let transfer = match bin::transfer(session, candidate, &bin) {
+            Ok(transfer) => transfer,
             Err(e) => {
-                eprintln!("janise: cannot delete {path}: {e}");
+                eprintln!("janise: cannot move {}: {e}", candidate.path.display());
                 return Ok(Attempt::Failed);
             }
+        };
+        let retained = transfer.retained;
+        moved = Some(transfer);
+        if retained {
+            return Ok(Attempt::Contents);
         }
         retention::start(database, &candidate.path, retention::now())?;
         Ok(Attempt::Deleted)
@@ -41,13 +46,9 @@ pub fn attempt(
     let Some(moved) = moved else {
         return decided.unwrap_or_else(|e| bin::abort(&e));
     };
-    if let Err(e) = decided {
-        eprintln!("janise: deleted {path}, but recording it failed: {e}");
-    }
-    println!("janise: deleted {path}: {reason}");
-    if let Err(e) = bin::remove(&moved) {
-        eprintln!("janise: deleted {path}, but emptying it from the bin failed: {e}");
-    }
-    session.notify(candidate, effective, reason);
-    Attempt::Deleted
+    session.finish_move(candidate, effective, reason, moved.entries, moved.retained);
+    decided.unwrap_or_else(|e| {
+        eprintln!("janise: recording deletion failed: {e}");
+        Attempt::Deleted
+    })
 }
