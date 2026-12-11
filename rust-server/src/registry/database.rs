@@ -7,6 +7,11 @@ pub fn open(path: &Path) -> Result<Connection, String> {
     connect(path, OpenFlags::SQLITE_OPEN_READ_WRITE)
 }
 
+/// Open the existing database without allowing writes or recovery.
+pub fn open_read_only(path: &Path) -> Result<Connection, String> {
+    connect(path, OpenFlags::SQLITE_OPEN_READ_ONLY)
+}
+
 /// Run `work` in a transaction that excludes every other writer, waiting
 /// for them first. The transaction commits only if `work` succeeds.
 pub fn exclusively<T>(

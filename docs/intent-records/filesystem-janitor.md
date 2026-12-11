@@ -418,3 +418,14 @@ kind: requirement
 Every configuration value must be set; Janise supplies no default
 values. A setting that is not needed, such as an unused script, is set
 to null.
+
+$id-1910122335465533
+title: Dry run
+date: 2026/12/11
+source: @ottojung
+kind: requirement
+
+`janise run --dry` shows what Janise would delete and warn, and why,
+without changing anything. Under light pressure it reports that it would
+consult the configured agent, but never runs it; it forecasts using
+deterministic order.

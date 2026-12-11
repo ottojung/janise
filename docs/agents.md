@@ -78,6 +78,12 @@ What it does depends on where free space falls:
 | Below the light limit, above `space_limit_emergency` | Light pressure. Deletes one item at a time, warning each directory just before deleting it, until free space reaches the light limit again. Its own agent, if configured, may choose the item or wait. |
 | At or below the emergency limit | Emergency. Deletes in its fixed order with no warnings and without asking its agent, until free space rises again. |
 
+To see what Janise would do at a wake-up now, run `janise run --dry`
+as Janise's user. It changes nothing and prints each deletion and
+warning it would make, with the reason. It never runs the configured
+agent: under light pressure it reports that it would consult one and
+predicts deterministic choices instead.
+
 A warning is advice, not a grace period. Under light pressure the
 directory is warned and then deleted in the same wake-up. The useful
 warning is the earlier forecast, written while free space is still

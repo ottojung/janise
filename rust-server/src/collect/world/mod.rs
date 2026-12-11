@@ -1,6 +1,6 @@
 mod measure;
 
-use super::{Config, Raw, valuation};
+use super::{Config, Dry, Raw, valuation};
 use std::os::unix::fs::MetadataExt;
 use std::path::{Path, PathBuf};
 
@@ -34,4 +34,13 @@ impl World for System {
     fn valuate(&self, module: &Path, path: &Path, config: &Config) -> Raw {
         valuation::run(&self.janise, module, path, config)
     }
+}
+
+/// Available bytes, plus what a dry run's reported deletions would free.
+pub fn measure(world: &dyn World, config: &Config, dry: Option<&Dry>) -> Option<u64> {
+    let available = world.available(&config.root);
+    let available = available.map(|a| a.saturating_add(dry.map_or(0, Dry::freed)));
+    available
+        .map_err(|e| eprintln!("janise: cannot measure {}: {e}", config.root.display()))
+        .ok()
 }

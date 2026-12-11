@@ -8,7 +8,7 @@ mod register;
 mod unregister;
 mod valuate;
 
-use super::collect::{System, wake_up};
+use super::collect::{System, dry_run, wake_up};
 use super::config::{self, Paths, normalize};
 use super::hooks;
 use super::registry::{self, Item};
@@ -32,6 +32,7 @@ pub fn main(args: Vec<OsString>) -> ExitCode {
         Some("unregister") => paths().and_then(|p| unregister::unregister(&p, rest)),
         Some("list") if rest.is_empty() => paths().and_then(|p| list::list(&p)),
         Some("run") if rest.is_empty() => paths().and_then(|p| daemon::run(&p)),
+        Some("run") if rest == ["--dry"] => paths().and_then(|p| daemon::dry(&p)),
         _ => Err(format!("unknown command\n\n{HELP}")),
     };
     match result {

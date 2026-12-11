@@ -66,7 +66,8 @@ of a registration whose path Janise deleted, and are null otherwise.
 SQLite is embedded through rusqlite with its bundled SQLite build. The
 registry is not edited manually.
 
-Commands: `janise init`, `janise run`, `janise register --path PATH --valuation MODULE`
+Commands: `janise init`, `janise run` (with optional `--dry`, see Dry
+run), `janise register --path PATH --valuation MODULE`
 (with optional `--notification-script`, `--warning-script`, `--metadata`),
 `janise unregister --path PATH`, and `janise list`. Metadata is an opaque
 string. Registering the same path replaces its record and its retention
@@ -399,6 +400,50 @@ not retried during the same wake-up.
 The loop has no periodic work other than the configured wake-up, and
 does not maintain a persistent inventory or dependency graph.
 
+## Dry run
+
+`janise run --dry` performs one wake-up as described above and exits.
+It changes nothing: it deletes nothing, moves nothing into the bin,
+writes no warning files or notices, runs no warning, notification or agent
+hooks, keeps a failed valuation's stored module, and leaves the
+registry, including retention clocks, as it is (opening it read-only). It takes no daemon lock,
+so it can run beside the daemon. It needs the same configuration and
+registry as the daemon.
+
+Instead of acting, it prints each action as a `janise: would ...` line,
+at most once per dry run:
+
+- `would remove N leftover entries from the bin`;
+- `would remove the registration of PATH and its store` for a
+  registration whose path stayed idle for the retention period;
+- `would delete MODULE` and `would warn DIRECTORY` for a valuation that
+  fails, with the reason its warning would carry;
+- `would warn DIRECTORY: REASON` for forecasts and light-pressure
+  warnings of selected directories;
+- `would consult an agent under light pressure; using deterministic order instead`
+  if a configured agent would be consulted;
+- `would delete PATH (SIZE bytes) under light pressure` or `under
+  emergency pressure`, with the available space and the limit it is
+  measured against, followed by the effective valuation's description:
+  its registration, permanent loss, recovery time and text.
+
+It also prints the available space it measured. Valuations run as
+usual; they are read-only. The agent is never executed in a dry run;
+under light pressure the report notes that it would be consulted and
+uses deterministic order. Agent choices and negotiation warnings are
+therefore not predicted. Reported retention removals are excluded from
+subsequent discovery, and a module whose failure was reported is treated
+as absent for the rest of the dry run.
+
+A dry run cannot measure the space a deletion frees, so it estimates it.
+Each reported deletion measures the candidate's apparent size (as for
+tie-breaking, a walk of its subtree), adds it to the measured available
+space and excludes the candidate from later discovery. The dry run goes
+on until that estimate reaches the light limit or no eligible candidate
+remains. Leftover entries in the bin are not counted. Since nothing is
+deleted, later valuations see the filesystem as it is, so a real
+wake-up may decide differently after its first deletion.
+
 ## Agent interface
 
 The agent receives JSON on stdin with pressure, candidate paths,
@@ -543,6 +588,7 @@ Acceptance tests must establish that:
 - Failed deletions and hooks do not prevent progress on other candidates; timeout behavior follows the specified contract.
 - A completed registration change is observed before the next deletion.
 - A deleted path's registration stays until its path is idle for the retention period; activity at the path restarts the clock.
+- A dry run leaves the root, the registry and the stores unchanged and reports what the wake-up would delete and warn.
 
 Deliberately out of scope for the alpha: revalidating filesystem
 identity, hardening store permissions, a reserved system-path allowlist,
