@@ -13,7 +13,7 @@ use super::agent;
 use super::bin::Bins;
 use super::delete::{Attempt, attempt};
 use super::retain::{load, retain};
-use super::session::{Dry, Session};
+use super::session::{Dry, Effective, Session};
 use super::{Candidate, Config, Item, Mount, Paths, World, bin, discover, encode, measure, select};
 use options::Run;
 pub use options::{Mode, RunOptions, dry_run, run_wake, wake_up};

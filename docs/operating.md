@@ -313,3 +313,28 @@ Options combine independently:
 
 The daemon can delete only what its user may rename. Running it for a
 whole system root requires a user with that access.
+
+## Approve deletions interactively
+
+Run a supervised cleanup with:
+```sh
+janise run --interactive
+```
+
+Janise asks before each selected deletion. Choose:
+
+1. **Yes:** delete the selected path.
+2. **Skip:** ignore the entire governing registration for this run, including
+   other subpaths it might propose. Independently registered descendants keep
+   their own eligibility. For an unregistered item, skip only that path.
+3. **Whole parent:** delete the registered path instead of the proposed
+   subpath, without unregistering it. This is available only when ordinary
+   registration, mount, alias and bin boundaries allow it. The subpath's
+   loss rating and recovery estimate do not apply to the whole parent.
+4. **Stop:** end the run without deleting the current item. End of input
+   also stops the run.
+
+Adding `--one` limits the run to one approved selection; skipping an item
+does not count. With `--dry`, the choices only change the preview.
+Interactive mode is for a single supervised run, not `--daemon`. It leaves
+old bins, expired registrations and failed valuation modules alone.

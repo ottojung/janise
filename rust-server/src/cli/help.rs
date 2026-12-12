@@ -6,7 +6,7 @@ Usage:
                   [--warning-script SCRIPT]
   janise unregister --path PATH
   janise list
-  janise run [--daemon] [--dry] [--one]
+  janise run [--daemon] [--dry] [--one] [--interactive]
              [--mode auto|warning|light|critical] [--with-agent | --without-agent]
   janise --version | --help";
 

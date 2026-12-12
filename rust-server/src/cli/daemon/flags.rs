@@ -10,6 +10,7 @@ pub fn parse(args: &[OsString]) -> Result<(bool, RunOptions), String> {
             Some("--daemon") if !daemon => daemon = true,
             Some("--dry") if !options.dry => options.dry = true,
             Some("--one") if !options.one => options.one = true,
+            Some("--interactive") if !options.interactive => options.interactive = true,
             Some("--with-agent") if options.agent.is_none() => options.agent = Some(true),
             Some("--without-agent") if options.agent.is_none() => options.agent = Some(false),
             Some("--with-agent" | "--without-agent") => {
@@ -32,6 +33,9 @@ pub fn parse(args: &[OsString]) -> Result<(bool, RunOptions), String> {
                 ));
             }
         }
+    }
+    if daemon && options.interactive {
+        return Err("--interactive cannot be combined with --daemon".into());
     }
     Ok((daemon, options))
 }

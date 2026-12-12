@@ -1,7 +1,11 @@
+mod choose;
+
+use super::act::retain;
 use super::pool::Pool;
 use super::reasons::forecast;
 use super::{
-    Bins, Config, HashSet, Item, Mode, Mount, Run, Session, World, agent, discover, measure, select,
+    Bins, Candidate, Config, HashSet, Item, Mode, Mount, Run, Session, World, agent, discover,
+    measure, select,
 };
 
 /// Warning-only band on one pool: warn the predicted next victim, if it
@@ -23,28 +27,15 @@ pub fn predict(
         items,
         &HashSet::new(),
     );
-    let mut session = Session::new(world, config, items, run.dry, bins);
+    retain(run.interactive, &mut candidates, items);
+    let mut session =
+        Session::new(world, config, items, run.dry, bins).interactive(run.options.interactive);
     let Some(first) = select::first(&mut session, &mut candidates) else {
         return false;
     };
-    let mut index = first;
-    if run.options.asks_agent(Mode::Warning) {
-        let Some(available) = measure(world, pool.id, &pool.rep, run.dry) else {
-            return false;
-        };
-        let result = agent::consult(
-            &mut session,
-            &mut candidates,
-            None,
-            available,
-            &pool.rep,
-            &mut HashSet::new(),
-        );
-        let Some(chosen) = result else {
-            return false;
-        };
-        index = chosen;
-    }
+    let Some(index) = choose::candidate(&mut session, &mut candidates, first, pool, run) else {
+        return false;
+    };
     if candidates[index].directory {
         let reason = forecast(&mut session, &candidates[index]);
         session.warn(&candidates[index], &reason);
