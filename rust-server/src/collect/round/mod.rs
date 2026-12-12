@@ -5,6 +5,7 @@ mod dry;
 mod forecast;
 mod options;
 mod pool;
+pub(super) use options::progress;
 mod reasons;
 mod step;
 

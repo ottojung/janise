@@ -17,4 +17,5 @@ use session::Dry;
 use world::measure;
 pub use world::{Mount, System, World, measure::available};
 
+use round::progress::start as progress;
 pub use round::{Mode, RunOptions, dry_run, run_wake, wake_up};

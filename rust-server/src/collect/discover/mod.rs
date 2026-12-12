@@ -37,6 +37,7 @@ pub fn discover(
     items: &[Item],
     skip: &HashSet<PathBuf>,
 ) -> Vec<Candidate> {
+    let _progress = super::progress("discovering candidates under", root);
     let by_point: HashMap<&Path, &Mount> = mounts.iter().map(|m| (m.point.as_path(), m)).collect();
     let bins = aliases::bin_paths(bins, mounts);
     let mut found = Vec::new();

@@ -9,7 +9,7 @@ mod target;
 mod warn;
 
 use super::bin::Bins;
-use super::{Candidate, Config, Item, Valuation, World, bin, encode, hooks, valuation};
+use super::{Candidate, Config, Item, Valuation, World, bin, encode, hooks, progress, valuation};
 pub use dry::Dry;
 pub use effective::Effective;
 use std::collections::HashMap;

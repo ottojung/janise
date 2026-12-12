@@ -17,7 +17,10 @@ pub fn available(root: &Path) -> std::io::Result<u64> {
 /// Apparent size of a subtree, without following symlinks or leaving its filesystem.
 pub fn size(path: &Path) -> u64 {
     match std::fs::symlink_metadata(path) {
-        Ok(meta) if meta.is_dir() => meta.len() + walk(path, meta.dev()),
+        Ok(meta) if meta.is_dir() => {
+            let _progress = super::progress("measuring directory size for", path);
+            meta.len() + walk(path, meta.dev())
+        }
         Ok(meta) => meta.len(),
         Err(_) => 0,
     }

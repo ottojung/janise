@@ -2,7 +2,7 @@ pub(super) mod measure;
 mod mounts;
 mod parse;
 
-use super::{Config, Dry, Raw, valuation};
+use super::{Config, Dry, Raw, progress, valuation};
 use std::os::unix::fs::MetadataExt;
 use std::path::{Path, PathBuf};
 
