@@ -1,4 +1,5 @@
 mod controls;
+mod progress;
 mod runs;
 
 use super::support::{Env, JANISE, wasm};

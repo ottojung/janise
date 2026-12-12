@@ -1,4 +1,15 @@
-use super::{Answer, Choice, encode};
+use super::{Answer, Choice, Config, encode, hooks, progress};
+use std::path::Path;
+
+pub fn consult(
+    script: &Path,
+    input: &serde_json::Value,
+    config: &Config,
+    available_on: &Path,
+) -> Result<Answer, String> {
+    let _progress = progress("consulting agent for", available_on);
+    hooks::consult(script, input, config)
+}
 
 /// Log the advisory decision separately from the operation Janise performs.
 pub fn decision(answer: &Answer) {

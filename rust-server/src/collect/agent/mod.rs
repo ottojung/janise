@@ -6,7 +6,7 @@ mod report;
 use super::registry::encode;
 use super::session::Effective;
 use super::session::Session;
-use super::{Candidate, Choice, Valuation, hooks, select};
+use super::{Candidate, Choice, Config, Valuation, hooks, progress, select};
 use hooks::Answer;
 use std::collections::HashSet;
 use std::path::PathBuf;
@@ -26,7 +26,7 @@ pub fn consult(
     };
     let listed = listed::eligible(session, candidates);
     let input = input::input(session, candidates, &listed, available, available_on);
-    let answer = match hooks::consult(script, &input, session.config) {
+    let answer = match report::consult(script, &input, session.config, available_on) {
         Ok(answer) => answer,
         Err(e) => {
             eprintln!("janise: agent failed: {e}");

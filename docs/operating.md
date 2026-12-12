@@ -241,7 +241,9 @@ and reason in the log.
 `janise run` performs one live wake-up and exits. Add `--daemon` to
 repeat at the configured interval. Only one live run may use a registry at
 a time. The daemon logs to stdout and stderr, so let the service supervisor
-keep the logs. A systemd user unit, for example
+keep the logs. Candidate discovery, valuation, directory sizing and agent
+consultation log their start and elapsed time so you can see which operation
+is still running. A systemd user unit, for example
 `~/.config/systemd/user/janise.service`:
 
 ```ini

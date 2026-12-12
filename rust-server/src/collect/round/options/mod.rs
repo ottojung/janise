@@ -1,9 +1,11 @@
 mod dispatch;
+pub(in crate::collect) mod progress;
 mod wake;
 
 use super::retain;
 use super::{
-    Bins, Config, Dry, Item, Mount, Paths, World, bin, collect, forecast, load, measure, pool,
+    Bins, Config, Dry, Item, Mount, Paths, World, bin, collect, encode, forecast, load, measure,
+    pool,
 };
 use bin::{initialize, recover};
 use dispatch::run as round;

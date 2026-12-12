@@ -394,7 +394,8 @@ source: @ottojung
 kind: requirement
 
 Log to ordinary stdout/stderr, leaving persistence to the service
-supervisor.
+supervisor. Report the start and elapsed time of candidate discovery,
+valuation, directory sizing and agent consultation.
 
 $id-9056372841527601
 title: General acceptance invariants
