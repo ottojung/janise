@@ -12,6 +12,7 @@ use super::config::{Config, Paths};
 use super::hooks::{self, Choice};
 use super::registry::{self, Item, encode};
 use super::valuation::{self, Loss, Raw, Valuation};
+use discover::entries as discover_entries;
 pub use discover::{Candidate, discover};
 use session::Dry;
 use world::measure;

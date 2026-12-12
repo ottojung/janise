@@ -6,7 +6,7 @@ mod relocate;
 mod tests;
 
 use super::Session;
-use super::{Candidate, NOTICE_FILE, discover, registry};
+use super::{Candidate, NOTICE_FILE, discover_entries, registry};
 pub use directory::directory;
 pub use eligible::mount_children;
 pub use fallback::transfer;

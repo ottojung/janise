@@ -2,16 +2,16 @@ mod aliases;
 mod dedup;
 mod explore;
 mod nearest;
+mod registered;
+mod scan;
 mod visit;
 
-use super::{Item, Mount};
-use dedup::dedup;
-use explore::{Scope, explore};
-use std::collections::{HashMap, HashSet};
+use super::{Item, Mount, progress};
+pub use scan::entries;
+use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 
-/// A maximal subtree that contains no more specific registration, no
-/// mount beneath it and no bin beneath it.
+/// A structurally disjoint deletion region on one mount.
 #[derive(Clone, Debug)]
 pub struct Candidate {
     pub path: PathBuf,
@@ -25,9 +25,8 @@ pub struct Candidate {
     pub pool: u64,
 }
 
-/// Find candidates under `root` on the mounts in `targets`, descending
-/// through other mounts only where a target mount lies beneath them.
-/// Recorded bin paths are never candidates and never descended into.
+/// Visit a registered mount at its root before considering independent
+/// registrations beneath it. Raw entries are not competing root proposals.
 #[allow(clippy::too_many_arguments)]
 pub fn discover(
     root: &Path,
@@ -37,23 +36,9 @@ pub fn discover(
     items: &[Item],
     skip: &HashSet<PathBuf>,
 ) -> Vec<Candidate> {
-    let _progress = super::progress("discovering candidates under", root);
-    let by_point: HashMap<&Path, &Mount> = mounts.iter().map(|m| (m.point.as_path(), m)).collect();
-    let bins = aliases::bin_paths(bins, mounts);
-    let mut found = Vec::new();
-    let scope = Scope {
-        mounts: &by_point,
-        bins: &bins,
-        items,
-        skip,
-    };
-    let mut points: Vec<_> = targets
-        .iter()
-        .filter(|p| p.starts_with(root) && !bins.iter().any(|b| p.starts_with(b)))
-        .collect();
-    points.sort();
-    for point in points {
-        explore(&scope, point, point, &mut found);
-    }
-    dedup(found, skip, mounts)
+    let _progress = progress("discovering candidates under", root);
+    let anchors = registered::anchors(root, mounts, targets, bins, items);
+    let (walk, child_skip) = registered::children(targets, skip, items, &anchors);
+    let children = entries(root, mounts, &walk, bins, items, &child_skip);
+    registered::frontier(anchors, children, items, skip)
 }

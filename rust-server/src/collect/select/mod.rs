@@ -4,7 +4,7 @@ mod ties;
 
 use super::session::Effective;
 use super::session::Session;
-use super::{Candidate, Loss, Valuation, World, hooks};
+use super::{Candidate, Loss, Valuation, World, bin, hooks};
 pub use cleared::{cleared, eligible};
 use std::collections::HashSet;
 
@@ -13,7 +13,7 @@ pub fn first(session: &mut Session, candidates: &mut [Candidate]) -> Option<usiz
     let mut excluded = HashSet::new();
     loop {
         let pick = pick(session, candidates, &excluded)?;
-        if !cleared(&candidates[pick]) {
+        if !cleared(session, &candidates[pick]) {
             return Some(pick);
         }
         excluded.insert(pick);

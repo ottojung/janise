@@ -28,3 +28,13 @@ pub fn bin_paths(bins: &HashSet<PathBuf>, mounts: &[Mount]) -> HashSet<PathBuf> 
     }
     paths
 }
+
+/// When mounted views overlap, partition their entries before selecting any region.
+pub fn overlapping(mount: &Mount, mounts: &[Mount], targets: &HashSet<PathBuf>) -> bool {
+    mounts.iter().any(|m| {
+        m.pool == mount.pool
+            && m.point != mount.point
+            && targets.contains(&m.point)
+            && (m.source.starts_with(&mount.source) || mount.source.starts_with(&m.source))
+    })
+}
