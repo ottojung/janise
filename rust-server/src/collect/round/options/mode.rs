@@ -11,6 +11,9 @@ pub enum Mode {
 
 impl RunOptions {
     pub fn mode_at(self, bytes: u64, config: &Config) -> Option<Mode> {
+        if self.interactive && self.mode == Mode::Critical {
+            return Some(Mode::Critical);
+        }
         if bytes >= config.space_limit_warning {
             return None;
         }

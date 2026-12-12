@@ -442,8 +442,9 @@ valuation modules. Below the light limit, repeat:
    delivered; there is no further measurement before deleting.
    Emergency mode does not wait for warnings.
 7. Notify after successful deletion and measure available space again
-   once the item has been removed from the bin.
-   Repeat only if more space is needed. Do not estimate reclaimed bytes
+   once the item has been removed from the bin. Log that measured count
+   after every live deletion. Repeat only if more space is needed, unless
+   the operator is running interactive critical mode. Do not estimate reclaimed bytes
    by scanning an inexpensive candidate before deleting it.
 
 Emergency collection begins at or below the emergency limit and never
@@ -471,7 +472,10 @@ eligible-children batch. The subpath valuation does not describe the larger
 target. A registry, target or mount change invalidating a pending decision
 requires a new decision; no approval is transferred to a new target.
 
-End of input stops the run. Skipping is not a deletion and does not consume
+Explicit critical mode with `--interactive` does not stop at the configured
+free-space limits; it continues to offer eligible candidates. The pressure
+limits still apply to unattended collection. End of input stops the run.
+Skipping is not a deletion and does not consume
 `--one`. `--dry` simulates the approved choices without changes.
 `--daemon` is incompatible with interactive mode. An interactive run does not
 recover old bins, expire registrations or delete failed stored valuations.

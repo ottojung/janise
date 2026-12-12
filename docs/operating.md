@@ -244,6 +244,9 @@ and reason in the log.
 
 ## Run Janise
 
+Every successful live deletion logs the measured free bytes on its
+filesystem after the removal.
+
 `janise run` performs one live wake-up and exits. Add `--daemon` to
 repeat at the configured interval. Only one live run may use a registry at
 a time. The daemon logs to stdout and stderr, so let the service supervisor
@@ -294,7 +297,8 @@ Options combine independently:
   from measured free space. Use `--mode warning` for warnings only, or
   `--mode light` / `--mode critical` to select that collection policy.
   Explicit modes do not invent a free-space reading or collect from a
-  filesystem that is already above the configured light limit.
+  filesystem that is already above the configured light limit, except for
+  supervised interactive critical mode.
 - Light mode consults the configured agent by default; critical and
   warning mode do not. The defaults are the same for live and dry runs.
   `--with-agent` and `--without-agent` override those
@@ -321,7 +325,10 @@ Run a supervised cleanup with:
 janise run --interactive
 ```
 
-Janise asks before each selected deletion. Choose:
+Janise asks before each selected deletion. Add `--mode critical` to keep
+asking even after the configured space limits are satisfied. That mode
+continues until you stop or nothing eligible remains; skip, infinite
+ratings, and ordinary boundary checks still apply. Choose:
 
 1. **Yes:** delete the selected path.
 2. **Skip:** ignore the entire governing registration for this run, including

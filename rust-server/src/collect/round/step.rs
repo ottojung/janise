@@ -1,5 +1,5 @@
 use super::collect::Ctx;
-use super::{Bins, Session, discover, load, measure, select};
+use super::{Bins, Session, discover, load, select};
 
 /// One deletion decision on a pool.
 pub enum Outcome {
@@ -10,8 +10,7 @@ pub enum Outcome {
 
 pub fn step(ctx: &mut Ctx, bins: &mut Bins) -> Outcome {
     let (config, pool, dry) = (ctx.config, ctx.pool, ctx.dry);
-    let below_light = |a: &u64| *a < config.space_limit_light;
-    let Some(available) = measure(ctx.world, pool.id, &pool.rep, dry).filter(below_light) else {
+    let Some(available) = super::choose::available(ctx) else {
         return Outcome::PoolDone;
     };
     let Some(items) = load(ctx.paths, dry) else {

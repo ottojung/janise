@@ -41,6 +41,7 @@ fn live_one_stops_after_the_first_target_even_when_it_is_a_directory() {
     let env = agent_fixture();
     let run = env.janise(&["run", "--one", "--mode", "critical", "--without-agent"]);
     assert!(run.status.success() && !env.at("junk/data").exists() && env.at("z-choice").exists());
+    assert!(String::from_utf8_lossy(&run.stdout).contains("after deletion"));
 }
 
 #[test]

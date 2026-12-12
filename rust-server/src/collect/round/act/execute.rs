@@ -1,4 +1,4 @@
-use super::{Attempt, Candidate, Ctx, Effective, Outcome, Session, attempt, deleted, dry};
+use super::{Attempt, Candidate, Ctx, Effective, Outcome, Session, attempt, deleted, dry, space};
 
 pub fn run(
     ctx: &mut Ctx,
@@ -32,7 +32,9 @@ pub fn run(
             .prepare_interactive(&ctx.paths.registry(), &candidate.mount, ctx.mounts);
     }
     let reason = deleted(ctx.config, candidate, now, &valuation);
-    match attempt(session, candidate, ctx.paths, &effective, &reason) {
+    let result = attempt(session, candidate, ctx.paths, &effective, &reason);
+    space::after(ctx, candidate, &result);
+    match result {
         Attempt::Failed | Attempt::Contents => drop(ctx.skip.insert(candidate.path.clone())),
         Attempt::Abort => return Outcome::StopWake,
         Attempt::Deleted | Attempt::Changed => {}

@@ -395,7 +395,8 @@ kind: requirement
 
 Log to ordinary stdout/stderr, leaving persistence to the service
 supervisor. Report the start and elapsed time of candidate discovery,
-valuation, directory sizing and agent consultation.
+valuation, directory sizing and agent consultation. After each successful
+live deletion, measure and log the filesystem’s available bytes.
 
 $id-9056372841527601
 title: General acceptance invariants
@@ -492,3 +493,5 @@ registration and mount boundaries. It does not unregister the path or use
 the subpath valuation to claim a whole-parent risk estimate. End of input
 stops without approval. Interactive runs do not automatically delete
 leftover bins, expired registration stores or failed stored valuations.
+Explicit interactive critical mode keeps asking after its free-space limits
+are satisfied. Other collection modes still honor their pressure limits.
