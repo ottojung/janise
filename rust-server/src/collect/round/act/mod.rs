@@ -3,11 +3,14 @@ mod execute;
 mod parent;
 mod prompt;
 mod skipped;
+mod space;
 
 use super::collect::Ctx;
 use super::reasons::deleted;
 use super::step::Outcome;
-use super::{Attempt, Candidate, Effective, Item, Session, attempt, bin, discover, dry, encode};
+use super::{
+    Attempt, Candidate, Effective, Item, Session, attempt, bin, discover, dry, encode, measure,
+};
 pub use skipped::{Interactive, retain};
 
 /// Report or perform the selected action, after any requested approval.

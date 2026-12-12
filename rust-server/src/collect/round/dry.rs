@@ -29,11 +29,12 @@ fn report(session: &Session, candidate: &Candidate, now: u64, valuation: &str, d
              emergency limit of {} bytes",
             config.space_limit_emergency,
         ),
-        false => format!(
+        false if now < config.space_limit_light => format!(
             "light pressure: {now} bytes are available on {mount}, below the light \
              limit of {} bytes",
             config.space_limit_light,
         ),
+        false => format!("interactive critical mode: {now} bytes are available on {mount}"),
     };
     let path = encode(&candidate.path);
     dry.would(format!(

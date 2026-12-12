@@ -1,6 +1,16 @@
-use super::pool::Pool;
 use super::{Candidate, HashSet, Mode, RunOptions, Session, agent, measure, warn_once};
+use super::{collect::Ctx, pool::Pool};
 use std::path::PathBuf;
+
+pub fn available(ctx: &Ctx) -> Option<u64> {
+    let pool = ctx.pool;
+    measure(ctx.world, pool.id, &pool.rep, ctx.dry).filter(|&bytes| {
+        matches!(
+            ctx.options.mode_at(bytes, ctx.config),
+            Some(Mode::Light | Mode::Critical)
+        )
+    })
+}
 
 /// Return the chosen target after consulting the selected policy and rechecking pressure.
 pub fn choose(

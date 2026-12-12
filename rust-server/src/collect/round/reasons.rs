@@ -16,6 +16,13 @@ pub fn forecast(session: &mut Session, candidate: &Candidate) -> String {
 
 /// Why a candidate was deleted under light or emergency pressure.
 pub fn deleted(config: &Config, candidate: &Candidate, now: u64, valuation: &str) -> String {
+    if now >= config.space_limit_light {
+        return format!(
+            "Janise deleted {} with operator approval; {now} bytes were available on {}. {valuation}",
+            encode(&candidate.path),
+            candidate.mount.display()
+        );
+    }
     format!(
         "Janise deleted {} because only {now} bytes were available on {}, \
          below the light limit of {} bytes. {valuation}",
