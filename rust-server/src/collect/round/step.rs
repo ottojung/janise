@@ -18,7 +18,8 @@ pub fn step(ctx: &mut Ctx, bins: &mut Bins) -> Outcome {
         return Outcome::StopWake;
     };
     let bin_paths = bins.paths();
-    let mut session = Session::new(ctx.world, config, &items, dry, &mut *bins);
+    let mut session =
+        Session::new(ctx.world, config, &items, dry, bins).interactive(ctx.interactive.is_some());
     let mut candidates = discover(
         &config.root,
         ctx.mounts,
@@ -27,6 +28,7 @@ pub fn step(ctx: &mut Ctx, bins: &mut Bins) -> Outcome {
         &items,
         &ctx.skip,
     );
+    super::act::retain(ctx.interactive, &mut candidates, &items);
     let Some(first) = select::first(&mut session, &mut candidates) else {
         println!(
             "janise: no eligible candidates remain on {}",
@@ -47,5 +49,5 @@ pub fn step(ctx: &mut Ctx, bins: &mut Bins) -> Outcome {
         return Outcome::PoolDone;
     };
     let candidate = candidates[choice].clone();
-    super::act::act(ctx, &mut session, &candidate, &items, now)
+    super::act::act(ctx, &mut session, candidate, now)
 }

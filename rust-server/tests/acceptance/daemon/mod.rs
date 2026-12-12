@@ -1,4 +1,5 @@
 mod controls;
+mod interactive;
 mod progress;
 mod runs;
 

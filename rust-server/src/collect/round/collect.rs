@@ -1,3 +1,4 @@
+use super::act::Interactive;
 use super::pool::Pool;
 use super::step::{Outcome, step};
 use super::{Bins, Config, Dry, Mount, Paths, Run, RunOptions, World};
@@ -12,6 +13,7 @@ pub struct Ctx<'a> {
     pub mounts: &'a [Mount],
     pub pool: &'a Pool,
     pub dry: Option<&'a Dry>,
+    pub interactive: Option<&'a Interactive>,
     pub options: RunOptions,
     pub skip: HashSet<PathBuf>,
     pub warned: HashSet<PathBuf>,
@@ -37,6 +39,7 @@ pub fn collect_pool(
         mounts,
         pool,
         dry: run.dry,
+        interactive: run.interactive,
         options: run.options,
         skip: HashSet::new(),
         warned: HashSet::new(),

@@ -455,6 +455,28 @@ not retried during the same wake-up.
 at the configured interval and reloads the configuration every wake-up.
 The loop maintains no persistent filesystem inventory or dependency graph.
 
+## Interactive collection
+
+`--interactive` pauses after selecting a candidate and before moving anything
+into a bin. The operator can approve the proposed path, skip its governing
+registration for the remainder of this run, approve the whole parent
+registration path instead of a subpath, or stop. With no governing
+registration, only the path can be skipped. Other registrations, including
+nested ones, retain independent eligibility.
+
+The whole-parent choice uses ordinary whole-region deletion boundaries. It
+is not offered if enlarging the target would remove another registration,
+cross a mount or include a bin. For a registered mount root, use the existing
+eligible-children batch. The subpath valuation does not describe the larger
+target. A registry, target or mount change invalidating a pending decision
+requires a new decision; no approval is transferred to a new target.
+
+End of input stops the run. Skipping is not a deletion and does not consume
+`--one`. `--dry` simulates the approved choices without changes.
+`--daemon` is incompatible with interactive mode. An interactive run does not
+recover old bins, expire registrations or delete failed stored valuations.
+It prepares a bin only after an interactive approval.
+
 ## Dry run
 
 `janise run --dry` previews one wake-up and exits. Adding `--daemon`

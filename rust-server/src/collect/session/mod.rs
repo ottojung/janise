@@ -23,6 +23,7 @@ pub struct Session<'a> {
     pub dry: Option<&'a Dry>,
     /// The automatic bins: recorded paths, per-mount and fallback bins.
     pub bins: &'a mut Bins,
+    interactive: bool,
     outcomes: HashMap<usize, Result<Valuation, String>>,
 }
 
@@ -41,7 +42,12 @@ impl<'a> Session<'a> {
             items,
             dry,
             bins,
+            interactive: false,
             outcomes,
         }
+    }
+    pub fn interactive(mut self, enabled: bool) -> Self {
+        self.interactive = enabled;
+        self
     }
 }

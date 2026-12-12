@@ -1,7 +1,28 @@
-use super::{Bins, Candidate, registry};
+use super::assess::{BinState, assess};
+use super::{Bins, Candidate, Mount, PREFIX, registry};
 use std::path::{Path, PathBuf};
 
 impl Bins {
+    /// Prepare a bin only after the operator approves an interactive action.
+    pub fn prepare_interactive(&mut self, registry_path: &Path, mount: &Path, mounts: &[Mount]) {
+        if self.mounts.contains_key(mount) {
+            return;
+        }
+        let owned = self
+            .recorded
+            .iter()
+            .filter(|(path, id)| {
+                path.parent() == Some(mount)
+                    && matches!(assess(path, **id, mounts), BinState::Owned)
+            })
+            .map(|(path, _)| path)
+            .min()
+            .cloned();
+        if let Some(bin) = owned.or_else(|| self.create(registry_path, mount, PREFIX.as_bytes())) {
+            self.mounts.insert(mount.to_path_buf(), bin);
+        }
+    }
+
     /// The bin a deletion of `candidate` must rename into: its mount's
     /// bin, or a dedicated sibling bin in the candidate's parent when the
     /// mount bin is unavailable. `None` means skip this deletion.

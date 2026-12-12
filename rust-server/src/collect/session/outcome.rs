@@ -23,7 +23,7 @@ impl Session<'_> {
                 };
                 valuation::interpret(raw, config)
                     .map(|value| self.guard(index, value))
-                    .map_err(|why| failure::failed(item, config, &why, self.dry))
+                    .map_err(|why| failure::failed(item, config, &why, self.dry, self.interactive))
             }
         };
         if let (true, Err(reason)) = (stored, &outcome) {

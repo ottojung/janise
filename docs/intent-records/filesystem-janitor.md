@@ -478,3 +478,17 @@ boundaries. Its recovery time and permanent loss describe only the
 proposed target. An invalid proposal is UNKNOWN for the ordinary parent
 region and does not remove any protections. Janise reevaluates after
 each live deletion, with no special cases for particular paths.
+
+$id-7573709143223411
+title: Interactive approval before deletion
+date: 2026/12/12
+source: @ottojung
+kind: requirement
+
+An interactive run asks before deleting a selected path. Approve the path,
+skip the governing registration for this run, choose the whole parent path
+instead of a proposed subpath, or stop. The parent choice preserves normal
+registration and mount boundaries. It does not unregister the path or use
+the subpath valuation to claim a whole-parent risk estimate. End of input
+stops without approval. Interactive runs do not automatically delete
+leftover bins, expired registration stores or failed stored valuations.

@@ -1,5 +1,6 @@
 use super::{
-    Bins, Config, Dry, Paths, Run, RunOptions, World, initialize, load, recover, retain, round,
+    Bins, Config, Dry, Interactive, Paths, Run, RunOptions, World, initialize, load, recover,
+    retain, round,
 };
 
 pub fn wake_up(world: &dyn World, config: &Config, paths: &Paths) {
@@ -20,7 +21,9 @@ pub fn dry_run(world: &dyn World, config: &Config, paths: &Paths) {
 
 pub fn run_wake(world: &dyn World, config: &Config, paths: &Paths, options: RunOptions) {
     let dry = options.dry.then(Dry::default);
+    let interactive = options.interactive.then(Interactive::default);
     let run = Run {
+        interactive: interactive.as_ref(),
         dry: dry.as_ref(),
         options,
     };
@@ -32,14 +35,14 @@ pub fn run_wake(world: &dyn World, config: &Config, paths: &Paths, options: RunO
         Ok(bins) => bins,
         Err(e) => return eprintln!("janise: {e}; skipping wake-up"),
     };
-    if !options.one {
+    if !options.one && run.interactive.is_none() {
         recover(&mut bins, &paths.registry(), &mounts, run.dry);
         retain(config, paths, run.dry);
     }
     let Some(items) = load(paths, run.dry) else {
         return;
     };
-    if run.dry.is_none() {
+    if run.dry.is_none() && run.interactive.is_none() {
         initialize(&mut bins, world, config, &items, &paths.registry(), &mounts);
     }
     round(world, config, paths, &items, &mounts, &mut bins, run);
