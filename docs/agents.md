@@ -41,6 +41,10 @@ reclaim:
    large items.
 5. **Value honestly in both directions.** Reserve high values for data
    that is really costly to lose, and `INFINITE` for what must never go.
+6. **Share reusable data instead of building or downloading private
+   copies.** A common cache or build can save many gigabytes per agent
+   and avoid repeated recovery work. Look for opportunities to share
+   before creating another large directory.
 
 ## Getting oriented on a new machine
 
@@ -193,6 +197,52 @@ the time it takes. That is the space Janise should take first, and
 without a registration it competes with everyone's other unregistered
 data.
 
+### Share reusable data across agents and workspaces
+
+Sharing is one of the most useful ways to keep a busy machine from
+running out of space in the first place. Before building or downloading
+something large, check whether another workspace already has a
+compatible copy. Prefer a common cache, a shared immutable artifact
+directory, or a content-addressed store to many identical private
+copies. Coordinate with the other agents or owners.
+
+For example, Lean projects often have large compiled Mathlib
+dependencies and other Lake build artifacts. Several worktrees using
+the same Lean toolchain, dependency revisions and compatible build
+settings can reuse the same compiled dependencies. Keep one complete
+copy at a stable shared path and point the worktrees to it with
+symlinks, or use the build system's supported cache mechanism. Keep
+branch-specific outputs and mutable build state separate unless the
+build system explicitly supports concurrent sharing. Do not link
+arbitrary `.lake/build` directories together merely because they come
+from the same repository. The same principle applies to Rust build
+caches, package downloads, model weights, reference datasets and
+generated indexes.
+
+A symlink is cheap; a directory containing the actual data is not.
+Hard links to immutable files or filesystem-supported copy-on-write
+reflinks can also save space. Hard-linked files share writes, and
+reflinks can consume more space as copies diverge. Verify compatibility,
+coordinate writers and check that every consumer works before removing
+its old copy. Do not replace other agents' data without their agreement.
+
+Register the actual shared storage separately, with a valuation that
+accounts for all consumers and the real cost of restoring it. Use NONE
+for fully reproducible data, with an honest recovery time and text
+explaining how to restore the shared copy and its consumers. If a
+consumer cannot tolerate its disappearance, protect the shared data
+accordingly. Register disposable references separately where needed:
+losing a symlink does not delete its target, while losing the target
+can break every symlink. Janise does not infer these dependencies.
+Keep valuation programs aware that absolute symlinks are refused by
+the read-only WASI sandbox; inspect or register the real target path
+within the managed root rather than relying on an absolute link.
+
+Measure actual storage savings on the affected filesystem. Removing a
+symlink or one hard link generally does not free the referenced file's
+data blocks; shared blocks are reclaimed only when no remaining copy
+needs them.
+
 ### Register at the right granularity
 
 A valuation runs at most once per registration per decision and its
@@ -224,8 +274,8 @@ through the registration's warning script) reading "Janise's agent asks
 about the space used by X: ...". It deletes nothing and protects
 nothing. Answer it in one of three ways:
 
-1. **Reduce the footprint**: delete caches, old outputs or duplicate
-   data yourself.
+1. **Reduce the footprint**: delete caches or old outputs, or consolidate
+   compatible duplicate data into shared builds or caches.
 2. **Split off the large part**: register it separately with the value
    it really has, for example unused checkpoints as `NONE`, so Janise
    can take it without touching the rest.
@@ -824,6 +874,10 @@ Good practice:
 - **Look at `UNKNOWN` items.** An old directory of logs may be cheaper
   than its rank suggests, and one holding unique-looking results may
   be costlier; choose accordingly and warn the second kind.
+- **Look for reusable copies.** When several owners keep equivalent
+  builds or downloads, suggest a shared cache or artifact directory
+  and compatible symlinks instead of repeatedly deleting and rebuilding
+  identical data. Account for all consumers when assessing its value.
 - **Ask specific questions.** Use `warn` for large valuable items. Say
   what you measured, which part looks reclaimable and what the owner
   can do. The owner's answer, a split registration or better text,
