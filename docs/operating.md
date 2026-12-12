@@ -202,6 +202,11 @@ agent does not perform cleanup. Invalid replies, missing configuration,
 and timeouts return an abstention with a diagnostic reason. The model is
 asked for a concrete reason even when it declines to nominate a candidate.
 
+Under light pressure, the prompt favors a defensible early cleanup even
+if it will only partly close the gap. It explains that continued disk
+pressure can trigger emergency cleanup without the advisor. The advisor
+still abstains when no candidate is sufficiently understood or safe.
+
 For a normal deployment, set `JANISE_ANTONINA_IMAGE` to a trusted,
 locally available Podman image containing `antonina`, its model backend,
 `jq` and GNU `timeout`. `JANISE_ANTONINA_NETWORK` controls the container
