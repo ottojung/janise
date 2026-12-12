@@ -12,7 +12,7 @@ use super::delete::Attempt;
 use super::hooks::NOTICE_FILE;
 use super::registry;
 pub use super::session::{Dry, Session};
-use super::{Candidate, Config, Item, Mount, World, discover};
+use super::{Candidate, Config, Item, Mount, World, discover_entries};
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 

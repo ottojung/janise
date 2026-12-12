@@ -475,8 +475,11 @@ kind: requirement
 
 A finite valuation may provide one `subpath` relative to its input path.
 Omitting it or returning "." proposes the whole item subject to existing
-boundaries. Its recovery time and permanent loss describe only the
-proposed target. An invalid proposal is UNKNOWN for the ordinary parent
+boundaries. Discovery considers each mount location once before its
+interior regions. It never represents the same governed mount contents
+as both its root and separate candidates. A valuation stays within its
+discovered region and cannot enlarge it. Its recovery time and permanent
+loss describe only the proposed target. An invalid proposal is UNKNOWN for the ordinary parent
 region and does not remove any protections. Janise reevaluates after
 each live deletion, with no special cases for particular paths.
 

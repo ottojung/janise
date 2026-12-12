@@ -1,3 +1,6 @@
+mod discovery;
+mod narrow;
+
 use super::{Env, Topology, wasm};
 
 #[test]

@@ -176,9 +176,12 @@ instruction limit warns at the registered path itself. Do not fall back to an an
 registration does not provide one: use the default.
 
 Discover mounts beneath the configured root, including the mount
-containing the root. A finite whole-scope result for an explicitly
-registered root can nominate it as one candidate, including a mount
-root. If the move fails, only its eligible children are processed. Distinguish mount identity (the rename boundary)
+containing the root. Consider each mount location first. An explicitly
+registered mount root with no overlapping view supplies one candidate
+for the contents it governs. Descend to independently registered regions
+only where they exist. If a mount has no explicit registration, or if
+mounted views overlap, partition its entries before selecting a region.
+An approved whole mount uses the ordinary eligible-children batch. Distinguish mount identity (the rename boundary)
 from filesystem identity (the shared available-space budget). Collect
 only from the filesystem currently under pressure; consider eligible
 paths across its mounts without counting aliases twice. Mountinfo root
@@ -195,6 +198,14 @@ Do not descend into a homogeneous subtree just to discover candidates:
 the subtree is already a candidate. Infinite-value subtrees without
 nested overrides need no further exploration. Unavailable or read-only
 mounts do not prevent collection on other mounts.
+
+The walk emits a mounted root at most once and never also emits its own
+governed entries as candidates. Interior candidates are in disjoint
+regions belonging to separate registrations, or in a partition of an
+unanchored or aliased mount. A valuation can leave a candidate unchanged
+or narrow it within its region, but cannot move up. Therefore two
+distinct regions cannot nominate the same deletion path. In particular,
+there is only one candidate that can nominate its mount location.
 
 No special priority is assigned based on names such as bin or home.
 Janise is subject to the same registration rules as other applications.

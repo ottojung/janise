@@ -12,12 +12,7 @@ impl Session<'_> {
             return Some(candidate.clone());
         };
         let valuation::Target::Below(relative) = value.target else {
-            let mut whole = candidate.clone();
-            if self.items[index].path == whole.mount {
-                whole.path = whole.mount.clone();
-                whole.directory = true;
-            }
-            return Some(whole);
+            return Some(candidate.clone());
         };
         let path = self.items[index].path.join(relative);
         let remainder = path.strip_prefix(&candidate.path).ok()?;

@@ -1,4 +1,4 @@
-use super::{Candidate, PathBuf, Session, discover};
+use super::{Candidate, NOTICE_FILE, PathBuf, Session, discover_entries};
 use std::collections::HashSet;
 
 /// A mount-root batch may only take direct children admitted by discovery.
@@ -13,7 +13,7 @@ pub fn mount_children(session: &Session, candidate: &Candidate) -> Option<HashSe
         .filter(|m| m.pool == candidate.pool && !m.read_only)
         .map(|m| m.point.clone())
         .collect();
-    let children = discover(
+    let children = discover_entries(
         &session.config.root,
         &mounts,
         &targets,
@@ -28,6 +28,7 @@ pub fn mount_children(session: &Session, candidate: &Candidate) -> Option<HashSe
                 c.mount == candidate.mount
                     && c.registration == candidate.registration
                     && c.path.parent() == Some(candidate.path.as_path())
+                    && c.path.file_name() != Some(std::ffi::OsStr::new(NOTICE_FILE))
             })
             .map(|c| c.path)
             .collect(),
