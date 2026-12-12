@@ -39,8 +39,8 @@ trap 'exit 1' HUP INT TERM
 export JANISE_ANTONINA_GO_AUTH_FILE="$scratch/auth.json"
 export JANISE_ANTONINA_GO_MODELS_FILE="$here/antonina-go-models.json"
 reply=$(printf '%s\n' "$context" | "$here/antonina-agent.sh") || abstain
-choice=$(printf '%s\n' "$reply" | jq -er '.delete | capture("^/candidate/(?<index>[0-9]+)$").index | tonumber') || {
-  printf '%s\n' "$reply" | jq -ce '{abstain:true,reason:(.reason // "Go advisor abstained.")}'
+choice=$(printf '%s\n' "$reply" | jq -er '.delete | strings | capture("^/candidate/(?<index>[0-9]+)$").index | tonumber') || {
+  printf '%s\n' "$reply" | jq -ce '{abstain:true,reason:(if ((.reason|type) == "string") and (.reason | test("\\S")) then .reason else "Go advisor abstained without a reason." end)}'
   exit 0
 }
 printf '%s\n' "$request" | jq -ce --argjson i "$choice" --argjson decision "$reply" '

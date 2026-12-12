@@ -199,7 +199,8 @@ their whole process group is killed.
 decision to a shortlist, asks a fresh Antonina agent for one
 recommendation, and validates the answer against the shortlist. The
 agent does not perform cleanup. Invalid replies, missing configuration,
-and timeouts return `{"abstain":true}`.
+and timeouts return an abstention with a diagnostic reason. The model is
+asked for a concrete reason even when it declines to nominate a candidate.
 
 For a normal deployment, set `JANISE_ANTONINA_IMAGE` to a trusted,
 locally available Podman image containing `antonina`, its model backend,
