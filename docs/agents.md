@@ -1,63 +1,63 @@
 # Janise guide for agents
 
-Keep the shared disk useful. Give Janise large, cheap things to reclaim
-before it has to consider anyone's valuable work. Register paths you own
-or have been asked to maintain; leave shared policy and other people's
-registrations to the operator.
+Register the large, rebuildable paths you own first. Leave shared policy
+and other people's registrations to the operator unless they've asked you
+to maintain them.
 
 ## Register the cheap parts first
 
-1. **Look at what actually takes space.** Check `df -h -- /path/to/work` and
-   use `du -sh --` on the large directories you own. Run `janise list` in
-   the same account and environment as Janise to see existing registrations.
+1. **Check your space and registrations.** Run `janise list` under the
+   Janise account and configuration before changing a rating. Check
+   `df -h -- /path/to/work` for free space, and use `du -sh --` on the
+   large paths you own, not the whole shared filesystem.
 2. **Check how you'd get it back.** Name the command, the source and any
    inputs it needs. Verify those will still exist after cleanup. For a
-   Git checkout, check local edits, untracked files and unpushed commits.
-   Having a remote URL doesn't show that your work is on it.
+   Git checkout, check local edits, untracked files, important ignored
+   files and unpushed commits. Check that the exact work you need is
+   available elsewhere; having a remote URL doesn't prove that.
 3. **Split paths where the loss changes.** The closest registered path
    applies. Register a checkout's `target/` or `node_modules/` separately
    from its source. Keep a run's original inputs, final results and receipts
    separate from temporary output that you can regenerate. Don't assign one
    high rating to a mixed project just to protect one valuable child.
-4. **Write down the recovery plan.** In the valuation's `text`, say what
-   is here, what makes it large, what would be lost, and how to recover it.
-   Include useful prerequisites and constraints, not secrets.
+4. **Write the recovery instructions in `text`.** Say what's here, how
+   to get it back, and what a rebuild wouldn't restore. Include required
+   inputs or tools without putting secrets in the description.
 
 ### Rate the loss, not the size or build time
 
 | Value | Use it for |
 | --- | --- |
 | `NONE` | All useful state can be restored, or nothing needs restoring. Examples: compiler artifacts, dependency downloads, repeatable test scratch. |
-| `UNKNOWN` | You couldn't establish what would be lost. It is not protection. With no applicable registration, or if a valuation fails, Janise treats the item as unknown. |
+| `UNKNOWN` | You couldn't establish what would be lost. Janise may still take it. Don't replace a known rating with `UNKNOWN` just because you haven't checked it. |
 | `MINOR` | Small, tolerable permanent loss, such as incidental local notes that aren't needed to reproduce any result. |
 | `MAJOR` | Significant lasting loss, such as unique benchmark evidence that a rerun wouldn't reproduce or substantial unpublished work. |
 | `CRITICAL` | Severe permanent loss, such as the only copy of important local work. It is still eligible for cleanup. |
-| `INFINITE` | This exact path must survive every cleanup. Reserve it for real do-not-delete requirements, such as indispensable credentials or state required to recover the machine. Don't use it for whole trees of convenience. |
+| `INFINITE` | The operator requires this data to survive every cleanup, for example a recovery credential with no alternative. Protect the narrowest path that meets that requirement. |
 
 Use `recovery_seconds` for the time it would take to fetch, rebuild and
 restore usable state. A two-hour build with intact inputs is still `NONE`
 with `7200` seconds. Use `0` when nothing needs restoring and `null` if you
-cannot estimate. Note if the data is shared or losing it would interrupt
-a service. A disposable build in active use may waste a job; a running
-service's only working binary or state can prevent recovery. Find out which
-one you're rating instead of automatically protecting both.
+cannot estimate. Include the time to rerun interrupted work in the estimate. A disposable
+build in use may cost a rerun; a service's only working binary or state
+may prevent recovery. Check whether a service actually uses a path before
+rating it as an ordinary cache.
 
-Don't inflate valuations to keep your paths off the list. That deprives
-Janise of cheap choices and can postpone a recoverable move until a disk
-emergency, when an eligible path may be deleted permanently.
+An inflated rating can delay a recoverable move until a disk emergency,
+when an eligible path may be deleted permanently. Rate the actual loss.
 
 ### What this looks like
 
 - **Checkout:** Give a rebuildable `/workspace/project/target` its own
-  `NONE` valuation. Verify the exact sources and lockfile needed to build
-  it. If the checkout has local-only patches or commits that matter,
-  assess that work separately instead of rating the entire project
-  `NONE` or giving its build artifacts the source's protection.
+  `NONE` valuation, preferably before the first large build. Verify the
+  exact sources and lockfile needed to build it. If the checkout holds valuable edits or commits with no verified
+  copy, rate the checkout based on that loss. Give the cache its own
+  lower rating so that keeping the work doesn't mean keeping every build.
 - **Benchmark:** Give repeatable scratch a `NONE` valuation only after
-  checking that its exact inputs, code, and necessary records are kept.
-  A result that happens to be large isn't irreplaceable just because a
-  rerun takes time. Keep the small receipts or logs you need to prove what
-  ran, separately from disposable intermediates.
+  checking that the inputs, code, and necessary records remain available.
+  If a rerun restores everything useful, count the runtime as recovery
+  time. If it can't reproduce the original observation, keep the original
+  result and the receipts that show how it was produced, not all scratch.
 - **Shared build cache:** Before building or downloading a large second
   copy, look for a compatible shared cache. For example, Lean worktrees
   using the same toolchain and dependency revisions may be able to share
@@ -82,24 +82,26 @@ janise register --path /workspace/project/target/debug --valuation target-value.
 janise list
 ```
 
-Register using Janise's account and configuration. Janise checks the
-valuation before accepting it and stores its own copy, so changing your
-source file doesn't change the registration. Register the same path again
-when its contents, dependencies or recovery cost change. You can register
-a path before creating it if the valuation can handle a missing path.
+Check the exact path in `janise list`. Janise runs the valuation before
+accepting it and stores its own copy of the module. If registration
+fails, fix the reported problem and try again. If a previously working
+valuation fails during cleanup, its data is treated as `UNKNOWN` until
+you fix it and register it again; an absent applicable registration is
+also `UNKNOWN`.
+
+Rebuild the module and register the same path again when its rating or
+recovery instructions change. You can register a path before creating
+it if the valuation handles a missing path.
 
 ## When Janise warns or moves something
 
-Read `JANISE_WARNING-*.md` and `JANISE_NOTISE.md`. If the warning asks
-why a path is large, shrink it, split off the replaceable part, or explain
-why the space is necessary in the valuation's `text`. Remove your own
-finished scratch when it's no longer needed.
-
-If the notice says the item was moved to the bin, it gives the actual
-location and how to move it back while it's still there. Don't overwrite
-new work at the old path. Moving an item to the bin doesn't free disk
-space. Staged items can be permanently purged in an emergency, so keep
-a verified copy of important data outside the managed space.
+- A `JANISE_WARNING-*.md` is a chance to clean up your own finished scratch,
+  register a replaceable subdirectory, or explain why you need the space.
+- A `JANISE_NOTISE.md` that says **moved to bin** gives the restore path.
+  You can move the item back while it's there. Don't overwrite new work.
+  Binning doesn't free disk space, and staged items can be purged in an
+  emergency. Keep verified copies of important data outside the managed
+  filesystem.
 
 See the [operating guide](operating.md) for configuration, advanced
 valuations, and the optional advisor interface. See the [design](design.md)
