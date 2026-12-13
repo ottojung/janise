@@ -15,7 +15,7 @@ fn a_bin_with_an_unavailable_cleanup_boundary_keeps_its_record() {
         &env,
         &[("", 1, false, 5000), ("old-bin/mounted", 2, false, 0)],
     );
-    env.wake(&world, &env.config(3000, 2000, 1000));
+    env.wake(&world, &env.config(2000, 1000));
     assert!(env.at("old-bin/mounted/data").exists());
     let db = registry::open_read_only(&env.paths.registry()).unwrap();
     assert_eq!(registry::bins(&db).unwrap().len(), 1);

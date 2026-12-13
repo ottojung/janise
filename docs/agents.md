@@ -93,10 +93,8 @@ Rebuild the module and register the same path again when its rating or
 recovery instructions change. You can register a path before creating
 it if the valuation handles a missing path.
 
-## When Janise warns or moves something
+## If Janise moves your files
 
-- A `JANISE_WARNING-*.md` is a chance to clean up your own finished scratch,
-  register a replaceable subdirectory, or explain why you need the space.
 - A `JANISE_NOTISE.md` that says **moved to bin** gives the restore path.
   You can move the item back while it's there. Don't overwrite new work.
   Binning doesn't free disk space, and staged items can be purged in an

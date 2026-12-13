@@ -40,7 +40,7 @@ fn a_compiled_valuation_reads_only_beneath_the_root() {
         janise: JANISE.into(),
     };
     let module = compile(env.temp.path());
-    let raw = world.valuate(&module, &item, &env.config(3, 2, 1));
+    let raw = world.valuate(&module, &item, &env.config(2, 1));
     assert!(matches!(raw, Raw::Output(ref out) if out == REPORT.as_bytes()));
     assert_eq!(std::fs::read_dir(&item).unwrap().count(), 6);
     assert_eq!(std::fs::read_to_string(item.join("inside")).unwrap(), "in");

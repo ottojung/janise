@@ -1,11 +1,11 @@
 use super::Env;
-use janise::hooks::create_once;
+use janise::hooks::{NOTICE_FILE, create_once};
 use std::io::{Error, Write};
 
 #[test]
 fn a_failed_write_leaves_nothing_behind_and_an_existing_file_is_kept() {
     let env = Env::new();
-    let file = env.at("JANISE_WARNING-0000000000000000.md");
+    let file = env.at(NOTICE_FILE);
     let failed = create_once(&file, |f| {
         f.write_all(b"part").and(Err(Error::other("full")))
     });

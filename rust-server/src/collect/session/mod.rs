@@ -6,7 +6,6 @@ mod notify;
 mod outcome;
 mod scope;
 mod target;
-mod warn;
 
 use super::bin::Bins;
 use super::{Candidate, Config, Item, Valuation, World, bin, encode, hooks, progress, valuation};
@@ -19,7 +18,7 @@ pub struct Session<'a> {
     pub world: &'a dyn World,
     pub config: &'a Config,
     pub items: &'a [Item],
-    /// Set in a dry run, which reports warnings instead of delivering them.
+    /// Set in a dry run, which reports effects without committing them.
     pub dry: Option<&'a Dry>,
     /// The automatic bins: recorded paths, per-mount and fallback bins.
     pub bins: &'a mut Bins,

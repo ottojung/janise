@@ -35,7 +35,6 @@ pub fn fixture(interval: &str) -> Env {
     let path = env.paths.config_file();
     let mut config: Value = serde_json::from_slice(&fs::read(&path).unwrap()).unwrap();
     config["wake_up_interval"] = json!(interval);
-    config["space_limit_warning"] = json!("1000TB");
     config["space_limit_light"] = json!("999TB");
     fs::write(path, config.to_string()).unwrap();
     env

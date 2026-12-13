@@ -5,10 +5,9 @@ use std::time::Duration;
 
 impl Env {
     /// Limits in bytes for the single test filesystem.
-    pub fn config(&self, warning: u64, light: u64, emergency: u64) -> Config {
+    pub fn config(&self, light: u64, emergency: u64) -> Config {
         Config {
             wake_up_interval: Duration::from_secs(1),
-            space_limit_warning: warning,
             space_limit_light: light,
             space_limit_emergency: emergency,
             root: self.root.clone(),
@@ -27,7 +26,6 @@ impl Env {
         std::fs::create_dir_all(&self.paths.config).unwrap();
         let config = json!({
             "wake_up_interval": "5 minutes",
-            "space_limit_warning": "3KB",
             "space_limit_light": "2KB",
             "space_limit_emergency": "1KB",
             "root": self.root,

@@ -12,7 +12,5 @@ pub struct Ctx<'a> {
     pub interactive: Option<&'a Interactive>,
     pub options: RunOptions,
     pub skip: HashSet<PathBuf>,
-    pub warned: HashSet<PathBuf>,
     pub bin_credit: u64,
-    pub asked: HashSet<PathBuf>,
 }

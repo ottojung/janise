@@ -4,7 +4,6 @@ use super::{Config, RunOptions};
 pub enum Mode {
     #[default]
     Auto,
-    Warning,
     Light,
     Critical,
 }
@@ -21,15 +20,7 @@ impl RunOptions {
         {
             return Some(Mode::Critical);
         }
-        if effective >= config.space_limit_warning {
-            return None;
-        }
-        match self.mode {
-            Mode::Warning => Some(Mode::Warning),
-            Mode::Auto if effective >= config.space_limit_light => Some(Mode::Warning),
-            _ if effective >= config.space_limit_light => None,
-            _ => Some(Mode::Light),
-        }
+        (effective < config.space_limit_light).then_some(Mode::Light)
     }
 
     pub fn asks_agent(self, mode: Mode) -> bool {

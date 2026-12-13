@@ -13,7 +13,7 @@ fn bins_are_prepared_only_for_potentially_reclaimable_mounts() {
     env.register("", &wasm::infinite(), &[]);
     env.register("child", &wasm::value("NONE", "0"), &[]);
     let world = Topology::new(&env, &[("", 1, false, 5000), ("child", 2, false, 5000)]);
-    let config = env.config(3000, 2000, 1000);
+    let config = env.config(2000, 1000);
     env.wake(&world, &config);
     let records = bins(&env);
     assert_eq!(records.len(), 1);
@@ -37,7 +37,7 @@ fn bin_recovery_forgets_only_missing_bins_and_preserves_data() {
     env.register("", &wasm::infinite(), &[]);
     env.wake(
         &Topology::new(&env, &[("", 1, false, 5000)]),
-        &env.config(3000, 2000, 1000),
+        &env.config(2000, 1000),
     );
     assert!(env.at("owned/left").exists());
     assert!(env.at("foreign/valuable").exists());

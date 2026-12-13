@@ -1,4 +1,4 @@
-use super::{Session, Valuation, encode, failure, progress, valuation};
+use super::{Session, Valuation, failure, progress, valuation};
 
 /// Why a registration without a stored module has no valuation.
 pub const DELETED: &str = "it failed earlier, so Janise deleted its stored module";
@@ -23,12 +23,11 @@ impl Session<'_> {
                 };
                 valuation::interpret(raw, config)
                     .map(|value| self.guard(index, value))
-                    .map_err(|why| failure::failed(item, config, &why, self.dry, self.interactive))
+                    .map_err(|why| failure::failed(item, &why, self.dry, self.interactive))
             }
         };
         if let (true, Err(reason)) = (stored, &outcome) {
-            let path = encode(&item.path);
-            eprintln!("janise: valuation of {path} failed: {reason}");
+            eprintln!("janise: {reason}");
         }
         self.outcomes.insert(index, outcome.clone());
         outcome

@@ -10,7 +10,7 @@ fn the_dry_run_stops_when_its_estimate_reaches_the_light_limit() {
     }
     let before = state(&env);
     let world = Fake::new(&env, 1000);
-    dry_run(&world, &env.config(1000, 750, 550), &env.paths);
+    dry_run(&world, &env.config(750, 550), &env.paths);
     assert_eq!(state(&env), before);
     assert_eq!(world.counts(), [2, 0, 0]);
 }

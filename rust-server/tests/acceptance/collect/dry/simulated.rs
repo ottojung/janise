@@ -14,7 +14,7 @@ fn expired_registrations_do_not_partition_dry_run_candidates() {
     )
     .unwrap();
     let before = state(&env);
-    let output = dry(&env, "1000TB", "999TB", "998TB");
+    let output = dry(&env, "999TB", "998TB");
     assert_eq!(state(&env), before);
     let root = env.root.display();
     assert!(
@@ -42,7 +42,7 @@ fn a_reported_failed_module_is_not_executed_again() {
     env.register_failing("", &wasm::broken());
     let before = state(&env);
     let world = Fake::new(&env, 0);
-    dry_run(&world, &env.config(1000, 750, 550), &env.paths);
+    dry_run(&world, &env.config(750, 550), &env.paths);
     assert_eq!(state(&env), before);
     assert_eq!(world.valuations.get(), 1);
 }

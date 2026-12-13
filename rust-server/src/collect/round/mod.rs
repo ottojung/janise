@@ -2,7 +2,6 @@ mod act;
 mod choose;
 mod collect;
 mod dry;
-mod forecast;
 mod options;
 mod pool;
 pub(super) use options::progress;
@@ -19,5 +18,4 @@ use super::{
 use super::{agent, hooks, valuation};
 use options::Run;
 pub use options::{Mode, RunOptions, dry_run, run_wake, wake_up};
-use reasons::warn_once;
 use std::collections::HashSet;

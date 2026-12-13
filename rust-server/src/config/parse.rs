@@ -16,7 +16,6 @@ pub fn parse(text: &str) -> Result<Config, String> {
     let seconds = |key| fields::string(table, key).and_then(units::seconds);
     let config = Config {
         wake_up_interval: seconds("wake_up_interval")?,
-        space_limit_warning: size("space_limit_warning")?,
         space_limit_light: size("space_limit_light")?,
         space_limit_emergency: size("space_limit_emergency")?,
         root: fields::path(table, "root")?,
@@ -28,10 +27,8 @@ pub fn parse(text: &str) -> Result<Config, String> {
         agent_script: fields::path_or_null(table, "agent_script")?,
         notification_script: fields::path_or_null(table, "notification_script")?,
     };
-    let ordered = config.space_limit_emergency < config.space_limit_light
-        && config.space_limit_light < config.space_limit_warning;
-    match ordered {
+    match config.space_limit_emergency < config.space_limit_light {
         true => Ok(config),
-        false => Err("space limits must satisfy emergency < light < warning".into()),
+        false => Err("space limits must satisfy emergency < light".into()),
     }
 }

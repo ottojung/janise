@@ -26,7 +26,7 @@ fn a_deleted_path_keeps_its_registration_until_it_stays_idle_for_the_retention_p
         env.file(&format!("{name}/data"), 100);
         env.register(name, &wasm::value("NONE", "0"), &[]);
     }
-    let mut config = env.config(1000, 750, 550);
+    let mut config = env.config(750, 550);
     config.deleted_path_retention = Duration::from_secs(10 * DAY as u64);
     env.logging(&mut config);
     env.wake(&Fake::new(&env, 0), &config);

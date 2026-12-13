@@ -28,7 +28,7 @@ fn bin_credit_stops_staging_without_increasing_df_and_restore_survives_a_wake() 
         env.file(file, 100);
     }
     let world = Fake::new(&env, 1000);
-    let config = env.config(1000, 750, 550);
+    let config = env.config(750, 550);
     env.wake(&world, &config);
     assert_eq!(world.available(&env.root).unwrap(), 600);
     assert!(env.at("c").exists() && env.at("d").exists());

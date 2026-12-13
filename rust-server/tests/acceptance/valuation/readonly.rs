@@ -19,7 +19,7 @@ fn a_valuation_cannot_modify_the_filesystem() {
     let world = System {
         janise: JANISE.into(),
     };
-    let raw = world.valuate(&module, &root.join("victim"), &env.config(3, 2, 1));
+    let raw = world.valuate(&module, &root.join("victim"), &env.config(2, 1));
     assert!(matches!(raw, Raw::Output(ref out) if out == b"done"));
     let mut names: Vec<_> = std::fs::read_dir(root)
         .unwrap()

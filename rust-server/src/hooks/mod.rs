@@ -5,7 +5,6 @@ mod notice;
 mod notice_file;
 mod run;
 mod wait;
-mod warn;
 
 use super::config::Config;
 use super::registry::decode;
@@ -15,7 +14,6 @@ pub use date::utc;
 pub use notice::{global, notify};
 pub use notice_file::{NOTICE_FILE, only_notice};
 pub use run::{Invocation, run};
-pub use warn::{WARNING_PREFIX, warn};
 
 /// Run and require a successful exit, returning captured stdout.
 pub fn run_ok(call: Invocation) -> Result<Vec<u8>, String> {

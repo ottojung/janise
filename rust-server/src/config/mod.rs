@@ -14,7 +14,6 @@ use std::time::Duration;
 #[derive(Clone, Debug, PartialEq)]
 pub struct Config {
     pub wake_up_interval: Duration,
-    pub space_limit_warning: u64,
     pub space_limit_light: u64,
     pub space_limit_emergency: u64,
     pub root: PathBuf,

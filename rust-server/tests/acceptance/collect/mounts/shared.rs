@@ -14,7 +14,7 @@ fn shared_mounts_share_one_budget_and_dry_estimates_are_per_pool() {
         ("c", 3, false, 850),
     ];
     let world = Topology::new(&env, &entries);
-    let config = env.config(1000, 750, 550);
+    let config = env.config(750, 550);
     janise::collect::dry_run(&world, &config, &env.paths);
     assert_eq!(world.fake.sizes.get(), 0);
     assert!(!env.at("a/.janise-bin").exists());

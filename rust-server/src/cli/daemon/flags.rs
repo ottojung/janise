@@ -20,10 +20,9 @@ pub fn parse(args: &[OsString]) -> Result<(bool, RunOptions), String> {
                 mode_seen = true;
                 options.mode = match args.next().and_then(|a| a.to_str()) {
                     Some("auto") => Mode::Auto,
-                    Some("warning") => Mode::Warning,
                     Some("light") => Mode::Light,
                     Some("critical") => Mode::Critical,
-                    _ => return Err("--mode requires auto, warning, light or critical".into()),
+                    _ => return Err("--mode requires auto, light or critical".into()),
                 };
             }
             _ => {

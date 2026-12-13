@@ -18,7 +18,7 @@ fn registered_scripts_run_from_private_store_copies() {
     let listing = String::from_utf8(env.janise(&["list"]).stdout).unwrap();
     assert!(listing.contains(&format!("{}\n", env.at("d").display())));
     assert!(listing.contains("notification script: yes"));
-    env.wake(&Fake::new(&env, 0), &env.config(3000, 2000, 1000));
+    env.wake(&Fake::new(&env, 0), &env.config(2000, 1000));
     assert!(!env.at("d").exists());
     let ran = std::fs::read_to_string(&log).unwrap();
     assert_eq!(ran.trim(), item.notify_script().unwrap().to_str().unwrap());

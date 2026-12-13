@@ -46,5 +46,5 @@ pub fn run_wake(world: &dyn World, config: &Config, paths: &Paths, options: RunO
     if run.dry.is_none() && run.interactive.is_none() {
         initialize(&mut bins, world, config, &items, &paths.registry(), &mounts);
     }
-    round(world, config, paths, &items, &mounts, &mut bins, run);
+    round(world, config, paths, &mounts, &mut bins, run);
 }

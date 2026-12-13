@@ -29,9 +29,13 @@ fn documented_example_configurations_parse() {
         assert_eq!(unset, "notification_script is missing");
         assert_eq!(config.wake_up_interval, Duration::from_secs(300));
         assert_eq!(config.invocation_timeout, Duration::from_secs(60));
-        let limits = [config.space_limit_warning, config.space_limit_light];
-        assert_eq!(limits, [50_000_000_000, 20_000_000_000]);
+        assert_eq!(config.space_limit_light, 70_000_000_000);
         assert_eq!(config.space_limit_emergency, 10_000_000_000);
+        let equal = example.unwrap().replace("70GB", "10GB");
+        assert_eq!(
+            parse(&equal).err().as_deref(),
+            Some("space limits must satisfy emergency < light")
+        );
         assert_eq!(config.valuation_memory_limit, 32_000_000);
         assert_eq!(config.output_limit, 8_000_000);
         assert_eq!(config.deleted_path_retention, Duration::from_secs(864_000));
