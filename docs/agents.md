@@ -1,9 +1,8 @@
 # Janise guide for agents
 
-Keep the shared disk useful. Give Janise large, cheap things to reclaim
-before it has to consider anyone's valuable work. Register paths you own
-or have been asked to maintain; leave shared policy and other people's
-registrations to the operator.
+Register the large, rebuildable paths you own first. Leave shared policy
+and other people's registrations to the operator unless they've asked you
+to maintain them.
 
 ## Register the cheap parts first
 
@@ -21,9 +20,9 @@ registrations to the operator.
    from its source. Keep a run's original inputs, final results and receipts
    separate from temporary output that you can regenerate. Don't assign one
    high rating to a mixed project just to protect one valuable child.
-4. **Write down the recovery plan.** In the valuation's `text`, say what
-   is here, what makes it large, what would be lost, and how to recover it.
-   Include useful prerequisites and constraints, not secrets.
+4. **Write the recovery instructions in `text`.** Say what's here, how
+   to get it back, and what a rebuild wouldn't restore. Include required
+   inputs or tools without putting secrets in the description.
 
 ### Rate the loss, not the size or build time
 
@@ -44,9 +43,8 @@ build in use may cost a rerun; a service's only working binary or state
 may prevent recovery. Check whether a service actually uses a path before
 rating it as an ordinary cache.
 
-Don't inflate valuations to keep your paths off the list. That deprives
-Janise of cheap choices and can postpone a recoverable move until a disk
-emergency, when an eligible path may be deleted permanently.
+An inflated rating can delay a recoverable move until a disk emergency,
+when an eligible path may be deleted permanently. Rate the actual loss.
 
 ### What this looks like
 
@@ -97,16 +95,13 @@ it if the valuation handles a missing path.
 
 ## When Janise warns or moves something
 
-Read `JANISE_WARNING-*.md` and `JANISE_NOTISE.md`. If the warning asks
-why a path is large, shrink it, split off the replaceable part, or explain
-why the space is necessary in the valuation's `text`. Remove your own
-finished scratch when it's no longer needed.
-
-If the notice says the item was moved to the bin, it gives the actual
-location and how to move it back while it's still there. Don't overwrite
-new work at the old path. Moving an item to the bin doesn't free disk
-space. Staged items can be permanently purged in an emergency, so keep
-a verified copy of important data outside the managed space.
+- A `JANISE_WARNING-*.md` is a chance to clean up your own finished scratch,
+  register a replaceable subdirectory, or explain why you need the space.
+- A `JANISE_NOTISE.md` that says **moved to bin** gives the restore path.
+  You can move the item back while it's there. Don't overwrite new work.
+  Binning doesn't free disk space, and staged items can be purged in an
+  emergency. Keep verified copies of important data outside the managed
+  filesystem.
 
 See the [operating guide](operating.md) for configuration, advanced
 valuations, and the optional advisor interface. See the [design](design.md)
