@@ -1,3 +1,5 @@
+mod menu;
+
 use super::encode;
 use std::{
     io::{self, Write},
@@ -11,21 +13,13 @@ pub enum Choice {
     Stop,
 }
 
-pub fn ask(path: &Path, registration: Option<&Path>, parent: Option<&Path>) -> Choice {
-    println!("Janise selected {:?} for deletion.", encode(path));
-    println!("  1. Yes, delete the selected path");
-    match registration {
-        Some(scope) => println!("  2. No, skip registration {:?}", encode(scope)),
-        None => println!("  2. No, skip this unregistered path"),
-    }
-    match parent {
-        Some(path) => println!(
-            "  3. No, delete the whole parent path {:?} instead",
-            encode(path)
-        ),
-        None => println!("  3. Whole parent path unavailable"),
-    }
-    println!("  4. No, stop without deleting this item");
+pub fn ask(
+    path: &Path,
+    registration: Option<&Path>,
+    parent: Option<&Path>,
+    action: &str,
+) -> Choice {
+    menu::show(path, registration, parent, action);
     loop {
         print!("Choice [1-4]: ");
         let mut input = String::new();

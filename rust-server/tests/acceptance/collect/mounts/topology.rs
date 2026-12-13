@@ -36,6 +36,9 @@ impl World for Topology {
     fn size(&self, path: &Path) -> u64 {
         self.fake.size(path)
     }
+    fn bin_bytes(&self, path: &Path) -> u64 {
+        self.used(path)
+    }
     fn valuate(&self, module: &Path, path: &Path, config: &Config) -> Raw {
         self.fake.valuate(module, path, config)
     }

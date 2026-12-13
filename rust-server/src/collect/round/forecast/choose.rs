@@ -11,12 +11,12 @@ pub fn candidate(
         return Some(first);
     }
     let available = measure(session.world, pool.id, &pool.rep, run.dry)?;
-    agent::consult(
+    Some(agent::consult(
         session,
         candidates,
-        None,
+        first,
         available,
         &pool.rep,
         &mut HashSet::new(),
-    )
+    ))
 }

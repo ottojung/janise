@@ -1,25 +1,27 @@
 mod assess;
 mod create;
 mod identify;
-mod mount_id;
 mod place;
 mod recover;
 mod remove;
 mod rename;
 mod sibling;
+mod staged;
 
 use super::delete::Attempt;
 use super::hooks::NOTICE_FILE;
 use super::registry;
 pub use super::session::{Dry, Session};
-use super::{Candidate, Config, Item, Mount, World, discover_entries};
+use super::{Candidate, Config, Item, Mount, Valuation, World, discover_entries, valuation};
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 
+pub use assess::mount_id;
 pub use place::initialize;
 pub use recover::recover;
-pub use remove::remove;
-pub use rename::{mount_children, transfer};
+pub use rename::{Transfer, mount_children, transfer};
+use staged::move_with_receipt;
+pub use staged::{Entry, Receipt, lookup, purge};
 
 /// The bin immediately beneath a mount root is `.janise-bin`; numbered
 /// variants follow when that name is taken by something Janise does not own.
@@ -29,6 +31,7 @@ pub const PREFIX: &str = ".janise-bin";
 /// mount, and fallback bins serving a parent directory.
 #[derive(Default)]
 pub struct Bins {
+    pub staged: Vec<Entry>,
     pub recorded: HashMap<PathBuf, Option<(u64, u64)>>,
     pub mounts: HashMap<PathBuf, PathBuf>,
     pub parents: HashMap<PathBuf, PathBuf>,

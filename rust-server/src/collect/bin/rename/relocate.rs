@@ -1,4 +1,4 @@
-use super::{NOTICE_FILE, Path, PathBuf, io, move_from};
+use super::{NOTICE_FILE, Path, PathBuf, Receipt, io, move_from, move_with_receipt};
 use std::{collections::HashSet, fs::File, os::unix::fs::MetadataExt};
 
 pub(super) fn relocate(
@@ -7,6 +7,7 @@ pub(super) fn relocate(
     bin: &Path,
     protected: &HashSet<PathBuf>,
     allowed: Option<&HashSet<PathBuf>>,
+    receipt: &Receipt,
 ) -> io::Result<Vec<PathBuf>> {
     let original = saved.metadata()?;
     let current = std::fs::symlink_metadata(path)?;
@@ -23,7 +24,13 @@ pub(super) fn relocate(
         {
             continue;
         }
-        if let Ok(moved_entry) = move_from(saved, &entry.file_name(), bin) {
+        let receipt = Receipt {
+            original: child,
+            ..receipt.clone()
+        };
+        if let Ok(moved_entry) = move_with_receipt(bin, &receipt, |moved| {
+            move_from(saved, &entry.file_name(), moved)
+        }) {
             moved.push(moved_entry);
         }
     }

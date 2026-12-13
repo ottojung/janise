@@ -38,7 +38,7 @@ fn dry_daemon_repeats_without_collecting() {
     let _preview = Run::start(&env, &["run", "--dry", "--daemon"]);
     assert!(wait_until(|| {
         let output = std::fs::read_to_string(env.temp.path().join("output")).unwrap();
-        output.matches("would delete").count() >= 2
+        output.matches("would move").count() >= 2
     }));
     assert!(env.at("junk/data").exists() && env.at("keep/data").exists());
 }

@@ -6,21 +6,20 @@ mod report;
 use super::registry::encode;
 use super::session::Effective;
 use super::session::Session;
-use super::{Candidate, Choice, Config, Valuation, hooks, progress, select};
+use super::{Candidate, Config, Valuation, hooks, progress, select};
 use hooks::Answer;
 use std::collections::HashSet;
 use std::path::PathBuf;
 
-/// Ask the agent under light pressure. `None` means it abstained; any
-/// failure or invalid choice falls back to the deterministic candidate.
+/// An invalid or failed recommendation cannot veto the deterministic choice.
 pub fn consult(
     session: &mut Session,
     candidates: &mut [Candidate],
-    fallback: Option<usize>,
+    fallback: usize,
     available: u64,
     available_on: &std::path::Path,
     asked: &mut HashSet<PathBuf>,
-) -> Option<usize> {
+) -> usize {
     let Some(script) = &session.config.agent_script else {
         return fallback;
     };
@@ -29,7 +28,7 @@ pub fn consult(
     let answer = match report::consult(script, &input, session.config, available_on) {
         Ok(answer) => answer,
         Err(e) => {
-            eprintln!("janise: agent failed: {e}");
+            eprintln!("janise: agent failed: {e}; using deterministic choice");
             return fallback;
         }
     };
@@ -41,14 +40,11 @@ pub fn consult(
             .find(|&i| candidates[i].path == *path)
     };
     negotiate::negotiate(session, candidates, &find, answer.warn, asked);
-    match answer.choice {
-        Choice::Abstain => None,
-        Choice::Delete(path) => find(&path).or_else(|| {
-            eprintln!(
-                "janise: agent chose {}, not an eligible candidate",
-                encode(&path)
-            );
-            fallback
-        }),
-    }
+    find(&answer.choice).unwrap_or_else(|| {
+        eprintln!(
+            "janise: agent chose {}, not an eligible candidate; using deterministic choice",
+            encode(&answer.choice)
+        );
+        fallback
+    })
 }

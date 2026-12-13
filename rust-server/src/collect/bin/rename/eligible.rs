@@ -34,3 +34,17 @@ pub fn mount_children(session: &Session, candidate: &Candidate) -> Option<HashSe
             .collect(),
     )
 }
+
+/// The directory fallback must leave every independently governed region in place.
+pub(super) fn protected(session: &Session) -> HashSet<PathBuf> {
+    let mut protected = session.bins.paths();
+    protected.extend(session.items.iter().map(|item| item.path.clone()));
+    protected.extend(
+        session
+            .world
+            .mounts(&session.config.root)
+            .into_iter()
+            .map(|m| m.point),
+    );
+    protected
+}

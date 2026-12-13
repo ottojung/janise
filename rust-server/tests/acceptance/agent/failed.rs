@@ -10,7 +10,11 @@ fn the_agent_sees_a_failed_registration_and_its_failure() {
     env.register("p", &wasm::infinite(), &[]);
     env.register_failing("p/q", &wasm::broken());
     let input = env.temp.path().join("input");
-    let agent = format!("cat > '{}'; echo '{{\"abstain\": true}}'", input.display());
+    let agent = format!(
+        "if [ ! -e '{}' ]; then cat > '{}'; else cat >/dev/null; fi; echo '{{\"abstain\": true}}'",
+        input.display(),
+        input.display()
+    );
     config.agent_script = Some(env.script("record", &agent));
     env.wake(&Fake::new(&env, 900), &config);
     let sent: serde_json::Value =

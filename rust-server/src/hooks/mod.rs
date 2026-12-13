@@ -9,7 +9,7 @@ mod warn;
 
 use super::config::Config;
 use super::registry::decode;
-pub use agent::{Answer, Choice, consult};
+pub use agent::{Answer, consult};
 pub use create::create_once;
 pub use date::utc;
 pub use notice::{global, notify};

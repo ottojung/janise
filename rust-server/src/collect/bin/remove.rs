@@ -1,4 +1,4 @@
-use super::mount_id::mount_id;
+use super::mount_id;
 use std::path::Path;
 
 /// Remove a moved entry from the bin, recursively for a directory,

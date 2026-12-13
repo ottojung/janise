@@ -5,6 +5,7 @@ mod dry;
 mod incomplete;
 mod mounts;
 mod retention;
+mod staged;
 mod warnings;
 
 #[test]

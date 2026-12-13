@@ -26,7 +26,19 @@ pub fn run(
                 pool.rep.display()
             );
         }
-        let Some(mode) = run.options.mode_at(available, config) else {
+        if run.options.mode_at(available, available, config).is_none() {
+            continue;
+        }
+        bins.scan_pool(pool.id, mounts, world);
+        let held = bins.staged_bytes(pool.id);
+        let effective = available.saturating_add(held);
+        if held > 0 {
+            println!(
+                "janise: {available} real available bytes on {}; {effective} effective bytes including {held} in the bin",
+                pool.rep.display()
+            );
+        }
+        let Some(mode) = run.options.mode_at(available, effective, config) else {
             continue;
         };
         if pool.targets.is_empty() {

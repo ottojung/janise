@@ -1,3 +1,6 @@
+mod mount_id;
+pub use mount_id::mount_id;
+
 use super::Mount;
 use std::os::unix::fs::MetadataExt;
 use std::path::Path;

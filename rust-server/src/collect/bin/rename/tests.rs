@@ -1,4 +1,4 @@
-use super::{Candidate, directory, move_in, relocate};
+use super::{Candidate, Receipt, directory, move_in, relocate};
 use std::collections::HashSet;
 use std::fs;
 use std::path::PathBuf;
@@ -21,13 +21,19 @@ fn an_ordinary_directory_with_a_failed_rename_keeps_its_inode_and_protected_chil
         registration: None,
         pool: 0,
     };
-    assert!(move_in(&candidate, &bin).is_err());
+    let receipt = Receipt {
+        original: path.clone(),
+        registration: None,
+        value: crate::valuation::Valuation::unknown(),
+    };
+    assert!(move_in(&candidate, &bin, &receipt).is_err());
     let moved = relocate(
         &path,
         &saved,
         &bin,
         &HashSet::from([protected.clone()]),
         None,
+        &receipt,
     )
     .unwrap();
     assert_eq!(moved.len(), 1);

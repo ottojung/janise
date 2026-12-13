@@ -6,6 +6,7 @@ pub fn used(path: &Path) -> u64 {
         Ok(meta) if meta.is_dir() => std::fs::read_dir(path)
             .unwrap()
             .flatten()
+            .filter(|e| e.file_name() != "receipt.json")
             .map(|e| used(&e.path()))
             .sum(),
         Ok(meta) => meta.len(),

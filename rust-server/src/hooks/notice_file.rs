@@ -12,7 +12,12 @@ pub fn only_notice(path: &Path) -> bool {
 }
 
 pub fn write_notice(path: &Path, reason: &str, retained: bool) -> Result<(), String> {
-    let text = format!("# Deleted by Janise\n\n{reason}\n");
+    let action = if reason.starts_with("Moved to bin") {
+        "Moved to bin"
+    } else {
+        "Deleted"
+    };
+    let text = format!("# {action} by Janise\n\n{reason}\n");
     if !retained {
         std::fs::create_dir(path).map_err(|e| e.to_string())?;
     }

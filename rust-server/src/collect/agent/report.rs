@@ -1,4 +1,4 @@
-use super::{Answer, Choice, Config, encode, hooks, progress};
+use super::{Answer, Config, encode, hooks, progress};
 use std::path::Path;
 
 pub fn consult(
@@ -13,10 +13,7 @@ pub fn consult(
 
 /// Log the advisory decision separately from the operation Janise performs.
 pub fn decision(answer: &Answer) {
-    let action = match &answer.choice {
-        Choice::Delete(path) => format!("recommended {}", encode(path)),
-        Choice::Abstain => "abstained".into(),
-    };
+    let action = format!("recommended {}", encode(&answer.choice));
     let reason: String = answer
         .reason
         .as_deref()

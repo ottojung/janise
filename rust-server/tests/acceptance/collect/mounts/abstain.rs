@@ -1,7 +1,7 @@
 use super::{Env, Topology};
 
 #[test]
-fn abstention_does_not_block_other_pools() {
+fn an_invalid_decision_does_not_block_any_pool() {
     let env = Env::new();
     env.file("a/light", 20);
     env.file("z/emergency", 20);
@@ -16,6 +16,6 @@ fn abstention_does_not_block_other_pools() {
     let mut config = env.config(3000, 2000, 1000);
     config.agent_script = Some(env.script("agent", "echo '{\"abstain\":true}'"));
     env.wake(&world, &config);
-    assert!(env.at("a/light").exists());
+    assert!(!env.at("a/light").exists());
     assert!(!env.at("z/emergency").exists());
 }
