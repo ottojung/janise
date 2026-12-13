@@ -7,13 +7,15 @@ registrations to the operator.
 
 ## Register the cheap parts first
 
-1. **Look at what actually takes space.** Check `df -h -- /path/to/work` and
-   use `du -sh --` on the large directories you own. Run `janise list` in
-   the same account and environment as Janise to see existing registrations.
+1. **Check your space and registrations.** Run `janise list` under the
+   Janise account and configuration before changing a rating. Check
+   `df -h -- /path/to/work` for free space, and use `du -sh --` on the
+   large paths you own, not the whole shared filesystem.
 2. **Check how you'd get it back.** Name the command, the source and any
    inputs it needs. Verify those will still exist after cleanup. For a
-   Git checkout, check local edits, untracked files and unpushed commits.
-   Having a remote URL doesn't show that your work is on it.
+   Git checkout, check local edits, untracked files, important ignored
+   files and unpushed commits. Check that the exact work you need is
+   available elsewhere; having a remote URL doesn't prove that.
 3. **Split paths where the loss changes.** The closest registered path
    applies. Register a checkout's `target/` or `node_modules/` separately
    from its source. Keep a run's original inputs, final results and receipts
@@ -49,8 +51,8 @@ emergency, when an eligible path may be deleted permanently.
 ### What this looks like
 
 - **Checkout:** Give a rebuildable `/workspace/project/target` its own
-  `NONE` valuation. Verify the exact sources and lockfile needed to build
-  it. If the checkout holds valuable edits or commits with no verified
+  `NONE` valuation, preferably before the first large build. Verify the
+  exact sources and lockfile needed to build it. If the checkout holds valuable edits or commits with no verified
   copy, rate the checkout based on that loss. Give the cache its own
   lower rating so that keeping the work doesn't mean keeping every build.
 - **Benchmark:** Give repeatable scratch a `NONE` valuation only after
@@ -82,11 +84,16 @@ janise register --path /workspace/project/target/debug --valuation target-value.
 janise list
 ```
 
-Register using Janise's account and configuration. Janise checks the
-valuation before accepting it and stores its own copy, so changing your
-source file doesn't change the registration. Register the same path again
-when its contents, dependencies or recovery cost change. You can register
-a path before creating it if the valuation can handle a missing path.
+Check the exact path in `janise list`. Janise runs the valuation before
+accepting it and stores its own copy of the module. If registration
+fails, fix the reported problem and try again. If a previously working
+valuation fails during cleanup, its data is treated as `UNKNOWN` until
+you fix it and register it again; an absent applicable registration is
+also `UNKNOWN`.
+
+Rebuild the module and register the same path again when its rating or
+recovery instructions change. You can register a path before creating
+it if the valuation handles a missing path.
 
 ## When Janise warns or moves something
 
