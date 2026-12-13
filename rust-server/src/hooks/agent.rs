@@ -2,11 +2,10 @@ use super::{Config, Invocation, decode, run_ok};
 use serde_json::Value;
 use std::path::{Path, PathBuf};
 
-/// The agent's decision and its space negotiation requests.
+/// The agent's recommendation and optional reason.
 pub struct Answer {
     pub choice: PathBuf,
     pub reason: Option<String>,
-    pub warn: Vec<Result<(PathBuf, String), String>>,
 }
 
 pub fn consult(script: &Path, input: &Value, config: &Config) -> Result<Answer, String> {
@@ -25,26 +24,9 @@ pub fn consult(script: &Path, input: &Value, config: &Config) -> Result<Answer, 
         .and_then(Value::as_str)
         .ok_or("agent output needs an eligible delete path")?;
     let choice = decode(choice)?;
-    let warn = match value.get("warn") {
-        None => Vec::new(),
-        Some(Value::Array(entries)) => entries.iter().map(entry).collect(),
-        Some(_) => vec![Err("agent warn is not a list".into())],
-    };
     let reason = value
         .get("reason")
         .and_then(Value::as_str)
         .map(str::to_owned);
-    Ok(Answer {
-        choice,
-        reason,
-        warn,
-    })
-}
-
-fn entry(value: &Value) -> Result<(PathBuf, String), String> {
-    let text = |key| value.get(key).and_then(Value::as_str);
-    match (text("path"), text("reason")) {
-        (Some(path), Some(reason)) => Ok((decode(path)?, reason.into())),
-        _ => Err(format!("agent warning {value} needs path and reason")),
-    }
+    Ok(Answer { choice, reason })
 }

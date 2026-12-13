@@ -1,4 +1,4 @@
-use super::{Bins, Config, Item, Mode, Mount, Paths, Run, World, collect, forecast, measure, pool};
+use super::{Bins, Config, Mount, Paths, Run, World, collect, measure, pool};
 
 /// One wake-up across every reachable filesystem: apply the pressure
 /// thresholds to each pool independently. A dry run reports each pool's
@@ -7,7 +7,6 @@ pub fn run(
     world: &dyn World,
     config: &Config,
     paths: &Paths,
-    items: &[Item],
     mounts: &[Mount],
     bins: &mut Bins,
     run: Run,
@@ -38,16 +37,10 @@ pub fn run(
                 pool.rep.display()
             );
         }
-        let Some(mode) = run.options.mode_at(available, effective, config) else {
-            continue;
-        };
-        if pool.targets.is_empty() {
+        if pool.targets.is_empty() || run.options.mode_at(available, effective, config).is_none() {
             continue;
         }
-        if match mode {
-            Mode::Warning => forecast::predict(world, config, items, mounts, &pool, bins, run),
-            _ => collect::collect_pool(world, config, paths, mounts, &pool, bins, run),
-        } {
+        if collect::collect_pool(world, config, paths, mounts, &pool, bins, run) {
             return;
         }
     }

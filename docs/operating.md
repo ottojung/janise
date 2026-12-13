@@ -30,8 +30,7 @@ do not use to `null`:
 ```json
 {
   "wake_up_interval": "5 minutes",
-  "space_limit_warning": "50GB",
-  "space_limit_light": "20GB",
+  "space_limit_light": "70GB",
   "space_limit_emergency": "10GB",
   "root": "/",
   "valuation_instruction_limit": 1000000000,
@@ -56,8 +55,8 @@ at the path (see Retention).
 Sizes take the decimal units `B`, `KB`, `MB`, `GB` and `TB`; intervals
 take a positive whole number of `seconds`, `minutes` or `days` (or
 `second`, `minute`, `day`). The limits
-must satisfy emergency < light < warning; they refer to space available
-on each reachable filesystem independently. The configured `root` is
+must satisfy emergency < light. Each reachable filesystem has its own
+pressure budget. The configured `root` is
 the namespace Janise manages, including mounts beneath it. Mounts
 sharing storage share a pressure budget. Overlapping aliases are not
 counted twice; use consistent registrations for aliased data, otherwise
@@ -93,16 +92,16 @@ JSON object on stdout:
 Put any descriptive information about the path in the valuation’s `text`
 field. Explain what takes up space, why it is kept, what recovery would
 involve, and what is uncertain. Janise’s agent reads this text, and Janise
-copies it from successful finite valuations into warnings and deletion notices.
+copies it from successful finite valuations into staging and deletion notices.
 
 `permanent_loss` is one of `NONE`, `UNKNOWN`, `MINOR`, `MAJOR` and
 `CRITICAL`, in the order Janise deletes them; `recovery_seconds` is a nonnegative number or `null` when no
 estimate is possible. `{"permanent_loss": "INFINITE"}` protects
 everything the registration governs unless a nested registration says
 otherwise. A valuation that fails in any way, including by exceeding
-the instruction, memory, output or time limit, loses its stored module
-and its owner gets a warning. Its path then counts as `UNKNOWN`, whatever its
-ancestors' valuations, until it is registered again.
+the instruction, memory, output or time limit, loses its stored module. Janise
+logs the failure and treats the path as `UNKNOWN` until it is registered again,
+whatever its ancestors' valuations.
 
 The second argument is a JSON snapshot with `available_bytes` and
 `target_free_bytes` for estimating how much space to propose reclaiming.
@@ -136,7 +135,7 @@ cargo build --release --target wasm32-wasip1
 
 ```sh
 janise register --path /workspace/project --valuation project.wasm \
-    --warning-script warn.sh --notification-script notify.sh
+    --notification-script notify.sh
 janise list
 janise unregister --path /workspace/project
 ```
@@ -176,9 +175,6 @@ Hooks are executables run directly with the root as working directory,
 the daemon's environment and the `invocation_timeout` limit, after which
 their whole process group is killed.
 
-- A warning script receives the directory and the reason. Without one,
-  Janise writes a dated `JANISE_WARNING-<hex>.md` into the directory for
-  each distinct warning; a repeated warning adds no new file.
 - A notification script receives the original path and why it was moved
   or deleted. Without one, a moved directory gets `JANISE_NOTISE.md` at
   its old location with its exact bin path and restore instructions.
@@ -186,7 +182,7 @@ their whole process group is killed.
   `--urgency HIGH`, the original path and the reason.
 - The agent reads JSON describing pressure and eligible candidates on
   stdin. It prints `{"delete": "/path"}` with one eligible path, optionally
-  with a short `reason` and `"warn": [{"path": "/path", "reason": "..."}]`.
+  with a short `reason`.
   Paths in both directions use the `%XX` encoding above. A missing or
   invalid choice, a timeout or any failure uses Janise's own ranking.
   By default Janise consults the agent only under light pressure.
@@ -277,8 +273,8 @@ janise run --dry
 
 It wakes up once with the current configuration and registry. Use
 `janise run --daemon --dry` for repeating previews. Each preview prints
-the available space for each filesystem and predicts warnings, reversible
-moves and permanent purges as `janise: would ...` lines. Moves only
+the available space for each filesystem and predicts reversible moves or
+permanent purges as `janise: would ...` lines. Moves only
 increase simulated effective free space. Permanent deletions increase
 simulated real free space. It changes no files or bin records and can run
 while the daemon runs.
@@ -286,9 +282,8 @@ while the daemon runs.
 Options combine independently:
 
 - `--mode auto` (the default) uses real free bytes for emergency purges
-  and effective free bytes (real plus reclaimable bin bytes) for warnings
-  and reversible staging. `--mode warning` only warns. `--mode light` only
-  stages and warns, even at emergency. `--mode critical` uses the same
+  and effective free bytes (real plus reclaimable bin bytes) for reversible
+  staging. `--mode light` only stages, even at emergency. `--mode critical` uses the same
   free-space thresholds for staging and purging but does not consult the
   agent by default. Interactive critical is an explicit exception that
   can approve permanent deletions regardless of free space.

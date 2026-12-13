@@ -12,7 +12,7 @@ pub fn light(agent: &str) -> (Env, Config) {
     for name in ["a", "b", "c"] {
         env.file(name, 100);
     }
-    let mut config = env.config(1000, 650, 500);
+    let mut config = env.config(650, 500);
     env.logging(&mut config);
     config.agent_script = Some(env.script("agent", &format!("cat >/dev/null\n{agent}")));
     (env, config)

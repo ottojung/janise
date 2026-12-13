@@ -2,23 +2,21 @@
 
 Janise is a native Rust daemon for reclaiming space across filesystems
 reachable beneath one configured namespace root.
-It periodically measures available space, consults registered path valuations
-(fuel-metered WebAssembly modules), warns of likely moves, stages items in a recoverable bin, and deletes
-selected filesystem items under pressure. An optional agent can advise the
-light-pressure collector and negotiate oversized items with their owners;
-emergency collection does not invoke that agent. Nested path registrations
+It periodically measures available space and evaluates registered paths with
+fuel-metered WebAssembly modules. Under light pressure it stages items in a
+recoverable bin. In an emergency it permanently purges binned items first.
+An optional agent advises light-pressure staging. Nested path registrations
 inherit from the most specific registered ancestor. Unregistered items, and
 items whose registration's valuation failed, have UNKNOWN permanent loss, which
 ranks above NONE and below every known loss; infinite valuations exclude
 deletion.
 
 **Status:** alpha. The daemon, the registration CLI, read-only, root-confined
-WebAssembly valuations with fuel, memory and output limits, warning and notification hooks,
-the optional agent with space negotiation, reversible staging and emergency purging through automatic per-mount bins, the SQLite
-registry and retention of deleted paths' registrations are
-implemented and covered by acceptance tests on temporary directories. Janise
-has not yet been run against a live filesystem. It deletes real data: register
-everything you need to keep before pointing it at a root you care about.
+WebAssembly valuations with fuel, memory and output limits, notification hooks,
+the optional agent, automatic per-mount bins, the SQLite registry and retention
+of deleted paths' registrations are covered by acceptance tests on temporary
+directories. Janise can permanently remove data. Register everything you need
+to keep before pointing it at a root you care about.
 
 See [operating Janise](docs/operating.md) to install it, write valuations,
 register paths and run it as a service.

@@ -14,7 +14,7 @@ fn a_failed_deletion_does_not_stop_collection() {
         marker.display(),
         a.display()
     );
-    let mut config = env.config(1000, 750, 500);
+    let mut config = env.config(750, 500);
     env.logging(&mut config);
     config.agent_script = Some(env.script("agent", &agent));
     env.wake(&Fake::new(&env, 900), &config);
@@ -29,15 +29,10 @@ fn failing_hooks_do_not_stop_collection() {
     env.file("x", 100);
     let failing = env.script("failing", "exit 1");
     let failing = failing.to_str().unwrap();
-    let scripts = [
-        "--notification-script",
-        failing,
-        "--warning-script",
-        failing,
-    ];
+    let scripts = ["--notification-script", failing];
     env.register("h", &wasm::value("NONE", "0"), &scripts);
     env.register("x", &wasm::value("NONE", "0"), &scripts);
-    let mut config = env.config(1000, 650, 300);
+    let mut config = env.config(650, 300);
     config.notification_script = Some(failing.into());
     env.wake(&Fake::new(&env, 600), &config);
     assert!(!env.at("h").exists() && !env.at("x").exists());

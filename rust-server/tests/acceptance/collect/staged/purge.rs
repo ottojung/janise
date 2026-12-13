@@ -10,7 +10,7 @@ fn emergency_purges_binned_values_first_even_when_live_has_less_value() {
     env.register("low", &wasm::value("MINOR", "0"), &[]);
     env.register("high", &wasm::value("MAJOR", "0"), &[]);
     env.register("live", &wasm::infinite(), &[]);
-    let config = env.config(1000, 800, 550);
+    let config = env.config(800, 550);
     env.wake(&Fake::new(&env, 900), &config);
     let (low, high) = (payload(&env, "low"), payload(&env, "high"));
     env.register("live", &wasm::value("NONE", "0"), &[]);

@@ -29,9 +29,7 @@ pub fn collect_pool(
         interactive: run.interactive,
         options: run.options,
         skip: HashSet::new(),
-        warned: HashSet::new(),
         bin_credit: 0,
-        asked: HashSet::new(),
     };
     loop {
         match step(&mut ctx, bins) {

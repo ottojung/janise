@@ -15,7 +15,7 @@ fn deletes_only_the_proposed_descendant() {
     env.file("scope/cache/out", 10);
     env.file("scope/keep", 10);
     env.register("scope", &proposal("cache/out"), &[]);
-    let mut config = env.config(3000, 2000, 1000);
+    let mut config = env.config(2000, 1000);
     env.logging(&mut config);
     env.wake(&Fake::new(&env, 0), &config);
     assert_eq!(env.deleted(), ["scope/cache/out"]);
@@ -40,7 +40,7 @@ fn proposals_cannot_escape_or_cross_registrations() {
         env.register("outside", &wasm::infinite(), &[]);
         env.register("scope/protected", &wasm::infinite(), &[]);
         env.register("scope", &proposal(subpath), &[]);
-        let mut config = env.config(3000, 2000, 1000);
+        let mut config = env.config(2000, 1000);
         env.logging(&mut config);
         env.wake(&Fake::new(&env, 0), &config);
         assert!(env.at("outside/data").exists() && env.at("scope/protected/data").exists());

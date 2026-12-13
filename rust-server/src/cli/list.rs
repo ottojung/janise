@@ -16,9 +16,6 @@ pub fn list(paths: &Paths) -> Result<(), String> {
         if item.notification_script {
             println!("  notification script: yes");
         }
-        if item.warning_script {
-            println!("  warning script: yes");
-        }
         if let Some((_, _, since)) = clocks.iter().find(|clock| clock.0 == item.path) {
             println!("  deleted, idle since: {}", hooks::utc(*since));
         }

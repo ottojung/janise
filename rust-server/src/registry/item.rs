@@ -6,7 +6,6 @@ pub struct Item {
     pub path: PathBuf,
     pub store: PathBuf,
     pub notification_script: bool,
-    pub warning_script: bool,
 }
 
 /// A Janise-owned bin directory. The record is committed before the
@@ -24,8 +23,5 @@ impl Item {
     }
     pub fn notify_script(&self) -> Option<PathBuf> {
         self.notification_script.then(|| self.store.join("notify"))
-    }
-    pub fn warn_script(&self) -> Option<PathBuf> {
-        self.warning_script.then(|| self.store.join("warn"))
     }
 }

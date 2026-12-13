@@ -3,11 +3,10 @@ use super::{Item, Options, Paths, config, registry, valuation};
 use registry::encode;
 use std::ffi::OsString;
 
-const OPTIONS: [&str; 4] = ["path", "valuation", "notification-script", "warning-script"];
-const COPIES: [(&str, &str); 3] = [
+const OPTIONS: [&str; 3] = ["path", "valuation", "notification-script"];
+const COPIES: [(&str, &str); 2] = [
     ("valuation", "valuation.wasm"),
     ("notification-script", "notify"),
-    ("warning-script", "warn"),
 ];
 
 /// Copy the module and scripts into a fresh private store, run the stored
@@ -25,7 +24,6 @@ pub fn register(paths: &Paths, args: &[OsString]) -> Result<(), String> {
         path,
         store: store.clone(),
         notification_script: options.get("notification-script").is_some(),
-        warning_script: options.get("warning-script").is_some(),
     };
     let module = item.valuation_module();
     let copies = COPIES.map(|(option, name)| (options.get(option).map(|o| o.as_os_str()), name));

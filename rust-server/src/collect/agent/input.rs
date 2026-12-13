@@ -28,7 +28,6 @@ pub fn input(
         "pressure": {
             "available": available,
             "available_on": encode(available_on),
-            "space_limit_warning": config.space_limit_warning,
             "space_limit_light": config.space_limit_light,
             "space_limit_emergency": config.space_limit_emergency,
         },

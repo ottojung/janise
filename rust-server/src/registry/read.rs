@@ -4,7 +4,7 @@ use std::ffi::OsString;
 use std::os::unix::ffi::{OsStrExt, OsStringExt};
 use std::path::{Path, PathBuf};
 
-const COLUMNS: &str = "path, store, notification_script, warning_script";
+const COLUMNS: &str = "path, store, notification_script";
 
 /// Every registration, ordered by path.
 pub fn read(database: &Connection) -> Result<Vec<Item>, String> {
@@ -49,6 +49,5 @@ fn item(row: &Row) -> rusqlite::Result<Item> {
         path: path(row.get(0)?),
         store: path(row.get(1)?),
         notification_script: row.get(2)?,
-        warning_script: row.get(3)?,
     })
 }

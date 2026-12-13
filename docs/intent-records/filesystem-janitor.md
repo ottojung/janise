@@ -14,7 +14,7 @@ date: 2026/12/10
 source: @ottojung
 kind: requirement
 
-Warning, light and emergency free-space limits are configurable and apply
+Light and emergency free-space limits are configurable and apply
 independently to each reachable filesystem. Use measured available bytes
 to trigger emergency purging. For non-emergency decisions, add the estimated
 allocated bytes reclaimable from that filesystem's current bin contents to
@@ -28,7 +28,7 @@ kind: requirement
 
 Paths are registered through the Janise CLI, not by manually editing the
 registry. A registration names a path and its valuation, and
-optional notification and warning scripts.
+an optional notification script.
 
 $id-3573029065589462
 title: Registrations may name missing paths
@@ -137,9 +137,8 @@ source: @ottojung
 kind: requirement
 
 Every failed valuation has its stored copy deleted, which leaves that
-registration without a valuation. Janise executes the item's warning
-script or default warning notice with a message explaining what
-happened.
+registration without a valuation. Janise reports the failure and its
+consequence in the service log.
 
 $id-3071649825637084
 title: Optional agent under light pressure
@@ -206,42 +205,6 @@ with --urgency LOW for ordinary deletions and --urgency HIGH for risky
 deletions. Urgency accounts for both permanent loss and reconstruction
 cost.
 
-$id-1129314239559631
-title: Warning-only pressure band
-date: 2026/12/10
-source: @ottojung
-kind: requirement
-
-Between the warning and light thresholds, Janise predicts and warns
-without deleting storage candidates.
-
-$id-7294160835271904
-title: Advance warning at the threatened directory
-date: 2026/12/10
-source: @ottojung
-kind: requirement
-
-When Janise predicts that a directory is likely to be deleted soon if
-nothing changes except disk pressure, execute its warning script. In the
-absence of a custom warning script, create a warning file inside the
-directory explaining the anticipated deletion to its owner.
-This applies to both registered and unregistered directories, including
-system paths.
-Prospective warnings apply only to directory candidates; a predicted
-file gets none, so a warning file never draws further warnings about
-itself. Warnings are informational, with no mandatory grace period.
-Emergency collection proceeds without advance warnings.
-
-$id-6290864100770480
-title: Default warnings accumulate without duplicates
-date: 2026/12/11
-source: @ottojung
-kind: requirement
-
-Default warning files accumulate, deduplicated: a distinct warning never
-overwrites another, and a repeated one adds nothing. Each warning
-message includes its date.
-
 $id-3659281470163825
 title: Post-deletion notice at the original path
 date: 2026/12/10
@@ -252,7 +215,7 @@ After moving a directory into the bin, execute its notification script; by
 default write JANISE_NOTISE.md at the original location. A staging notice
 clearly says the item was moved rather than deleted, gives its original and
 actual bin paths, and explains how to move it back while it remains there.
-It also warns that an artificially high valuation can leave the item
+It explains that an artificially high valuation can leave the item
 unbinned until emergency, when its deletion may be permanent.
 If the item was purged immediately, explain the deletion instead. These
 defaults apply to unregistered directories too. The per-item notice is
@@ -276,7 +239,7 @@ date: 2026/12/11
 source: @ottojung
 kind: requirement
 
-Warning, notification and agent scripts are trusted native programs with
+Notification and agent scripts are trusted native programs with
 ordinary process permissions and are not confined.
 
 $id-7840180234629381
@@ -303,17 +266,6 @@ its output are bounded by configurable limits, and Janise never captures
 unbounded output from a valuation or the agent. Exceeding the memory or
 output limit is a failure like any other. Resource failures are never
 reported as fuel exhaustion.
-
-$id-9408020836093692
-title: Space negotiation through the agent
-date: 2026/12/10
-source: @ottojung
-kind: requirement
-
-The agent receives the valuations' explanations and may ask Janise to
-warn an item's owner, opening a negotiation about its footprint. Each
-path receives at most one such warning per wake-up, which bounds the
-warnings that repeated requests produce within a wake-up.
 
 $id-6628401066299622
 title: Self-damage is an accepted risk
@@ -447,7 +399,7 @@ date: 2026/12/11
 source: @ottojung
 kind: requirement
 
-`janise run --dry` reports what Janise would stage, purge or warn about,
+`janise run --dry` reports what Janise would stage or purge,
 and why, without changing anything. Simulate stage credit separately from
 free space and use the same agent policy as a live run.
 

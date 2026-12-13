@@ -10,8 +10,7 @@ requirements. No remote execution or container infrastructure belongs here.
 ```json
 {
   "wake_up_interval": "5 minutes",
-  "space_limit_warning": "50GB",
-  "space_limit_light": "20GB",
+  "space_limit_light": "70GB",
   "space_limit_emergency": "10GB",
   "root": "/",
   "valuation_instruction_limit": 1000000000,
@@ -27,8 +26,8 @@ requirements. No remote execution or container infrastructure belongs here.
 The configuration is a JSON object and has no defaults: every key must
 be present. A script that is not used is set to `null`. Thresholds refer
 to available bytes on each reachable filesystem independently. The root
-specifies the namespace, not the pressure budget. Require emergency <
-light < warning. GB denotes decimal gigabytes. Intervals are a positive
+specifies the namespace, not the pressure budget. The emergency limit must
+be below the light limit. GB denotes decimal gigabytes. Intervals are a positive
 whole number of seconds, minutes or days, such as `300 seconds`,
 `5 minutes` or `10 days`.
 `valuation_instruction_limit` bounds each valuation's computational work,
@@ -49,15 +48,14 @@ CREATE TABLE registration (
     path BLOB PRIMARY KEY NOT NULL,
     store BLOB NOT NULL,
     notification_script INTEGER NOT NULL,
-    warning_script INTEGER NOT NULL,
     idle_since INTEGER,
     observed TEXT
 )
 ```
 
-`path` and `store` hold the exact bytes of their paths. The two script
-columns say whether the registration has its own notification and
-warning scripts. `idle_since` and `observed` hold the retention clock
+`path` and `store` hold the exact bytes of their paths. `notification_script`
+indicates whether the registration has its own hook. `idle_since` and
+`observed` hold the retention clock
 of a registration whose path Janise deleted, and are null otherwise.
 `observed` is how the path looked at the last wake-up: `missing`,
 `notice` or `active`, or null before the first look.
@@ -66,7 +64,7 @@ registry is not edited manually.
 
 Commands: `janise init`, `janise run [--daemon] [--dry]`,
 `janise register --path PATH --valuation MODULE` (with optional
-`--notification-script` and `--warning-script`), `janise unregister --path PATH`,
+`--notification-script`), `janise unregister --path PATH`,
 and `janise list`. Registering the same path replaces its record and retention
 clock. Nonexistent paths can be registered. `janise list` prints every
 registration with its store, scripts, and, for a deleted path, the time it
@@ -89,8 +87,8 @@ invalid. So `/data/caf\xE9` is written `/data/caf%E9`, and a name that
 really contains `%E9` is written `%25E9`.
 
 Registration copies the valuation module and any hook scripts into a
-fresh store directory owned by that registration, as `valuation.wasm`,
-`notify` and `warn`. Copies are never shared between registrations, even
+fresh store directory owned by that registration, as `valuation.wasm` and
+`notify`. Copies are never shared between registrations, even
 when their contents are identical. Replacing or unregistering a record
 removes its store directory. Janise runs and deletes only these copies;
 the operator's originals are never touched. To change a valuation or
@@ -170,11 +168,10 @@ Evaluate a registration once per decision iteration, passing its
 registered path to the valuation; its result applies to all
 candidates governed by that registration. An ancestor's valuation is
 never needed for a candidate it does not govern. Reevaluate as
-needed after deletion. Custom warning and notification hooks from the
-effective registration apply to its candidates, receiving the actual
-affected path, even when its valuation failed; exceeding the
-instruction limit warns at the registered path itself. Do not fall back to an ancestor's hook when the effective
-registration does not provide one: use the default.
+needed after deletion. A custom notification hook from the effective
+registration receives the actual affected path after a move or deletion,
+even when that registration's valuation failed. If there is no hook, use
+the default rather than falling back to an ancestor's hook.
 
 Discover mounts beneath the configured root, including the mount
 containing the root. Consider each mount location first. An explicitly
@@ -217,8 +214,8 @@ hooks or the inputs of valuations depend on is an accepted risk.
 
 A directory containing only its own Janise deletion notice is treated
 as already cleared. A directory containing ordinary data again becomes
-a normal candidate. Files and symlinks can be removed as entries; the
-directory-specific warning and notice files apply only to directories.
+a normal candidate. Files and symlinks can be removed as entries. The
+default notice applies only to directories.
 
 ## Staging and deletion
 
@@ -323,8 +320,8 @@ remain lost even after practical recovery?
   dependencies, uncertainty, upcoming uses, and consequences. Valuations
   are also encouraged to explain here what occupies the item's space and
   why it is kept, for example large rebuildable build outputs inside a
-  valuable checkout: this is the registrant's side of a space
-  negotiation (see Agent interface). Both estimates are required for
+  valuable checkout. The agent can use this context when it recommends
+  a candidate. Both estimates are required for
   finite valuations; the explanation is not parsed into a score and
   does not oblige Janise to measure sizes. Put all descriptive information
   about the path in `text`, including fixed context and facts discovered at
@@ -348,14 +345,12 @@ does not count against a valuation's fuel. When the limit is exhausted,
 stop the valuation; it has failed.
 
 Whenever a stored valuation fails, for any reason, delete its stored
-`valuation.wasm` and execute the affected item's warning hook (or
-default warning notice) explaining the failure and its consequence. Do
-not immediately delete the registered item solely because of this.
-Keep the registration and its hooks; it has no valuation, so
-its items are UNKNOWN permanent loss with null recovery seconds until the
-path is registered again, whatever its ancestors' valuations. If deletion of the module fails,
-report that outcome in the warning and still treat the valuation as
-failed.
+`valuation.wasm` and log the failure, its consequence, and the outcome of
+removing the module. Do not delete the registered item solely because of
+this. Keep the registration and its notification hook. Its items are
+UNKNOWN permanent loss with null recovery seconds until the path is
+registered again, whatever its ancestors' valuations. Treat the
+valuation as failed even if Janise cannot remove the module.
 
 A valuation blocked in a host call consumes no fuel. The
 `invocation_timeout` wall-clock backstop stops it. Each valuation runs in
@@ -415,12 +410,11 @@ of entries that are purged.
   binned MAJOR is purged before any unbinned NONE. Recheck actual availability
   after every purge. If no eligible bin entry remains and measured pressure
   is still at emergency, select an ordinary path, move it into the bin and
-  purge it. Do not warn before emergency cleanup.
+  purge it.
 - Above the real emergency limit, use effective availability. At or above
-  the warning limit, skip collection. Between the warning and light limits,
-  only warn the next likely directory to be staged. Below the light limit,
-  discover and value a candidate, warn eligible directories, optionally
-  request an agent recommendation, and move the selected item to the bin.
+  the light limit, skip collection. Below the light limit, discover and
+  value candidates, optionally request an agent recommendation, and move
+  the selected item to the bin.
   It can be restored while it remains there. Stop staging once effective
   availability reaches the light limit. A failed or ineligible agent
   response falls back to the deterministic candidate.
@@ -430,8 +424,8 @@ of entries that are purged.
   the same wake-up. Log measured available bytes after each purge and both
   real and effective bytes after a reversible move.
 
-Explicit warning and light modes remain preview-only and reversible,
-respectively. Explicit critical mode disables the default agent;
+Explicit light mode stages items without purging, even under emergency
+pressure. Explicit critical mode disables the default agent;
 interactive critical may approve permanent deletions regardless of the
 thresholds. Other automated moves and purges honor their pressure limits.
 
@@ -466,8 +460,8 @@ prepares a new bin only after an approval.
 ## Dry run
 
 `janise run --dry` simulates one wake-up without changing files, bins or
-their records. `--daemon` can repeat the preview. It delivers no warnings
-or notices and uses the same configured agent policy as a live run. The
+their records. `--daemon` can repeat the preview. It emits no notices
+and uses the same configured agent policy as a live run. The
 agent script itself must be suitable for preview use.
 
 A preview distinguishes `would move ... to bin`, `would purge` an
@@ -495,15 +489,12 @@ Paths in the input and the answer use the path encoding described under
 Configuration and registration; an answer path decodes to a candidate's
 exact path or is rejected like any other non-candidate.
 It must return `{"delete": "/path"}` naming one eligible path on stdout,
-optionally with a reason and a list of space negotiation warnings:
+optionally with a reason:
 
 ```json
 {
   "delete": "/workspace/cache",
-  "reason": "The cache can be rebuilt.",
-  "warn": [
-    {"path": "/workspace/skrynia", "reason": "target/ is 180 GB; register it separately as rebuildable or clean it."}
-  ]
+  "reason": "The cache can be rebuilt."
 }
 ```
 
@@ -513,34 +504,15 @@ any eligible finite-value candidate. It cannot veto collection or select an
 infinitely valued candidate or a path outside the candidate list.
 The agent is optional and never required for progress.
 
-Space negotiation is the agent's tool for an item that is too valuable
-to delete as a whole but occupies more space than it should. Each `warn`
-entry must name a current candidate. Janise delivers it like any
-prospective warning (custom warning script of the effective
-registration, otherwise a default warning file; for a file candidate, its
-containing directory), with the agent's reason. The owner answers by
-reducing the footprint, registering the large part separately with a
-lower value, or explaining the space in its valuation's `text`. Negotiation warnings are
-advisory: they neither delete nor protect anything, and they do not
-replace the warning for the selected deletion. Invalid entries are
-reported and skipped without invalidating the decision. Janise delivers
-at most one negotiation warning per path in a wake-up and silently skips
-later requests for the same path. This bounds the negotiation warnings
-of one wake-up; it does not bound them across wake-ups, so an agent that
-asks for the same path at every wake-up gets one warning delivered at
-every wake-up (a default warning whose reason is unchanged is a
-duplicate and writes nothing).
-
 ## Hook execution
 
 Valuations are WebAssembly modules and run as described under Valuation.
 Everything else is a hook: the configured agent and global notification
-scripts, and each registration's stored warning and notification
-copies. Execute each hook directly by its absolute path, using its
+scripts, and each registration's stored notification copy. Execute each hook directly by its absolute path, using its
 shebang where applicable, without interpolating arguments into a shell
 command. Use the configured root as the working directory and inherit
 the daemon environment. The agent receives its JSON on stdin and no
-arguments; warning and notification arguments are specified below. For
+arguments; notification arguments are specified below. For
 other hooks, stdin is closed. Drain stdout and stderr while the process
 runs. Read valuation and agent JSON from stdout; send diagnostics and
 other output to ordinary stdout/stderr. Do not introduce a logging
@@ -554,43 +526,13 @@ subprocesses, reap the child, and apply the specified failure behavior.
 Treat unavailable hooks, nonzero exits and invalid required JSON as
 failures. The service supervisor is responsible for log persistence.
 
-## Warnings and notices
-
-A warning is prospective and advisory, not a veto or mandatory grace
-period. Prospective warnings go only to directory candidates: during
-warning-only and light pressure warn the first predicted victim if it is
-a directory, before asking the agent. Warnings about files (fuel
-exhaustion and agent negotiation) still go to their containing
-directory. Warn a selected directory before light-pressure
-move to the bin, without a mandatory grace period. Emergency deletion proceeds
-without a prospective warning. A failed valuation also triggers the
-item's warning hook, with a reason explaining the failure (for fuel,
-the instruction limit), the module removal outcome, and that the item
-counts as UNKNOWN whatever its ancestors' valuations. Agent negotiation warnings
-are described under Agent interface.
-
-Run the custom warning script with the directory path and reason.
-Otherwise write the reason, headed by the current UTC date and time
-(`Date: 2026-12-11T05:17:58Z`), to
-`$DIRECTORY/JANISE_WARNING-<16 hex digits>.md`, where the digits are the
-64-bit FNV-1a hash of the reason. Distinct warnings accumulate across
-wake-ups. A warning whose reason matches an existing file's is a
-duplicate: Janise leaves that file, with its original date, and writes
-nothing. The date is not part of the comparison. If writing a new
-warning file fails, Janise removes the file it created, so a later
-warning with the same reason is written in full; a failure to remove it
-is reported with the write error. Janise does not
-validate the target, or clean up or list earlier warnings. Warning files
-are ordinary files: valuation and collection treat them like any other
-content. Prospective
-warnings state the warning and light limits, which stay the same between
-wake-ups, so a repeated forecast for the same item is a duplicate.
+## Notices
 
 After moving or deleting a directory, run its custom notification script
 with the original path and reason. Otherwise leave `JANISE_NOTISE.md` there.
 For a staged directory the reason gives the exact bin location and
-explains how to move it back without overwriting anything. It warns that
-inflating a valuation can delay reversible staging until emergency, when
+explains how to move it back without overwriting anything. Inflating a
+valuation can delay reversible staging until emergency, when
 Janise may permanently delete the item. These defaults
 apply to unregistered directories too.
 
@@ -619,15 +561,13 @@ Acceptance tests must establish that:
 - A valuation, including one compiled from ordinary source, reads beneath the root but cannot modify the filesystem or reach outside the root, including through symlinks.
 - Infinitely valued candidates cannot be deleted in either mode.
 - Collection stops when the applicable threshold is satisfied.
-- Warning-only mode does not remove candidates.
-- Default warnings are dated and accumulate without duplicates.
 - Agent failure cannot prevent emergency collection; the agent is not invoked there.
 - Cheap decisions skip unnecessary discovery, valuations, atime and size measurements; a candidate with NONE loss and zero recovery is selected without valuing later candidates.
 - Paths that are not valid UTF-8 survive the registry, listings and the agent exchange exactly and stay distinct.
 - Failed deletions and hooks do not prevent progress on other candidates; timeout behavior follows the specified contract.
 - A completed registration change is observed before the next deletion.
 - A deleted path's registration stays until its path is idle for the retention period; activity at the path restarts the clock.
-- A dry run leaves the root, the registry and the stores unchanged and reports what the wake-up would delete and warn, with independent space estimates.
+- A dry run leaves the root, the registry and the stores unchanged and reports what the wake-up would stage or purge, with independent space estimates.
 - A pressured mounted filesystem can be collected while the root filesystem is healthy or read-only; shared-pool mounts count toward one budget.
 - Infinite inheritance and overrides work across mount boundaries, and no collection or bin cleanup crosses a mount boundary.
 - Automatic bin placement and sibling fallback work; healthy but potentially reclaimable mounts are prepared while fully protected mounts are skipped.

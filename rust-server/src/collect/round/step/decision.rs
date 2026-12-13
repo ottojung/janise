@@ -23,7 +23,6 @@ pub fn decide(ctx: &mut Ctx, bins: &mut Bins, available: u64, mode: Mode) -> Out
         first,
         (available, mode),
         pool,
-        (&mut ctx.warned, &mut ctx.asked),
         (ctx.options, ctx.bin_credit),
     );
     let Some((choice, now, measured_mode)) = chosen else {

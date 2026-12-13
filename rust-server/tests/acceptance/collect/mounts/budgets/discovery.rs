@@ -28,7 +28,7 @@ fn a_mount_is_discovered_once_before_its_nested_override() {
     };
     assert_eq!(paths(HashSet::new()), [env.at("m"), env.at("m/keep")]);
     assert_eq!(paths(HashSet::from([env.at("m")])), [env.at("m/keep")]);
-    env.wake(&world, &env.config(3000, 2000, 1000));
+    env.wake(&world, &env.config(2000, 1000));
     assert_eq!(world.fake.atimes.get(), 0);
     assert_eq!(world.fake.sizes.get(), 0);
     assert!(!env.at("m/a").exists() && !env.at("m/b").exists());

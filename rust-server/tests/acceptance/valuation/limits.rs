@@ -13,7 +13,7 @@ fn memory_output_and_wall_clock_limits_bound_a_valuation() {
         valuation_memory_limit: 64_000_000,
         output_limit: 100,
         invocation_timeout: Duration::from_millis(300),
-        ..env.config(3, 2, 1)
+        ..env.config(2, 1)
     };
     let run = |module: Vec<u8>| {
         let file = env.temp.path().join("module.wasm");

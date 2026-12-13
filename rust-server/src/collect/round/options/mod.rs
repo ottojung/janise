@@ -5,10 +5,7 @@ mod wake;
 
 use super::act::Interactive;
 use super::retain;
-use super::{
-    Bins, Config, Dry, Item, Mount, Paths, World, bin, collect, encode, forecast, load, measure,
-    pool,
-};
+use super::{Bins, Config, Dry, Mount, Paths, World, bin, collect, encode, load, measure, pool};
 use bin::{initialize, recover};
 use dispatch::run as round;
 pub use mode::Mode;
