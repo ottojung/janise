@@ -28,19 +28,19 @@ registrations to the operator.
 | Value | Use it for |
 | --- | --- |
 | `NONE` | All useful state can be restored, or nothing needs restoring. Examples: compiler artifacts, dependency downloads, repeatable test scratch. |
-| `UNKNOWN` | You couldn't establish what would be lost. It is not protection. With no applicable registration, or if a valuation fails, Janise treats the item as unknown. |
+| `UNKNOWN` | You couldn't establish what would be lost. Janise may still take it. Don't replace a known rating with `UNKNOWN` just because you haven't checked it. |
 | `MINOR` | Small, tolerable permanent loss, such as incidental local notes that aren't needed to reproduce any result. |
 | `MAJOR` | Significant lasting loss, such as unique benchmark evidence that a rerun wouldn't reproduce or substantial unpublished work. |
 | `CRITICAL` | Severe permanent loss, such as the only copy of important local work. It is still eligible for cleanup. |
-| `INFINITE` | This exact path must survive every cleanup. Reserve it for real do-not-delete requirements, such as indispensable credentials or state required to recover the machine. Don't use it for whole trees of convenience. |
+| `INFINITE` | The operator requires this data to survive every cleanup, for example a recovery credential with no alternative. Protect the narrowest path that meets that requirement. |
 
 Use `recovery_seconds` for the time it would take to fetch, rebuild and
 restore usable state. A two-hour build with intact inputs is still `NONE`
 with `7200` seconds. Use `0` when nothing needs restoring and `null` if you
-cannot estimate. Note if the data is shared or losing it would interrupt
-a service. A disposable build in active use may waste a job; a running
-service's only working binary or state can prevent recovery. Find out which
-one you're rating instead of automatically protecting both.
+cannot estimate. Include the time to rerun interrupted work in the estimate. A disposable
+build in use may cost a rerun; a service's only working binary or state
+may prevent recovery. Check whether a service actually uses a path before
+rating it as an ordinary cache.
 
 Don't inflate valuations to keep your paths off the list. That deprives
 Janise of cheap choices and can postpone a recoverable move until a disk
@@ -50,14 +50,14 @@ emergency, when an eligible path may be deleted permanently.
 
 - **Checkout:** Give a rebuildable `/workspace/project/target` its own
   `NONE` valuation. Verify the exact sources and lockfile needed to build
-  it. If the checkout has local-only patches or commits that matter,
-  assess that work separately instead of rating the entire project
-  `NONE` or giving its build artifacts the source's protection.
+  it. If the checkout holds valuable edits or commits with no verified
+  copy, rate the checkout based on that loss. Give the cache its own
+  lower rating so that keeping the work doesn't mean keeping every build.
 - **Benchmark:** Give repeatable scratch a `NONE` valuation only after
-  checking that its exact inputs, code, and necessary records are kept.
-  A result that happens to be large isn't irreplaceable just because a
-  rerun takes time. Keep the small receipts or logs you need to prove what
-  ran, separately from disposable intermediates.
+  checking that the inputs, code, and necessary records remain available.
+  If a rerun restores everything useful, count the runtime as recovery
+  time. If it can't reproduce the original observation, keep the original
+  result and the receipts that show how it was produced, not all scratch.
 - **Shared build cache:** Before building or downloading a large second
   copy, look for a compatible shared cache. For example, Lean worktrees
   using the same toolchain and dependency revisions may be able to share
