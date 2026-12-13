@@ -15,21 +15,19 @@ fn the_agent_chooses_among_eligible_candidates() {
         agent_script: Some(refused),
         ..config
     };
-    env.wake(&Fake::new(&env, 800), &config);
+    env.wake(&Fake::new(&env, 825), &config);
     assert_eq!(env.deleted(), ["b", "a"]);
     assert!(env.at("c").exists());
 }
 
 #[test]
-fn agent_failure_falls_back_and_abstention_deletes_nothing() {
-    let (env, config) = light(r#"echo '{"abstain": true}'"#);
-    env.wake(&Fake::new(&env, 900), &config);
-    assert!(env.deleted().is_empty());
-    let oversized = r#"printf '%200s{"abstain": true}' ''"#;
-    for failing in ["exit 1", oversized] {
+fn anything_without_an_eligible_recommendation_uses_the_builtin_ranking() {
+    let oversized = r#"printf '%200s{"delete": "a"}' ''"#;
+    for failing in ["exit 1", oversized, r#"echo '{"abstain": true}'"#] {
         let (env, mut config) = light(failing);
         config.output_limit = 100;
         env.wake(&Fake::new(&env, 900), &config);
         assert_eq!(env.deleted(), ["a"]);
+        assert!(env.at("b").exists());
     }
 }

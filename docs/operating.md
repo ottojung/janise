@@ -159,7 +159,8 @@ hexadecimal, so `caf\xE9` appears as `caf%E9`. `janise register` and
 
 ## Retention
 
-When Janise deletes a registered path, it keeps the registration and its
+When Janise moves a registered path out of its live location, it keeps
+the registration and its
 stored copies, and starts a retention clock. The path is idle while it
 is missing or is a directory holding only `JANISE_NOTISE.md`. Anything
 else there, such as new files or the notice being deleted, restarts the
@@ -178,34 +179,28 @@ their whole process group is killed.
 - A warning script receives the directory and the reason. Without one,
   Janise writes a dated `JANISE_WARNING-<hex>.md` into the directory for
   each distinct warning; a repeated warning adds no new file.
-- A notification script receives the deleted path and the reason.
-  Without one, a deleted directory is recreated holding only
-  `JANISE_NOTISE.md`.
+- A notification script receives the original path and why it was moved
+  or deleted. Without one, a moved directory gets `JANISE_NOTISE.md` at
+  its old location with its exact bin path and restore instructions.
 - The global notification script receives `--urgency LOW` or
-  `--urgency HIGH`, the deleted path and the reason.
-- The agent reads JSON describing the pressure and the eligible
-  candidates on stdin and prints `{"delete": "/path"}` or
-  `{"abstain": true}`, optionally with
-  a short `reason` for its decision and `"warn": [{"path": "/path", "reason": "..."}]` to ask owners about
-  their space (at most once per path in a wake-up). Paths in both directions use the `%XX` encoding above.
-  It is consulted only below the light limit and above the emergency
-  limit. If it abstains, collection on that filesystem ends until the
-  next wake-up; other filesystems remain independent. Janise logs the
-  agent’s decision and reason in both live and dry runs when consulted.
+  `--urgency HIGH`, the original path and the reason.
+- The agent reads JSON describing pressure and eligible candidates on
+  stdin. It prints `{"delete": "/path"}` with one eligible path, optionally
+  with a short `reason` and `"warn": [{"path": "/path", "reason": "..."}]`.
+  Paths in both directions use the `%XX` encoding above. A missing or
+  invalid choice, a timeout or any failure uses Janise's own ranking.
+  By default Janise consults the agent only under light pressure.
+  Emergency bin purges never consult it. Both live and dry runs log the
+  recommendation and its reason when available.
 
 ### Example: Antonina adviser
 
-[`examples/antonina-agent.sh`](../examples/antonina-agent.sh) limits the
-decision to a shortlist, asks a fresh Antonina agent for one
-recommendation, and validates the answer against the shortlist. The
-agent does not perform cleanup. Invalid replies, missing configuration,
-and timeouts return an abstention with a diagnostic reason. The model is
-asked for a concrete reason even when it declines to nominate a candidate.
-
-Under light pressure, the prompt favors a defensible early cleanup even
-if it will only partly close the gap. It explains that continued disk
-pressure can trigger emergency cleanup without the advisor. The advisor
-still abstains when no candidate is sufficiently understood or safe.
+[`examples/antonina-agent.sh`](../examples/antonina-agent.sh) asks a fresh
+Antonina agent to recommend one eligible item and checks its recommendation
+against the shortlist. The agent does not perform cleanup. The prompt
+prefers a low-loss item for reversible staging even if it will not close
+the whole gap. Timeouts and unusable replies report a failure, so Janise
+uses its own ranking instead.
 
 For a normal deployment, set `JANISE_ANTONINA_IMAGE` to a trusted,
 locally available Podman image containing `antonina`, its model backend,
@@ -244,8 +239,9 @@ and reason in the log.
 
 ## Run Janise
 
-Every successful live deletion logs the measured free bytes on its
-filesystem after the removal.
+Every successful live deletion logs measured free bytes after removal.
+A reversible move logs real free space and the effective total including
+its bin credit. Moving something into the bin does not free disk space.
 
 `janise run` performs one live wake-up and exits. Add `--daemon` to
 repeat at the configured interval. Only one live run may use a registry at
@@ -281,33 +277,28 @@ janise run --dry
 
 It wakes up once with the current configuration and registry. Use
 `janise run --daemon --dry` for repeating previews. Each preview prints
-the available space for each filesystem and each deletion and warning as a `janise: would
-...` line. A deletion line names the path, its size, the
-pressure, and the permanent loss and recovery time of the valuation
-that applies to it. The selected mode and agent override determine
-whether Janise consults the agent, just as they do in a live run.
-To get past the first deletion it counts each reported
-item's apparent size as freed on its own filesystem, so later lines are
-estimates. It creates no bins and changes no bin records. It can run while
-the daemon runs.
+the available space for each filesystem and predicts warnings, reversible
+moves and permanent purges as `janise: would ...` lines. Moves only
+increase simulated effective free space. Permanent deletions increase
+simulated real free space. It changes no files or bin records and can run
+while the daemon runs.
 
 Options combine independently:
 
-- `--mode auto` (the default) selects warning, light, or critical behavior
-  from measured free space. Use `--mode warning` for warnings only, or
-  `--mode light` / `--mode critical` to select that collection policy.
-  Explicit modes do not invent a free-space reading or collect from a
-  filesystem that is already above the configured light limit, except for
-  supervised interactive critical mode.
-- Light mode consults the configured agent by default; critical and
-  warning mode do not. The defaults are the same for live and dry runs.
-  `--with-agent` and `--without-agent` override those
-  defaults, even in critical mode. They are mutually exclusive. If
-  explicitly requested, a missing, invalid, or abstaining agent does
-  not authorize fallback deletion.
+- `--mode auto` (the default) uses real free bytes for emergency purges
+  and effective free bytes (real plus reclaimable bin bytes) for warnings
+  and reversible staging. `--mode warning` only warns. `--mode light` only
+  stages and warns, even at emergency. `--mode critical` uses the same
+  free-space thresholds for staging and purging but does not consult the
+  agent by default. Interactive critical is an explicit exception that
+  can approve permanent deletions regardless of free space.
+- `--with-agent` and `--without-agent` override consultation defaults in
+  live and dry runs. They are mutually exclusive. Invalid responses
+  always fall back to Janise's own ranking. Purging already binned items
+  uses their retained valuations, never the agent.
 - `--one` processes the first selected target and stops for this
   wake-up. A directory or `.` batch is one selection. It also skips
-  ordinary bin recovery and registry-retention cleanup. Combine it with
+  forgetting missing bin records and registry-retention cleanup. Combine it with
   `--dry` to preview only that selection; with `--daemon` the limit applies
   separately to each wake-up.
 - `janise run --dry --mode critical --with-agent --one` consults the agent
@@ -325,16 +316,16 @@ Run a supervised cleanup with:
 janise run --interactive
 ```
 
-Janise asks before each selected deletion. Add `--mode critical` to keep
+Janise asks before each selected move or permanent deletion. Add `--mode critical` to keep
 asking even after the configured space limits are satisfied. That mode
 continues until you stop or nothing eligible remains; skip, infinite
 ratings, and ordinary boundary checks still apply. Choose:
 
-1. **Yes:** delete the selected path.
+1. **Yes:** perform the displayed move or deletion.
 2. **Skip:** ignore the entire governing registration for this run, including
    other subpaths it might propose. Independently registered descendants keep
    their own eligibility. For an unregistered item, skip only that path.
-3. **Whole parent:** delete the registered path instead of the proposed
+3. **Whole parent:** apply the action to the registered path instead of the proposed
    subpath, without unregistering it. This is available only when ordinary
    registration, mount, alias and bin boundaries allow it. The subpath's
    loss rating and recovery estimate do not apply to the whole parent.
@@ -344,4 +335,5 @@ ratings, and ordinary boundary checks still apply. Choose:
 Adding `--one` limits the run to one approved selection; skipping an item
 does not count. With `--dry`, the choices only change the preview.
 Interactive mode is for a single supervised run, not `--daemon`. It leaves
-old bins, expired registrations and failed valuation modules alone.
+expired registrations and failed valuation modules alone. Already binned
+items are purged only with individual approval in this mode.

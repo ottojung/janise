@@ -1,15 +1,17 @@
-use super::{Candidate, HashSet, Mode, RunOptions, Session, agent, measure, warn_once};
+use super::{Bins, Candidate, HashSet, Mode, RunOptions, Session, agent, measure, warn_once};
 use super::{collect::Ctx, pool::Pool};
 use std::path::PathBuf;
 
-pub fn available(ctx: &Ctx) -> Option<u64> {
+pub fn available(ctx: &Ctx, bins: &Bins) -> Option<(u64, Mode)> {
     let pool = ctx.pool;
-    measure(ctx.world, pool.id, &pool.rep, ctx.dry).filter(|&bytes| {
-        matches!(
-            ctx.options.mode_at(bytes, ctx.config),
-            Some(Mode::Light | Mode::Critical)
-        )
-    })
+    let measured = measure(ctx.world, pool.id, &pool.rep, ctx.dry)?;
+    let effective = measured
+        .saturating_add(bins.staged_bytes(pool.id))
+        .saturating_add(ctx.bin_credit);
+    match ctx.options.mode_at(measured, effective, ctx.config)? {
+        mode @ (Mode::Light | Mode::Critical) => Some((measured, mode)),
+        _ => None,
+    }
 }
 
 /// Return the chosen target after consulting the selected policy and rechecking pressure.
@@ -17,33 +19,31 @@ pub fn choose(
     session: &mut Session,
     candidates: &mut [Candidate],
     first: usize,
-    available: u64,
+    (available, mode): (u64, Mode),
     pool: &Pool,
     (warned, asked): (&mut HashSet<PathBuf>, &mut HashSet<PathBuf>),
-    options: RunOptions,
-) -> Option<(usize, u64)> {
+    (options, bin_credit): (RunOptions, u64),
+) -> Option<(usize, u64, Mode)> {
     let config = session.config;
-    let mode = options.mode_at(available, config)?;
     if mode == Mode::Light {
         warn_once(session, &candidates[first], warned);
     }
-    let mut choice = first;
-    if options.asks_agent(mode) {
-        let fallback = (options.agent.is_none()).then_some(first);
-        let Some(chosen) =
-            agent::consult(session, candidates, fallback, available, &pool.rep, asked)
-        else {
-            println!("janise: the agent abstained or did not provide an eligible choice");
-            return None;
-        };
-        choice = chosen;
-    }
+    let choice = if options.asks_agent(mode) {
+        agent::consult(session, candidates, first, available, &pool.rep, asked)
+    } else {
+        first
+    };
     let now = measure(session.world, pool.id, &pool.rep, session.dry)?;
-    match options.mode_at(now, config)? {
+    let effective = now
+        .saturating_add(session.bins.staged_bytes(pool.id))
+        .saturating_add(bin_credit);
+    let measured_mode = options.mode_at(now, effective, config)?;
+    let mut choice = choice;
+    match measured_mode {
         Mode::Warning => return None,
         Mode::Critical if options.agent != Some(true) => choice = first,
         Mode::Light => warn_once(session, &candidates[choice], warned),
         _ => {}
     }
-    Some((choice, now))
+    Some((choice, now, measured_mode))
 }

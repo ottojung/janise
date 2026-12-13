@@ -11,7 +11,10 @@ fn the_warning_band_warns_only_directories_without_deleting() {
     assert!(env.at("file").exists() && env.warnings("").is_empty());
     env.register("file", &wasm::infinite(), &[]);
     env.wake(&Fake::new(&env, 1000), &env.config(900, 700, 500));
-    let warned = env.warnings("dir").iter().any(|w| w.contains("may delete"));
+    let warned = env
+        .warnings("dir")
+        .iter()
+        .any(|w| w.contains("to the bin soon"));
     assert!(warned && env.at("dir/data").exists() && env.at("file").exists());
 }
 

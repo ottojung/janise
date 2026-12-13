@@ -5,8 +5,8 @@ pub fn forecast(session: &mut Session, candidate: &Candidate) -> String {
     let config = session.config;
     let valuation = session.effective(candidate).describe(session.items);
     format!(
-        "Janise may delete {} soon if free space on {} stays low: it is below \
-         {} bytes, and Janise deletes below {} bytes. {valuation}",
+        "Janise may move {} to the bin soon if free space on {} stays low: it is below \
+         {} bytes, and Janise starts staging below {} bytes. {valuation}",
         encode(&candidate.path),
         candidate.mount.display(),
         config.space_limit_warning,
@@ -14,9 +14,21 @@ pub fn forecast(session: &mut Session, candidate: &Candidate) -> String {
     )
 }
 
-/// Why a candidate was deleted under light or emergency pressure.
-pub fn deleted(config: &Config, candidate: &Candidate, now: u64, valuation: &str) -> String {
-    if now >= config.space_limit_light {
+/// Explain a staging or permanent-deletion decision.
+pub fn deleted(
+    config: &Config,
+    candidate: &Candidate,
+    (now, permanent): (u64, bool),
+    valuation: &str,
+) -> String {
+    if !permanent {
+        return format!(
+            "Janise staged {} with {now} real bytes available on {}. {valuation}",
+            encode(&candidate.path),
+            candidate.mount.display()
+        );
+    }
+    if now > config.space_limit_emergency {
         return format!(
             "Janise deleted {} with operator approval; {now} bytes were available on {}. {valuation}",
             encode(&candidate.path),
@@ -25,10 +37,10 @@ pub fn deleted(config: &Config, candidate: &Candidate, now: u64, valuation: &str
     }
     format!(
         "Janise deleted {} because only {now} bytes were available on {}, \
-         below the light limit of {} bytes. {valuation}",
+         at or below the emergency limit of {} bytes. {valuation}",
         encode(&candidate.path),
         candidate.mount.display(),
-        config.space_limit_light,
+        config.space_limit_emergency,
     )
 }
 

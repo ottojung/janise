@@ -9,7 +9,7 @@ fn dry_preview_logs_work_and_its_duration() {
     for stage in [
         "discovering candidates under",
         "evaluating registration",
-        "measuring directory size for",
+        "measuring allocated bin bytes for",
     ] {
         assert!(
             logs.lines()

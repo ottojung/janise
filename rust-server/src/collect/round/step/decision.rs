@@ -1,33 +1,15 @@
-use super::collect::Ctx;
-use super::{Bins, Session, discover, load, select};
+use super::discovery::discovered;
+use super::{Bins, Ctx, Mode, Outcome, Session, act, choose, load, select};
 
-/// One deletion decision on a pool.
-pub enum Outcome {
-    Go,
-    PoolDone,
-    StopWake,
-}
-
-pub fn step(ctx: &mut Ctx, bins: &mut Bins) -> Outcome {
+pub fn decide(ctx: &mut Ctx, bins: &mut Bins, available: u64, mode: Mode) -> Outcome {
     let (config, pool, dry) = (ctx.config, ctx.pool, ctx.dry);
-    let Some(available) = super::choose::available(ctx) else {
-        return Outcome::PoolDone;
-    };
     let Some(items) = load(ctx.paths, dry) else {
         return Outcome::StopWake;
     };
     let bin_paths = bins.paths();
+    let mut candidates = discovered(ctx, bin_paths, &items);
     let mut session =
         Session::new(ctx.world, config, &items, dry, bins).interactive(ctx.interactive.is_some());
-    let mut candidates = discover(
-        &config.root,
-        ctx.mounts,
-        &pool.targets,
-        &bin_paths,
-        &items,
-        &ctx.skip,
-    );
-    super::act::retain(ctx.interactive, &mut candidates, &items);
     let Some(first) = select::first(&mut session, &mut candidates) else {
         println!(
             "janise: no eligible candidates remain on {}",
@@ -35,18 +17,27 @@ pub fn step(ctx: &mut Ctx, bins: &mut Bins) -> Outcome {
         );
         return Outcome::PoolDone;
     };
-    let chosen = super::choose::choose(
+    let chosen = choose::choose(
         &mut session,
         &mut candidates,
         first,
-        available,
+        (available, mode),
         pool,
         (&mut ctx.warned, &mut ctx.asked),
-        ctx.options,
+        (ctx.options, ctx.bin_credit),
     );
-    let Some((choice, now)) = chosen else {
+    let Some((choice, now, measured_mode)) = chosen else {
         return Outcome::PoolDone;
     };
+    if mode != Mode::Critical && measured_mode == Mode::Critical {
+        return Outcome::Go;
+    }
     let candidate = candidates[choice].clone();
-    super::act::act(ctx, &mut session, candidate, now)
+    act::act(
+        ctx,
+        &mut session,
+        candidate,
+        now,
+        measured_mode == Mode::Critical,
+    )
 }

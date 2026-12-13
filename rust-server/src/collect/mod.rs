@@ -9,7 +9,7 @@ mod session;
 mod world;
 
 use super::config::{Config, Paths};
-use super::hooks::{self, Choice};
+use super::hooks;
 use super::registry::{self, Item, encode};
 use super::valuation::{self, Loss, Raw, Valuation};
 use discover::entries as discover_entries;

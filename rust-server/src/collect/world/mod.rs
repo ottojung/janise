@@ -1,9 +1,13 @@
+mod system;
+pub use system::System;
+
+mod allocated;
 pub(super) mod measure;
 mod mounts;
 mod parse;
 
+use super::bin::mount_id;
 use super::{Config, Dry, Raw, progress, valuation};
-use std::os::unix::fs::MetadataExt;
 use std::path::{Path, PathBuf};
 
 /// One mount reachable beneath the managed root. `pool` identifies the
@@ -28,32 +32,11 @@ pub trait World {
     /// Access time in nanoseconds; unreadable times sort as newest.
     fn atime(&self, path: &Path) -> i128;
     fn size(&self, path: &Path) -> u64;
+    /// Allocated bytes attributable to a prospective or staged bin payload.
+    fn bin_bytes(&self, path: &Path) -> u64 {
+        allocated::bytes(path)
+    }
     fn valuate(&self, module: &Path, path: &Path, config: &Config) -> Raw;
-}
-
-/// The real system. `janise` is the executable that runs valuation children.
-pub struct System {
-    pub janise: PathBuf,
-}
-
-impl World for System {
-    fn available(&self, path: &Path) -> std::io::Result<u64> {
-        measure::available(path)
-    }
-    fn mounts(&self, root: &Path) -> Vec<Mount> {
-        mounts::mounts(root)
-    }
-    fn atime(&self, path: &Path) -> i128 {
-        let nanos =
-            |m: std::fs::Metadata| m.atime() as i128 * 1_000_000_000 + m.atime_nsec() as i128;
-        std::fs::symlink_metadata(path).map_or(i128::MAX, nanos)
-    }
-    fn size(&self, path: &Path) -> u64 {
-        measure::size(path)
-    }
-    fn valuate(&self, module: &Path, path: &Path, config: &Config) -> Raw {
-        valuation::run(&self.janise, module, path, config)
-    }
 }
 
 /// Available bytes on one filesystem pool, plus what a dry run's

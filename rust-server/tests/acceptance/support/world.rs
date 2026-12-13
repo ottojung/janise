@@ -36,6 +36,9 @@ impl World for Fake {
         self.sizes.set(self.sizes.get() + 1);
         self.system.size(path)
     }
+    fn bin_bytes(&self, path: &Path) -> u64 {
+        used(path)
+    }
     fn valuate(&self, module: &Path, path: &Path, config: &Config) -> Raw {
         self.valuations.set(self.valuations.get() + 1);
         self.system.valuate(module, path, config)

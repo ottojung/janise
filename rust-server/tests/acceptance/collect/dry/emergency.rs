@@ -22,7 +22,6 @@ fn a_dry_run_reports_what_a_wake_up_would_delete_and_changes_nothing() {
     assert_eq!(state(&env), before);
     let root = env.root.display();
     for expected in [
-        format!("would remove bin {} with 1 leftover entries", bin.display()),
         format!("would remove the registration of {root}/gone and its store"),
         format!("valuation.wasm: the valuation of {root}/broken failed"),
         format!("would warn {root}/broken: The valuation registered"),

@@ -15,7 +15,10 @@ source: @ottojung
 kind: requirement
 
 Warning, light and emergency free-space limits are configurable and apply
-independently to each reachable filesystem's shared space budget.
+independently to each reachable filesystem. Use measured available bytes
+to trigger emergency purging. For non-emergency decisions, add the estimated
+allocated bytes reclaimable from that filesystem's current bin contents to
+the measured available bytes. A rename into the bin does not free space.
 
 $id-9503784152067291
 title: CLI-managed path registration
@@ -58,7 +61,8 @@ date: 2026/12/11
 source: @ottojung
 kind: requirement
 
-When Janise deletes a registered path, the registration and its stored
+When Janise moves a registered path out of its live location, the
+registration and its stored
 files stay in the state database until the path has been idle for a
 configurable retention period, and are then removed. Registering the
 path again ends the retention.
@@ -143,14 +147,11 @@ date: 2026/12/10
 source: @ottojung
 kind: requirement
 
-When free space is below the light threshold but above the emergency
-threshold, Janise uses the configured agent script, if present, to evaluate what to
-delete, incorporating valuation output. The agent may decide not to delete
-anything or choose a different eligible candidate from the deterministic
-ordering. Its complete or partial failure must not block Janise. At
-emergency pressure the agent is not invoked. An explicit abstention ends collection for the current filesystem in
-this wake-up; the next wake-up measures again and skips the agent if
-pressure has reached emergency by then. Other filesystems remain independent.
+Under light pressure, the configured agent may recommend one eligible
+candidate to move to the bin. It cannot abstain or veto collection.
+A missing, malformed, failed or ineligible recommendation uses the
+deterministic candidate. By default the agent is not invoked at emergency
+pressure; the bin purge order never depends on the agent.
 
 $id-1628594072836915
 title: Iterative deletion
@@ -158,9 +159,9 @@ date: 2026/12/10
 source: @ottojung
 kind: requirement
 
-Select one item at a time, delete the selected path, check available
-space again, and reevaluate valuations as needed before selecting
-another item. Valuations can depend on the remaining filesystem state.
+Select one item at a time. Remeasure available space after each deletion;
+recalculate effective space after each move. Reevaluate valuations as needed
+before selecting another item. Valuations can depend on filesystem state.
 
 $id-0777749426163231
 title: Deletion through a bin
@@ -168,15 +169,18 @@ date: 2026/12/10
 source: @ottojung
 kind: requirement
 
-Deletion first moves the item into an automatically placed Janise-owned
-bin within the same mount, so that it disappears from its path atomically,
-and then removes it from the bin, recursively when it is a directory.
-Bin locations are not configurable. Try to initialize bins on real daemon
-startup and every real wake-up for mounts containing potentially reclaimable
-data, even without pressure. Prefer the mount root within the managed
-namespace; when unavailable, use a sibling bin next to a selected candidate.
-Never bypass the bin by deleting the candidate directly. Dry runs do not
-create, empty, or remove bins.
+First move selected items into an automatically placed Janise-owned bin on
+the same mount. Above emergency pressure, leave those items there for manual
+recovery. At emergency pressure, permanently remove eligible binned items
+before considering any unbinned item on that filesystem, ordering binned
+items by the effective registration valuation retained at staging time.
+Recheck measured free space before deciding whether to purge more. Never
+bypass the bin by deleting a selected unbinned candidate directly.
+
+Bin locations are not configurable. Try to initialize eligible bins on
+daemon startup and real wake-ups. Prefer the mount root in the managed
+namespace; when unavailable, use a sibling bin on the selected item's mount.
+Dry runs leave bin contents and records unchanged.
 
 $id-4223707758291056
 title: Independent filesystem budgets and mount boundaries
@@ -244,11 +248,15 @@ date: 2026/12/10
 source: @ottojung
 kind: requirement
 
-After deleting a directory, execute its notification script. By default,
-recreate the directory at its original path containing JANISE_NOTISE.md
-explaining why it was deleted. This applies to registered and unregistered
-directories alike. The per-item notice is distinct from the global
-notification with urgency.
+After moving a directory into the bin, execute its notification script; by
+default write JANISE_NOTISE.md at the original location. A staging notice
+clearly says the item was moved rather than deleted, gives its original and
+actual bin paths, and explains how to move it back while it remains there.
+It also warns that an artificially high valuation can leave the item
+unbinned until emergency, when its deletion may be permanent.
+If the item was purged immediately, explain the deletion instead. These
+defaults apply to unregistered directories too. The per-item notice is
+distinct from the global notification with urgency.
 
 $id-1913117857920037
 title: Read-only, root-confined valuations
@@ -439,10 +447,9 @@ date: 2026/12/11
 source: @ottojung
 kind: requirement
 
-`janise run --dry` shows what Janise would delete and warn, and why,
-without changing anything. Under light pressure it reports that it would
-consult the configured agent, but never runs it; it forecasts using
-deterministic order.
+`janise run --dry` reports what Janise would stage, purge or warn about,
+and why, without changing anything. Simulate stage credit separately from
+free space and use the same agent policy as a live run.
 
 $id-7613952874061823
 title: Durable automatic bin records
@@ -450,12 +457,12 @@ date: 2026/12/11
 source: @ottojung
 kind: requirement
 
-Record a fresh, nonexistent bin path in SQLite and commit before creating
-the directory. At every real wake-up, clean up previously recorded owned
-bins and remove a record when its bin is confirmed absent, including when
-creation was interrupted. Retain records for recoverable cleanup failures.
-Never adopt unrelated directories or remove data on replacement mounts as
-bin contents. Dry runs leave bins and their records unchanged.
+Record a fresh, nonexistent bin path in SQLite before creating the directory.
+Reuse verified owned bins across wake-ups and remove a record only when its
+bin is confirmed absent. Before each move, persist the exact original path
+and the effective registration valuation. A wake-up is not permission to
+purge old binned items. Unverified bin contents are not reclaimed. Never
+adopt unrelated directories or remove contents from replacement mounts.
 
 $id-9695726030377343
 title: One wake-up unless daemon mode is requested
@@ -494,7 +501,7 @@ skip the governing registration for this run, choose the whole parent path
 instead of a proposed subpath, or stop. The parent choice preserves normal
 registration and mount boundaries. It does not unregister the path or use
 the subpath valuation to claim a whole-parent risk estimate. End of input
-stops without approval. Interactive runs do not automatically delete
-leftover bins, expired registration stores or failed stored valuations.
+stops without approval. Interactive runs require approval to purge an existing bin entry and do not
+expire registration stores or remove failed stored valuations.
 Explicit interactive critical mode keeps asking after its free-space limits
 are satisfied. Other collection modes still honor their pressure limits.

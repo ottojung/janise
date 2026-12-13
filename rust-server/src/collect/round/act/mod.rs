@@ -1,7 +1,8 @@
 mod approved;
 mod execute;
 mod parent;
-mod prompt;
+pub(super) mod prompt;
+mod rating;
 mod skipped;
 mod space;
 
@@ -9,19 +10,26 @@ use super::collect::Ctx;
 use super::reasons::deleted;
 use super::step::Outcome;
 use super::{
-    Attempt, Candidate, Effective, Item, Session, attempt, bin, discover, dry, encode, measure,
+    Attempt, Candidate, Effective, Entry, Item, Session, attempt, bin, discover, dry, encode,
+    measure,
 };
 pub use skipped::{Interactive, retain};
 
 /// Report or perform the selected action, after any requested approval.
-pub fn act(ctx: &mut Ctx, session: &mut Session, candidate: Candidate, now: u64) -> Outcome {
+pub fn act(
+    ctx: &mut Ctx,
+    session: &mut Session,
+    candidate: Candidate,
+    now: u64,
+    permanent: bool,
+) -> Outcome {
     let (candidate, whole) = if ctx.interactive.is_some() {
-        match approved::choose(ctx, session, candidate) {
+        match approved::choose(ctx, session, candidate, permanent) {
             Ok(selection) => selection,
             Err(outcome) => return outcome,
         }
     } else {
         (candidate, false)
     };
-    execute::run(ctx, session, &candidate, now, whole)
+    execute::run(ctx, session, &candidate, now, (whole, permanent))
 }

@@ -26,6 +26,7 @@ pub fn initialize(
             .iter()
             .filter(|m| {
                 !m.read_only
+                    && !session.bins.mounts.contains_key(&m.point)
                     && !recorded.iter().any(|b| m.point.starts_with(b))
                     && session.reclaimable(&m.point, &boundaries)
             })

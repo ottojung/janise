@@ -14,7 +14,7 @@ fn a_light_dry_run_consults_the_agent_and_leaves_candidates_unchanged() {
     assert_eq!(state(&env), before);
     assert!(marker.exists());
     assert!(
-        output.contains("the agent abstained") && !output.contains("would delete"),
+        output.contains("would move") && !output.contains("would delete"),
         "{output}"
     );
 }
@@ -27,6 +27,6 @@ fn a_dry_run_in_the_warning_band_reports_the_forecast_warning() {
     let output = dry(&env, "1000TB", "2B", "1B");
     assert_eq!(state(&env), before);
     let root = env.root.display();
-    let expected = format!("would warn {root}/dir: Janise may delete {root}/dir soon");
+    let expected = format!("would warn {root}/dir: Janise may move {root}/dir to the bin soon");
     assert!(output.contains(&expected), "{output}");
 }

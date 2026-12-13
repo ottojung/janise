@@ -10,6 +10,7 @@ pub fn choose(
     ctx: &mut Ctx,
     session: &Session,
     candidate: Candidate,
+    permanent: bool,
 ) -> Result<(Candidate, bool), Outcome> {
     let item = candidate.registration.map(|i| &session.items[i]);
     let parent = parent::candidate(ctx, session, &candidate);
@@ -19,6 +20,11 @@ pub fn choose(
         &candidate.path,
         item.map(|i| i.path.as_path()),
         parent.as_ref().map(|p| p.path.as_path()),
+        if permanent {
+            "deletion"
+        } else {
+            "moving to the bin"
+        },
     );
     let (mut chosen, expected, whole) = match choice {
         prompt::Choice::Stop => return Err(Outcome::StopWake),

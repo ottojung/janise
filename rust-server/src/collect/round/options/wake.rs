@@ -35,8 +35,9 @@ pub fn run_wake(world: &dyn World, config: &Config, paths: &Paths, options: RunO
         Ok(bins) => bins,
         Err(e) => return eprintln!("janise: {e}; skipping wake-up"),
     };
-    if !options.one && run.interactive.is_none() {
-        recover(&mut bins, &paths.registry(), &mounts, run.dry);
+    let cleanup = !options.one && run.interactive.is_none();
+    recover(&mut bins, &paths.registry(), &mounts, run.dry, cleanup);
+    if cleanup {
         retain(config, paths, run.dry);
     }
     let Some(items) = load(paths, run.dry) else {

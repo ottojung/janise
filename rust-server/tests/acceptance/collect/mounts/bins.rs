@@ -20,11 +20,11 @@ fn bins_are_prepared_only_for_potentially_reclaimable_mounts() {
     assert_eq!(records[0].path.parent(), Some(env.at("child").as_path()));
     env.register("child", &wasm::infinite(), &[]);
     env.wake(&world, &config);
-    assert!(bins(&env).is_empty());
+    assert_eq!(bins(&env).len(), 1);
 }
 
 #[test]
-fn bin_recovery_removes_owned_and_absent_records_but_not_unrelated_data() {
+fn bin_recovery_forgets_only_missing_bins_and_preserves_data() {
     let env = Env::new();
     let db = env.paths.registry();
     for path in ["owned", "missing", "foreign"] {
@@ -39,9 +39,10 @@ fn bin_recovery_removes_owned_and_absent_records_but_not_unrelated_data() {
         &Topology::new(&env, &[("", 1, false, 5000)]),
         &env.config(3000, 2000, 1000),
     );
-    assert!(!env.at("owned").exists());
+    assert!(env.at("owned/left").exists());
     assert!(env.at("foreign/valuable").exists());
     let records = bins(&env);
-    assert_eq!(records.len(), 1);
+    assert_eq!(records.len(), 2);
     assert_eq!(records[0].path, env.at("foreign"));
+    assert_eq!(records[1].path, env.at("owned"));
 }

@@ -28,7 +28,10 @@ impl Topology {
             Ok(m) if m.is_dir() => std::fs::read_dir(path)
                 .unwrap()
                 .flatten()
-                .filter(|e| !self.mounts.iter().any(|m| m.point == e.path()))
+                .filter(|e| {
+                    e.file_name() != "receipt.json"
+                        && !self.mounts.iter().any(|m| m.point == e.path())
+                })
                 .map(|e| self.used(&e.path()))
                 .sum(),
             Ok(m) => m.len(),

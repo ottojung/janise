@@ -96,21 +96,20 @@ prepares bins for mounts with potentially reclaimable data and remeasures
 space between deletion decisions. The following applies independently to
 each filesystem:
 
-| Free space | What Janise does |
+| Space | What Janise does |
 | --- | --- |
-| At or above `space_limit_warning` | No candidate discovery for collection, forecasts or deletion; bin housekeeping and registration retention still run. |
-| Below the warning limit, at or above `space_limit_light` | Deletes nothing. It works out what it would delete first and, if that is a directory, warns it. |
-| Below the light limit, above `space_limit_emergency` | Light pressure. Deletes one item at a time, warning each directory just before deleting it, until free space reaches the light limit again. Its own agent, if configured, may choose the item or wait. |
-| At or below the emergency limit | Emergency. Deletes in its fixed order without prospective warnings or agent consultation, until free space rises again. |
+| Real free space at or below `space_limit_emergency` | Purge bin entries first in retained valuation order. If the bin is exhausted and pressure remains at emergency, delete eligible ordinary paths. |
+| No emergency; effective free space below `space_limit_light` | Warn and move one eligible item at a time to a recoverable bin. An agent can recommend an item but cannot veto staging. |
+| No emergency; effective free space between the light and warning limits | Warn the directory most likely to be moved next. Do not move or delete items. |
+| No emergency; effective free space at or above `space_limit_warning` | Skip candidate discovery and collection. |
 
-To see what Janise would do at a wake-up now, run `janise run --dry`
-as Janise's user. It changes no file contents or registry records and
-prints predicted deletions and warnings with their reasons. It runs no
-native hooks, including the configured agent: under light pressure it
-reports that it would consult one and predicts deterministic choices
-instead. Later choices estimate freed
-space from apparent sizes separately per filesystem; valuations still read the real filesystem,
-so the forecast is not an exact replay.
+Effective free space is real free space plus the bytes Janise estimates it
+could reclaim from the bins on that filesystem. A move into the bin
+does not actually free space. To preview the path choices, run
+`janise run --dry` as Janise's user. It writes nothing and displays
+proposed moves, permanent deletions and warnings separately. Valuations
+still read the real filesystem; later decisions are estimates.
+A configured agent may still be consulted.
 
 Janise discovers **candidates** beneath the root: whole subtrees that
 contain no more specific registration or mount boundary. It never selects
@@ -660,13 +659,13 @@ registered above reads:
 
 Date: 2026-12-11T06:35:14Z
 
-Janise may delete /workspace/billing/target soon if free space on / stays low: it is below 50000000000 bytes, and Janise deletes below 20000000000 bytes. The valuation registered for /workspace/billing/target expects NONE permanent loss and recovery in 1200 seconds. Cargo build outputs of the billing service checkout (debug, release). `cargo build` and `cargo test` produce them from the committed sources and the crates.io cache in ~/.cargo, and only the next build reads them. Deleting them loses nothing: the next build recreates them, about 20 minutes for clean debug and release builds on this machine, and nobody has to do anything by hand. Most of the space is compiled dependencies and incremental compilation state.
+Janise may move /workspace/billing/target to the bin soon if free space on / stays low: it is below 50000000000 bytes, and Janise starts staging below 20000000000 bytes. The valuation registered for /workspace/billing/target expects NONE permanent loss and recovery in 1200 seconds. Cargo build outputs of the billing service checkout (debug, release). `cargo build` and `cargo test` produce them from the committed sources and the crates.io cache in ~/.cargo, and only the next build reads them. Deleting them loses nothing: the next build recreates them, about 20 minutes for clean debug and release builds on this machine, and nobody has to do anything by hand. Most of the space is compiled dependencies and incremental compilation state.
 ```
 
 A forecast names the item Janise would take next and is written while
 free space is still between the warning and light limits; that is the
-time to act. Under light pressure the selected directory is warned and
-deleted in the same wake-up, so its own warning goes with it.
+time to act. Under light pressure the selected directory is warned and then moved
+into the bin in the same wake-up, so the old warning goes with it.
 
 The date is UTC. Each distinct message gets its own file, so warnings
 accumulate; a repeated message does not create a new file and keeps its
@@ -678,38 +677,23 @@ valuation's warning means the registration's stored program was deleted
 and everything it governs counts as `UNKNOWN`, even under an `INFINITE`
 ancestor, until you fix the program and register the path again.
 
-### Deletion notices
+### Staging and deletion notices
 
-By default, when Janise deletes a directory it recreates the directory
-holding only `JANISE_NOTISE.md` (the spelling is intentional). A custom
-notification script replaces this default. The notice records the free
-space below the light limit and the chosen item's effective valuation;
-the agent may have chosen a different item than the deterministic order. With a good valuation, it also says
-what the data was and how to get it back. This is an example notice for the build outputs, based on a test
-with these registrations:
+By default Janise leaves `JANISE_NOTISE.md` at the original directory
+(the spelling is intentional). A custom notification script can replace
+this. Under light pressure the notice says the item was moved, not
+permanently deleted, and gives the exact path to move back. Move a
+notice-only placeholder aside first if it occupies the original name.
+Never overwrite new work to restore an old copy.
 
-```markdown
-# Deleted by Janise
-
-Janise deleted /workspace/billing/target because only 14203817984 bytes were available on /, below the light limit of 20000000000 bytes. The valuation registered for /workspace/billing/target expects NONE permanent loss and recovery in 1200 seconds. Cargo build outputs of the billing service checkout (debug, release). `cargo build` and `cargo test` produce them from the committed sources and the crates.io cache in ~/.cargo, and only the next build reads them. Deleting them loses nothing: the next build recreates them, about 20 minutes for clean debug and release builds on this machine, and nobody has to do anything by hand. Most of the space is compiled dependencies and incremental compilation state.
-```
-
-And this is the notice for an unregistered scratch directory in the
-same test. Nobody described it, so the notice cannot say what was lost:
-
-```markdown
-# Deleted by Janise
-
-Janise deleted /workspace/scratch because only 17855307776 bytes were available on /, below the light limit of 20000000000 bytes. No registration applies to it, so its permanent loss is UNKNOWN and its recovery time unknown.
-```
-
-When Janise's agent chose the item instead of Janise's own order, the
-notice reads the same: the valuation's text describes the item and its
-loss, not necessarily the agent's reasoning. A directory holding only its notice counts as
-already cleared. Once you put data back, it is an ordinary candidate
-again; remove the notice when you are done with it. A deleted file gets
-no notice; its directory's registration may still have a custom
-notification script, and the operator may have a global one.
+While it remains in the bin, the item can be moved back without a
+Janise command. Under emergency pressure Janise purges the least valuable
+bin entries first and can eventually delete ordinary paths outright.
+Use truthful valuations: artificial inflation can defer reversible
+staging until emergency, when an eligible item may be deleted
+permanently. For data already purged, use the recovery information in its
+valuation or your own copies. For file targets, check the live log or the
+configured notification hook.
 
 When the deleted path was registered, Janise keeps the registration for
 `deleted_path_retention` (for example 10 days) after the path goes
@@ -835,38 +819,26 @@ are not included; measure what you need yourself within
 `invocation_timeout`. Paths are exact except that `%` is written `%25`
 and bytes that are not valid UTF-8 are written `%XX`.
 
-Print one JSON object:
+Print one JSON object with one eligible path and any optional warnings:
 
 ```json
-{"delete": "/workspace/billing/target"}
+{"delete": "/workspace/billing/target", "reason": "Rebuildable compiler outputs", "warn": [{"path": "/workspace/sweep", "reason": "Separate finished scratch from the retained results so Janise can stage it independently."}]}
 ```
 
-or wait until the next wake-up:
-
-```json
-{"abstain": true, "warn": [{"path": "/workspace/sweep", "reason": "/workspace/sweep takes 310 GB, 305 GB of it in 40 files under checkpoints/, and its valuation says only the best run's checkpoint is still used. After confirming the needed checkpoint, move the unused checkpoints into unused-checkpoints/ and register that subtree as NONE, or delete only the unused checkpoints. This may free about 300 GB while preserving the best checkpoint and summary.csv."}]}
-```
-
-- `delete` must name a current candidate; anything else counts as a
-  failure, and Janise uses its own choice.
-- `abstain` ends collection for the current filesystem in this wake-up.
-  Other filesystems remain independent. If pressure reaches emergency,
-  the next wake-up deletes without you on that filesystem.
-- `warn` entries are optional with either answer and must name current
-  candidates. Janise delivers each as a space question, at most once per
-  path in a wake-up.
-- A crash, a timeout or invalid output means Janise uses its own choice.
+- `delete` must name a current candidate. The ordinary light-pressure
+  action is a reversible move to the bin, not a permanent deletion.
+- `warn` entries are optional, must name current candidates, and are
+  delivered at most once per path in a wake-up.
+- A crash, timeout, or missing or invalid path uses Janise's own choice.
 
 Good practice:
 
-- **Know the deficit.** Janise stops once free space reaches
-  `space_limit_light`, so `space_limit_light - available` is roughly
-  what you need to free. Estimate allocated bytes of the cheapest candidates with
+- **Know the deficit.** Janise stops staging once effective free
+  space reaches `space_limit_light`. A move itself frees nothing. Estimate allocated bytes of the cheapest candidates with
   `du -sx -B1` (not `du -b`, which reports apparent size), within your
   time limit. Shared blocks, links and filesystem behavior can make
   actual freed bytes differ. Prefer one cheap candidate
-  that covers the deficit over a series of small deletions that each
-  disturb someone.
+  that covers the deficit over a series of small moves that each disturb someone.
 - **Read the text.** It may say that an item is in use today, that a
   cheaper part lives inside it, or that a recovery needs a person.
   Prefer the lowest permanent loss and the shortest recovery unless the
@@ -882,8 +854,6 @@ Good practice:
   what you measured, which part looks reclaimable and what the owner
   can do. The owner's answer, a split registration or better text,
   makes every later decision cheaper.
-- **Abstain only when waiting is safe**: free space is not shrinking and
-  is well above the emergency limit.
 
 ## Limits worth knowing
 
@@ -893,19 +863,12 @@ Good practice:
 - A valuation that fails is deleted, and the path counts as `UNKNOWN`
   until it is registered again, even inside an `INFINITE` registration.
   Check for failure warnings and keep valuations simple.
-- At or below the emergency limit, Janise deletes in its fixed order
-  immediately, without prospective warnings and without asking its agent, until free
-  space rises above the emergency limit; then it continues with light
-  pressure behavior. Nothing written during an emergency is read in
-  time. If your own job is filling the disk, stop writing and free your
-  own space.
-- There is no undo. Janise deletes an item by renaming it into its bin
-  and then removing it from the bin straight away, and it empties the
-  recorded bins at the start of every wake-up. Bins are placed automatically
-  within mounts and can also be siblings of selected candidates. Recover
-  from your own copies, as the notice and the valuation's text describe.
-  If the daemon log reports removal from a bin failed, copy what you need
-  out before the next wake-up, and never put anything into a bin.
+- At or below the emergency limit, Janise purges eligible bin entries
+  before deleting unbinned data. It measures real free space after each
+  purge. A binned `MAJOR` goes before even an unbinned `NONE`.
+- To restore an item that is still in the bin, use the path in its notice
+  and move it out. Permanent deletion has no undo. Do not put unrelated
+  files in Janise's bins.
 
 - A valuation can be wrong. For work that matters, a copy elsewhere
   (committed and pushed, or outside the managed filesystem) is the only
