@@ -34,7 +34,7 @@ trap 'exit 1' HUP INT TERM
   export OPENCODE_DB="$service/opencode.db" XDG_CONFIG_HOME="$service/config"
   export XDG_STATE_HOME="$service/state" XDG_DATA_HOME="$service/data" XDG_CACHE_HOME="$service/cache"
   timeout 6s opencode auth export opencode-go
-) 2>/dev/null | jq -ce 'select(type == "array" and length == 1 and .[0].integrationID == "opencode-go")' >"$scratch/auth.json" || fail
+) 2>/dev/null | jq -ce 'select(type == "array" and length > 0 and all(.[]; .integrationID == "opencode-go"))' >"$scratch/auth.json" || fail
 
 export JANISE_ANTONINA_GO_AUTH_FILE="$scratch/auth.json"
 export JANISE_ANTONINA_GO_MODELS_FILE="$here/antonina-go-models.json"
