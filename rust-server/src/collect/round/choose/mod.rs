@@ -1,6 +1,7 @@
 mod goal;
-use super::{Bins, Candidate, Mode, RunOptions, Session, agent, measure};
-use super::{collect::Ctx, pool::Pool};
+mod plan;
+use super::collect::Ctx;
+use super::{Bins, Candidate, Mode, Session, agent, measure, select};
 pub use goal::goal;
 
 pub fn available(ctx: &Ctx, bins: &Bins) -> Option<(u64, Mode)> {
@@ -13,30 +14,15 @@ pub fn available(ctx: &Ctx, bins: &Bins) -> Option<(u64, Mode)> {
     Some((measured, mode))
 }
 
-/// Return the chosen target after consulting the selected policy and rechecking pressure.
 pub fn choose(
+    ctx: &mut Ctx,
     session: &mut Session,
     candidates: &mut [Candidate],
-    first: usize,
-    (available, mode): (u64, Mode),
-    pool: &Pool,
-    (options, bin_credit): (RunOptions, u64),
+    available_bytes: u64,
+    mode: Mode,
 ) -> Option<(usize, u64, Mode)> {
-    let config = session.config;
-    let choice = if options.asks_agent(mode) {
-        agent::consult(session, candidates, first, available, &pool.rep)
-    } else {
-        first
-    };
-    let now = measure(session.world, pool.id, &pool.rep, session.dry)?;
-    let effective = now
-        .saturating_add(session.bins.staged_bytes(pool.id))
-        .saturating_add(bin_credit);
-    let measured_mode = options.mode_at(now, effective, config)?;
-    let choice = if measured_mode == Mode::Critical && options.agent != Some(true) {
-        first
-    } else {
-        choice
-    };
+    let goal = goal(ctx, session.bins, available_bytes, mode);
+    let choice = plan::pick(ctx, session, candidates, available_bytes, mode, goal)?;
+    let (now, measured_mode) = available(ctx, session.bins)?;
     Some((choice, now, measured_mode))
 }

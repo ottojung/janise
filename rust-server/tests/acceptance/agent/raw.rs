@@ -9,7 +9,7 @@ fn the_agent_names_raw_candidates_by_their_encoding() {
         std::fs::write(env.raw(name), [b'x'; 100]).unwrap();
     }
     let (input, root) = (env.temp.path().join("input"), env.root.display());
-    let answer = format!(r#"{{"delete": "{root}/x%FF"}}"#);
+    let answer = format!(r#"{{"delete": ["{root}/x%FF"]}}"#);
     let (input, abstain) = (input.display(), r#"{"abstain": true}"#);
     let agent =
         format!("[ -e '{input}' ] && echo '{abstain}' && exit; cat > '{input}'; echo '{answer}'");

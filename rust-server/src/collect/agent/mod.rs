@@ -1,6 +1,7 @@
 mod input;
 mod listed;
 mod report;
+mod validated;
 
 use super::registry::encode;
 use super::session::Effective;
@@ -12,32 +13,28 @@ use hooks::Answer;
 pub fn consult(
     session: &mut Session,
     candidates: &mut [Candidate],
-    fallback: usize,
+    selection: &select::Selection,
     available: u64,
     available_on: &std::path::Path,
-) -> usize {
+) -> Option<Vec<usize>> {
     let Some(script) = &session.config.agent_script else {
-        return fallback;
+        return None;
     };
     let listed = listed::eligible(session, candidates);
-    let input = input::input(session, candidates, &listed, available, available_on);
+    let input = input::input(
+        session,
+        candidates,
+        &listed,
+        selection,
+        available,
+        available_on,
+    );
     let answer = match report::consult(script, &input, session.config, available_on) {
         Ok(answer) => answer,
         Err(e) => {
             eprintln!("janise: agent failed: {e}; using deterministic choice");
-            return fallback;
+            return None;
         }
     };
-    report::decision(&answer);
-    listed
-        .iter()
-        .map(|l| l.0)
-        .find(|&i| candidates[i].path == answer.choice)
-        .unwrap_or_else(|| {
-            eprintln!(
-                "janise: agent chose {}, not an eligible candidate; using deterministic choice",
-                encode(&answer.choice)
-            );
-            fallback
-        })
+    validated::choices(&answer, candidates, &listed)
 }

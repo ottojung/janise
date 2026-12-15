@@ -148,8 +148,8 @@ date: 2026/12/10
 source: @ottojung
 kind: requirement
 
-Under light pressure, the configured agent may recommend one eligible
-candidate to move to the bin. It cannot abstain or veto collection.
+Under light pressure, the configured agent may recommend an ordered plan
+of one to sixteen eligible candidates to move to the bin. It cannot abstain or veto collection.
 A missing, malformed, failed or ineligible recommendation uses the
 deterministic candidate. By default the agent is not invoked at emergency
 pressure; the bin purge order never depends on the agent.
@@ -480,3 +480,15 @@ Recover interrupted moves from verified receipts and distinguish unconfirmed
 missing or restored data from confirmed purges. Keep recoverable entries as
 long as held, expire terminal history after seven days, and never mutate
 history in a dry run.
+
+$id-6951248057152984
+title: Revalidated collection plans
+date: 2026/12/15
+source: @ottojung
+kind: requirement
+
+Reuse ordered advisor suggestions and useful known-NONE deterministic
+candidates within a sweep to avoid repeated full valuation and advisor work.
+Every action requires fresh discovery, registration, valuation and pressure
+checks; changed ratings or boundaries invalidate plans. Never use cached
+ranking to escalate permanent loss. Plans are not persistent authorization.

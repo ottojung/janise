@@ -1,6 +1,7 @@
 mod best;
+mod following;
 mod sample;
-use super::{Candidate, Rated, Session, estimate};
+use super::{Candidate, Loss, Rated, Selection, Session, estimate};
 use std::collections::HashSet;
 
 pub fn choose(
@@ -8,7 +9,7 @@ pub fn choose(
     candidates: &[Candidate],
     mut rated: Vec<Rated>,
     goal: u64,
-) -> Option<usize> {
+) -> Option<Selection> {
     rated.sort_by(|a, b| {
         a.recent
             .cmp(&b.recent)
@@ -21,7 +22,7 @@ pub fn choose(
     loop {
         sample::measure(session, candidates, &mut rated, width, goal, &mut visited);
         if let Some(index) = best::pick(session, candidates, &rated, useful) {
-            return Some(index);
+            return Some(following::selection(&rated, index, useful));
         }
         if visited.len() == rated.len() {
             break;
@@ -40,6 +41,7 @@ pub fn choose(
             65536,
         ));
     }
-    best::pick(session, candidates, &rated, useful)
-        .or_else(|| best::pick(session, candidates, &rated, 0))
+    let first = best::pick(session, candidates, &rated, useful)
+        .or_else(|| best::pick(session, candidates, &rated, 0))?;
+    Some(following::selection(&rated, first, useful))
 }

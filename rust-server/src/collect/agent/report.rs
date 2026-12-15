@@ -13,7 +13,11 @@ pub fn consult(
 
 /// Log the advisory decision separately from the operation Janise performs.
 pub fn decision(answer: &Answer) {
-    let action = format!("recommended {}", encode(&answer.choice));
+    let action = format!(
+        "recommended {} ({} planned targets)",
+        encode(&answer.choices[0]),
+        answer.choices.len()
+    );
     let reason: String = answer
         .reason
         .as_deref()

@@ -181,7 +181,7 @@ their whole process group is killed.
 - The global notification script receives `--urgency LOW` or
   `--urgency HIGH`, the original path and the reason.
 - The agent reads JSON describing pressure and eligible candidates on
-  stdin. It prints `{"delete": "/path"}` with one eligible path, optionally
+  stdin. It prints `{"delete": ["/path", "/other"]}` with one to sixteen eligible paths, optionally
   with a short `reason`.
   Paths in both directions use the `%XX` encoding above. A missing or
   invalid choice, a timeout or any failure uses Janise's own ranking.

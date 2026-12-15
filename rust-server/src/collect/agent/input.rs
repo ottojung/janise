@@ -1,4 +1,4 @@
-use super::{Candidate, Effective, Session, Valuation, encode};
+use super::{Candidate, Effective, Session, Valuation, encode, select};
 use serde_json::{Value, json};
 
 /// The agent's stdin: pressure and every eligible candidate with its valuation.
@@ -6,6 +6,7 @@ pub fn input(
     session: &Session,
     candidates: &[Candidate],
     listed: &[(usize, Effective)],
+    selection: &select::Selection,
     available: u64,
     available_on: &std::path::Path,
 ) -> Value {
@@ -21,6 +22,8 @@ pub fn input(
                 "registration": effective.registration.map(|i| encode(&items[i].path)),
                 "valuation": valuation(&effective.valuation()),
                 "failure": effective.failure,
+                "estimated_bytes": selection.estimated(*index),
+                "recent_moves": session.recent(&candidates[*index]),
             })
         })
         .collect();

@@ -10,7 +10,7 @@ fn a_failed_deletion_does_not_stop_collection() {
     env.file("c", 100);
     let (marker, a) = (env.temp.path().join("done"), env.at("a"));
     let agent = format!(
-        "cat >/dev/null; [ -e '{0}' ] && exit 1; touch '{0}'; rm '{1}'\necho '{{\"delete\": \"{1}\"}}'",
+        "cat >/dev/null; [ -e '{0}' ] && exit 1; touch '{0}'; rm '{1}'\necho '{{\"delete\": [\"{1}\"]}}'",
         marker.display(),
         a.display()
     );
