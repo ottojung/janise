@@ -354,11 +354,24 @@ without loss, and a deterministic computation may be irrecoverable if
 its inputs have disappeared. Reevaluate after each deletion, since
 recovery routes and consequences can change.
 
-Measure available space independently of estimates. Do not eagerly
-measure candidate sizes or access times. These are optional tie-breakers,
-not prerequisites for deletion or promises of reclaimed bytes. The script
-need not report them. Discovery may still read metadata needed to identify
-entries and respect filesystem and registration boundaries.
+Measure available space independently of estimates. Select within the
+lowest permanent-loss tier, preferring known recovery estimates within
+that tier. Estimate reclaimable allocated bytes, excluding multiply linked
+files and crossing no mount boundary. Rank useful candidates by bytes
+divided by recovery seconds plus one second of decision cost; repeated
+recent moves multiply that cost (at most eightfold). Recent means the last
+twelve configured wake-up intervals, and includes overlapping original paths.
+A candidate with zero recovery, no recent move, and enough estimated bytes
+to cover the whole deficit is sufficient without further valuations.
+
+Otherwise sample up to eight positions spread across the recovery/history
+ordering of the lowest tier. Measure at most 2,048 entries per candidate
+and stop measuring when its estimated bytes cover the deficit. If none
+can contribute at least one eighth of the deficit, double the sample until
+all have been considered, then expand unfinished scans to 65,536 entries.
+Prefer useful candidates by the efficiency estimate; if none is useful,
+choose the best available estimate. Break ties by older access time and
+path. These estimates are scheduling hints, not guarantees of freed blocks.
 
 A valuation must complete within `valuation_instruction_limit` units of
 fuel. Time spent waiting on the filesystem consumes no fuel, so load
@@ -385,30 +398,11 @@ memory or output limit, or the backstop, is a failure like any other: it
 deletes the stored module, even when the backstop fired only because
 the machine was slow.
 
-Exclude infinitely valued candidates first. Order the rest by their
-effective valuation's ascending permanent loss (NONE, UNKNOWN, MINOR,
-MAJOR, CRITICAL), ascending recovery seconds (null after finite values),
-older access time, larger size, then path. An unregistered item takes
-UNKNOWN with null recovery seconds, and so does an item whose
-registration's valuation failed. Trap, nonzero exit, malformed output,
-exhausted fuel, the memory and output limits and the wall-clock backstop
-are all failures; each deletes the stored module and has the same
-consequence.
-
-NONE permanent loss with zero recovery seconds is the lowest possible
-rank, and items with it are ordered by path alone. Efficiency takes
-precedence over a single global path order among them: candidates are
-ranked in path order, unregistered ones without running anything, and
-the first one found with this rank is selected at once, without valuing
-the rest. Do not inspect access times or calculate subtree sizes for
-it.
-
-For remaining items, consult access times only if the valuation alone
-does not distinguish the best candidates, and calculate sizes only if
-access times do not resolve that tie. No full-tree size scan or eager
-atime inventory is required. A valid response expressing uncertainty
-is distinct from a failed valuation. No weighted score, learning system,
-or historical valuation database.
+Exclude infinitely valued candidates. Rank the remaining candidates by the
+reclamation policy above. An unregistered item or failed valuation is
+UNKNOWN with unknown recovery time. A valid response expressing uncertainty
+is distinct from a failed valuation. No numeric weight trades permanent-loss
+categories against bytes reclaimed.
 
 ## Collection loop
 
@@ -586,7 +580,7 @@ Acceptance tests must establish that:
 - Infinitely valued candidates cannot be deleted in either mode.
 - Collection stops when the applicable threshold is satisfied.
 - Agent failure cannot prevent emergency collection; the agent is not invoked there.
-- Cheap decisions skip unnecessary discovery, valuations, atime and size measurements; a candidate with NONE loss and zero recovery is selected without valuing later candidates.
+- Cheap decisions skip unnecessary discovery, valuations, atime and size measurements; a candidate with NONE loss, zero recovery, no recent move and enough estimated allocated bytes is selected without valuing later candidates.
 - Paths that are not valid UTF-8 survive the registry, listings and the agent exchange exactly and stay distinct.
 - Failed deletions and hooks do not prevent progress on other candidates; timeout behavior follows the specified contract.
 - A completed registration change is observed before the next deletion.

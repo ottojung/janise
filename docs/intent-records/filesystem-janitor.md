@@ -286,15 +286,14 @@ date: 2026/12/10
 source: @ottojung
 kind: requirement
 
-When a candidate is known to have negligible value, do not inspect
-access times or calculate its directory size to decide whether to
-delete it. Use cheap information first and perform additional work
-only when it is needed for the decision. When a candidate is already known
-to have the lowest possible value, select it without running unrelated
-valuations, and stop valuing once a candidate is established as lowest;
-this efficiency takes precedence over a single global path order among
-equally low candidates. Remeasure available space
-after deletion rather than predicting reclaimed bytes unnecessarily.
+Use cheap information first. Within the lowest permanent-loss category,
+consider the allocated bytes that could be reclaimed relative to recovery
+and collection cost, and deprioritize recently moved or repeatedly recreated
+paths. Prefer candidates that make meaningful progress toward the current
+deficit. A zero-recovery candidate covering the full deficit needs no later
+valuations. Estimate sizes progressively, with bounded directory traversal
+and diverse samples that expand when no useful candidate is found. Avoid
+full global size scans; remeasure actual free space after each action.
 Do not traverse a healthy filesystem for collection decisions or descend
 into a subtree merely to enumerate candidates when the whole subtree is a
 candidate. Mount discovery and bin eligibility checks may use the cheap

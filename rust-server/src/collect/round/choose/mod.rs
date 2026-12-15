@@ -1,5 +1,7 @@
+mod goal;
 use super::{Bins, Candidate, Mode, RunOptions, Session, agent, measure};
 use super::{collect::Ctx, pool::Pool};
+pub use goal::goal;
 
 pub fn available(ctx: &Ctx, bins: &Bins) -> Option<(u64, Mode)> {
     let pool = ctx.pool;

@@ -1,4 +1,4 @@
-use super::{Config, Mount, Path, PathBuf, Raw, World, measure, mounts, valuation};
+use super::{Config, Mount, Path, PathBuf, Raw, World, allocated, measure, mounts, valuation};
 use std::os::unix::fs::MetadataExt;
 
 /// The real system. `janise` is the executable that runs valuation children.
@@ -20,6 +20,12 @@ impl World for System {
     }
     fn size(&self, path: &Path) -> u64 {
         measure::size(path)
+    }
+    fn estimate(&self, path: &Path, limit: u64, budget: usize) -> (u64, bool) {
+        let _progress = path
+            .is_dir()
+            .then(|| super::progress("estimating allocated bytes for", path));
+        allocated::estimate(path, limit, budget)
     }
     fn valuate(&self, module: &Path, path: &Path, config: &Config) -> Raw {
         valuation::run(&self.janise, module, path, config)
