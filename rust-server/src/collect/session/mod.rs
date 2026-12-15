@@ -1,6 +1,7 @@
 mod covered;
 mod dry;
 mod effective;
+mod exclude;
 mod failure;
 mod notify;
 mod outcome;
@@ -8,7 +9,10 @@ mod scope;
 mod target;
 
 use super::bin::Bins;
-use super::{Candidate, Config, Item, Valuation, World, bin, encode, hooks, progress, valuation};
+use super::{
+    Candidate, Config, Item, Mount, Valuation, World, bin, coordinate, encode, hooks, progress,
+    valuation,
+};
 pub use dry::Dry;
 pub use effective::Effective;
 use std::collections::HashMap;
@@ -23,6 +27,7 @@ pub struct Session<'a> {
     /// The automatic bins: recorded paths, per-mount and fallback bins.
     pub bins: &'a mut Bins,
     interactive: bool,
+    excluded: exclude::Excluded<'a>,
     outcomes: HashMap<usize, Result<Valuation, String>>,
 }
 
@@ -42,11 +47,8 @@ impl<'a> Session<'a> {
             dry,
             bins,
             interactive: false,
+            excluded: Default::default(),
             outcomes,
         }
-    }
-    pub fn interactive(mut self, enabled: bool) -> Self {
-        self.interactive = enabled;
-        self
     }
 }

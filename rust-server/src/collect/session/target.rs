@@ -5,6 +5,14 @@ impl Session<'_> {
     /// Narrow a discovery region, never enlarge it. Its boundaries were
     /// already checked against registrations, mounts, bins and aliases.
     pub fn target(&mut self, candidate: &Candidate) -> Option<Candidate> {
+        if self.covered_by_exclusion(candidate) {
+            return None;
+        }
+        let target = self.resolve(candidate)?;
+        self.allowed(&target).then_some(target)
+    }
+
+    fn resolve(&mut self, candidate: &Candidate) -> Option<Candidate> {
         let Some(index) = candidate.registration else {
             return Some(candidate.clone());
         };

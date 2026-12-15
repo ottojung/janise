@@ -6,6 +6,7 @@ mod incomplete;
 mod mounts;
 mod retention;
 mod staged;
+mod sweeps;
 
 #[test]
 fn collection_stops_once_the_light_limit_is_reached() {

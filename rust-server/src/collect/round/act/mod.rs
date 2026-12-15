@@ -31,5 +31,9 @@ pub fn act(
     } else {
         (candidate, false)
     };
+    if !session.allowed(&candidate) {
+        ctx.attempted.insert(candidate.path.clone());
+        return Outcome::Go;
+    }
     execute::run(ctx, session, &candidate, now, (whole, permanent))
 }

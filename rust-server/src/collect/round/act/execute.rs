@@ -11,7 +11,7 @@ pub fn run(
     if let Some(dry) = ctx.dry {
         let staged = dry::action(session, candidate, (now, permanent), &valuation, dry);
         ctx.bin_credit = ctx.bin_credit.saturating_add(staged);
-        ctx.skip.insert(candidate.path.clone());
+        ctx.attempted.insert(candidate.path.clone());
         return next(ctx);
     }
     if ctx.interactive.is_some() {
@@ -31,9 +31,11 @@ pub fn run(
     space::after(ctx, session, candidate, &result, permanent);
     space::skip_failed_purges(ctx, session, before, permanent);
     match result {
-        Attempt::Failed | Attempt::Contents => drop(ctx.skip.insert(candidate.path.clone())),
+        Attempt::Failed | Attempt::Contents | Attempt::Deleted => {
+            ctx.attempted.insert(candidate.path.clone());
+        }
         Attempt::Abort => return Outcome::StopWake,
-        Attempt::Deleted | Attempt::Changed => {}
+        Attempt::Changed => {}
     }
     next(ctx)
 }

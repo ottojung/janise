@@ -298,7 +298,9 @@ after deletion rather than predicting reclaimed bytes unnecessarily.
 Do not traverse a healthy filesystem for collection decisions or descend
 into a subtree merely to enumerate candidates when the whole subtree is a
 candidate. Mount discovery and bin eligibility checks may use the cheap
-information needed even when the filesystem is healthy. Avoid repeated failed deletions within a wake-up.
+information needed even when the filesystem is healthy. Attempt each concrete target at most once per wake-up, whether the move
+succeeds or fails. Do not stage a path with an outstanding binned generation.
+Account for overlapping paths and mount aliases after resolving proposals.
 Tests must verify that unnecessary expensive operations are skipped.
 
 $id-5839172460815397
