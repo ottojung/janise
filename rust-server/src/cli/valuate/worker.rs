@@ -1,5 +1,5 @@
-use super::limits::{limit_memory, number};
 use super::{EXHAUSTED_EXIT, Exit, wasi};
+use super::{limit_memory, number};
 use std::ffi::OsString;
 use std::io::Write;
 use std::os::unix::ffi::OsStrExt;
@@ -7,16 +7,16 @@ use std::path::Path;
 use std::process::ExitCode;
 
 /// Child process for one valuation:
-/// `janise valuate MODULE PATH ROOT INSTRUCTIONS MEMORY OUTPUT PRESSURE`.
+/// `janise _valuate MODULE PATH ROOT INSTRUCTIONS MEMORY OUTPUT PRESSURE`.
 /// MEMORY bounds this whole process's address space and OUTPUT the module's
 /// stdout. Exits 0 with the module's stdout, EXHAUSTED_EXIT when the
 /// instructions run out, and 1 for any other failure.
-pub fn valuate(args: &[OsString]) -> ExitCode {
+pub fn worker(args: &[OsString]) -> ExitCode {
     match run(args) {
         Ok(()) => ExitCode::SUCCESS,
         Err(None) => ExitCode::from(EXHAUSTED_EXIT),
         Err(Some(e)) => {
-            eprintln!("janise valuate: {e}");
+            eprintln!("janise _valuate: {e}");
             ExitCode::FAILURE
         }
     }
@@ -25,7 +25,7 @@ pub fn valuate(args: &[OsString]) -> ExitCode {
 fn run(args: &[OsString]) -> Result<(), Option<String>> {
     let [module, path, root, instructions, memory, output, pressure] = args else {
         return Err(Some(
-            "usage: janise valuate MODULE PATH ROOT INSTRUCTIONS MEMORY OUTPUT PRESSURE".into(),
+            "usage: janise _valuate MODULE PATH ROOT INSTRUCTIONS MEMORY OUTPUT PRESSURE".into(),
         ));
     };
     let [instructions, memory, output] = [instructions, memory, output].map(number);

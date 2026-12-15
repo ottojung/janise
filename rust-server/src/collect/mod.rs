@@ -16,6 +16,7 @@ pub use bin::history_snapshot;
 pub use discover::{Candidate, discover};
 use discover::{coordinate, entries as discover_entries};
 use session::Dry;
+pub use session::inspect_registered;
 use world::measure;
 pub use world::{Mount, System, World, measure::available};
 

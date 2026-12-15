@@ -494,3 +494,16 @@ candidates within a sweep to avoid repeated full valuation and advisor work.
 Every action requires fresh discovery, registration, valuation and pressure
 checks; changed ratings or boundaries invalidate plans. Never use cached
 ranking to escalate permanent loss. Plans are not persistent authorization.
+
+$id-2231808389781989
+title: Read-only operator valuation inspection
+date: 2026/12/15
+source: @ottojung
+kind: requirement
+
+`janise valuate PATH` or `janise valuate --path PATH` reports the effective
+registered valuation, with optional `--module MODULE`, `--instructions`
+and `--memory` overrides. Use configured defaults and evaluate the registered
+ancestor unless an explicit module is provided. Report the source and failure
+without modifying state. The internal valuation subprocess is separate from
+the public command; the old seven-positional-argument interface is replaced.
