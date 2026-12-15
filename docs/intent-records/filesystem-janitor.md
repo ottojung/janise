@@ -18,7 +18,9 @@ Light and emergency free-space limits are configurable and apply
 independently to each reachable filesystem. Use measured available bytes
 to trigger emergency purging. For non-emergency decisions, add the estimated
 allocated bytes reclaimable from that filesystem's current bin contents to
-the measured available bytes. A rename into the bin does not free space.
+the measured available bytes. Known blocked bin payloads contribute no
+credit. Retry them at emergency pressure and report their blocked status.
+A rename into the bin does not free space.
 
 $id-9503784152067291
 title: CLI-managed path registration
@@ -427,7 +429,10 @@ source: @ottojung
 kind: requirement
 
 `janise run` performs one wake-up and exits. `--daemon` repeats wake-ups
-at the configured interval. `--dry` is independent of `--daemon` and
+at the configured interval. Automatic live daemon mode also wakes early
+when inexpensive actual-space polling observes a newly crossed emergency
+threshold; an already-critical pool is not an immediate retry loop.
+`--dry` is independent of `--daemon` and
 previews each wake-up without making changes.
 
 $id-2156924630390397

@@ -23,9 +23,10 @@ pub(super) fn report(event: &Event, path: &Path) {
         );
     } else if event.available && exists_beneath(&event.payload, relative) {
         println!(
-            "{}: in bin at {}; staged at {staged}",
+            "{}: in bin at {}; staged at {staged}{}",
             encode(path),
-            encode(&target)
+            encode(&target),
+            if event.blocked { "; purge blocked" } else { "" }
         );
     } else {
         println!(

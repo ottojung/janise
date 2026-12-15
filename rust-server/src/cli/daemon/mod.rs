@@ -1,6 +1,9 @@
 mod flags;
+mod system;
+mod wait;
+use system::system;
 
-use super::{Mode, Paths, RunOptions, System, config, registry, run_wake};
+use super::{Mode, Paths, RunOptions, System, World, config, registry, run_wake};
 use std::ffi::OsString;
 
 /// Run one wake-up unless daemon mode is selected. Dry previews take no lock.
@@ -24,6 +27,10 @@ pub fn run(paths: &Paths, args: &[OsString]) -> Result<(), String> {
                     return Err("--with-agent requires a configured agent_script".into());
                 }
                 run_wake(&world, &config, paths, options);
+                if daemon && !options.dry && !options.interactive && options.mode == Mode::Auto {
+                    wait::pressure(&world, &config);
+                    continue;
+                }
             }
             Err(e) if interval.is_some() => eprintln!("janise: {e}; skipping this wake-up"),
             Err(e) => return Err(e),
@@ -33,9 +40,4 @@ pub fn run(paths: &Paths, args: &[OsString]) -> Result<(), String> {
         }
         std::thread::sleep(interval.unwrap_or_default());
     }
-}
-
-fn system() -> Result<System, String> {
-    let janise = std::env::current_exe().map_err(|e| format!("cannot locate janise: {e}"))?;
-    Ok(System { janise })
 }

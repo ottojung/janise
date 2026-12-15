@@ -406,6 +406,12 @@ categories against bytes reclaimed.
 
 ## Collection loop
 
+Between ordinary live automatic daemon wake-ups, poll actual availability
+at most five seconds apart. A newly crossed emergency threshold wakes the
+daemon early. An already-critical pool does not repeatedly trigger immediate
+wake-ups when collection is blocked. Thresholds and normal intervals are
+unchanged; forced, interactive and dry modes retain their ordinary interval.
+
 On every wake-up, recover bin placements, process registration retention,
 and discover reachable mounts. Each filesystem's pressure budget is
 independent, including when it is visible through multiple mounts.
@@ -413,12 +419,15 @@ independent, including when it is visible through multiple mounts.
 Janise distinguishes **real available bytes** from **effective available
 bytes**. Real availability is the same filesystem measurement as
 `df` uses. Effective availability is real availability plus the
-allocated payload bytes in verified bins on that filesystem. Sparse holes
+allocated payload bytes in verified, not-known-blocked bins on that filesystem. Sparse holes
 and multiply linked files are not credited; this is an estimate, not a
 guarantee of reclaimed bytes. A rename into the bin itself frees no space.
 Measure existing bin payloads only on filesystems where a pressure decision
 can require it. During the wake-up, credit new stages and remove the credit
-of entries that are purged.
+of entries that are purged. Persist failed purge status in deletion history;
+report blocked bytes separately and do not count them toward effective free
+space. Retry those entries on subsequent emergency wake-ups. A dry run
+cannot claim free space from a known blocked entry.
 
 - At or below the real emergency limit, first purge an eligible existing bin
   entry. Choose the lowest retained valuation among the bin entries, so a

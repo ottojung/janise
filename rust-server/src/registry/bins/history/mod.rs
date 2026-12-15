@@ -14,6 +14,7 @@ pub struct Event {
     pub staged_at: i64,
     pub ended_at: Option<i64>,
     pub purged: bool,
+    pub blocked: bool,
     /// Observation, not persisted: the recorded bin and payload were verified.
     pub available: bool,
 }
@@ -21,6 +22,7 @@ impl Event {
     pub fn finish(&mut self, purged: bool) {
         self.ended_at = Some(now());
         self.purged = purged;
+        self.blocked = false;
         self.available = false;
     }
 }

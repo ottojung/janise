@@ -31,9 +31,10 @@ pub fn run(
         bins.scan_pool(pool.id, mounts, world);
         let held = bins.staged_bytes(pool.id);
         let effective = available.saturating_add(held);
-        if held > 0 {
+        let blocked = bins.blocked_bytes(pool.id);
+        if held > 0 || blocked > 0 {
             println!(
-                "janise: {available} real available bytes on {}; {effective} effective bytes including {held} in the bin",
+                "janise: {available} real available bytes on {}; {effective} effective bytes including {held} in the bin; {blocked} blocked bytes not credited",
                 pool.rep.display()
             );
         }

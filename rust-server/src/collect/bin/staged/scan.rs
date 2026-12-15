@@ -4,6 +4,12 @@ use std::collections::HashSet;
 impl Bins {
     pub fn scan_pool(&mut self, pool: u64, mounts: &[Mount], world: &dyn World) {
         let mut seen = HashSet::new();
+        let blocked: HashSet<_> = self
+            .history
+            .iter()
+            .filter(|e| e.blocked && e.ended_at.is_none())
+            .map(|e| e.payload.as_path())
+            .collect();
         for (bin, id) in &self.recorded {
             let mount = mounts
                 .iter()
@@ -20,17 +26,13 @@ impl Bins {
             };
             self.staged.extend(
                 dirs.flatten()
-                    .filter_map(|dir| entry(&dir.path(), bin, pool, world)),
+                    .filter_map(|dir| entry(&dir.path(), bin, pool, world))
+                    .map(|mut e| {
+                        e.blocked = blocked.contains(e.payload.as_path());
+                        e
+                    }),
             );
         }
-    }
-
-    pub fn staged_bytes(&self, pool: u64) -> u64 {
-        self.staged
-            .iter()
-            .filter(|entry| entry.pool == pool)
-            .map(|e| e.bytes)
-            .fold(0, u64::saturating_add)
     }
 }
 

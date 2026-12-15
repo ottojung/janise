@@ -247,6 +247,9 @@ The command is read-only.
 Every successful live deletion logs measured free bytes after removal.
 A reversible move logs real free space and the effective total including
 its bin credit. Moving something into the bin does not free disk space.
+Known failed purges contribute no bin credit; logs distinguish blocked
+bytes. The automatic live daemon checks real pressure every five seconds
+between normal wake-ups and wakes early on a newly crossed emergency limit.
 
 `janise run` performs one live wake-up and exits. Add `--daemon` to
 repeat at the configured interval. Only one live run may use a registry at

@@ -12,6 +12,7 @@ pub fn lookup(payload: &Path, pool: u64, world: &dyn World) -> Option<Entry> {
         pool,
         receipt,
         bytes,
+        blocked: false,
         identity: payload_identity,
         bin_identity,
     })

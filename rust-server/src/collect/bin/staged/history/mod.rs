@@ -1,4 +1,6 @@
+mod blocked;
 mod events;
+pub use blocked::mark_blocked;
 mod observe;
 
 use super::{
