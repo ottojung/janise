@@ -16,7 +16,7 @@ use super::hooks;
 use super::registry::{self, Item};
 use super::valuation;
 use args::Options;
-use help::{HELP, print};
+use help::print;
 use std::ffi::OsString;
 use std::process::ExitCode;
 
@@ -26,7 +26,7 @@ pub fn main(args: Vec<OsString>) -> ExitCode {
     let paths = || Paths::from_env();
     let result = match command.as_deref() {
         Some("--version") => print(&format!("janise {}", env!("CARGO_PKG_VERSION"))),
-        Some("--help") | Some("-h") => print(HELP),
+        Some("--help") | Some("-h") => print(&help::help()),
         Some("valuate") => paths().and_then(|p| valuate::valuate(&p, rest)),
         Some("init") if rest.is_empty() => paths().and_then(|p| init::init(&p)),
         Some("register") => paths().and_then(|p| register::register(&p, rest)),
@@ -34,7 +34,7 @@ pub fn main(args: Vec<OsString>) -> ExitCode {
         Some("list") if rest.is_empty() => paths().and_then(|p| inspect::list(&p)),
         Some("whereis") => paths().and_then(|p| inspect::whereis(&p, rest)),
         Some("run") => paths().and_then(|p| daemon::run(&p, rest)),
-        _ => Err(format!("unknown command\n\n{HELP}")),
+        _ => Err(format!("unknown command\n\n{}", help::help())),
     };
     match result {
         Ok(()) => ExitCode::SUCCESS,
