@@ -37,7 +37,8 @@ fn an_ordinary_directory_with_a_failed_rename_keeps_its_inode_and_protected_chil
     )
     .unwrap();
     assert_eq!(moved.len(), 1);
-    assert_eq!(fs::read(&moved[0]).unwrap(), b"yes");
+    assert_eq!(moved[0].original, path.join("discard"));
+    assert_eq!(fs::read(&moved[0].payload).unwrap(), b"yes");
     assert!(path.is_dir() && protected.is_file() && bin.is_dir());
     assert!(!path.join("discard").exists());
 }

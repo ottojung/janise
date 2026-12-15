@@ -7,7 +7,7 @@ pub fn after(
     result: &Attempt,
     permanent: bool,
 ) {
-    if matches!(result, Attempt::Deleted | Attempt::Contents)
+    if matches!(result, Attempt::Deleted | Attempt::Contents(_))
         && let Some(bytes) = measure(ctx.world, candidate.pool, &candidate.mount, None)
     {
         let held = session.bins.staged_bytes(candidate.pool);

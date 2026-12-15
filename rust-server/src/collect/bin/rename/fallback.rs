@@ -1,11 +1,6 @@
 use super::{
-    Candidate, Path, PathBuf, Receipt, Session, directory, eligible, io, move_in, relocate,
+    Candidate, Moved, Path, Receipt, Session, Transfer, directory, eligible, io, move_in, relocate,
 };
-
-pub struct Transfer {
-    pub entries: Vec<PathBuf>,
-    pub retained: bool,
-}
 
 pub fn transfer(
     session: &Session,
@@ -19,7 +14,10 @@ pub fn transfer(
         .flatten();
     match move_in(candidate, bin, receipt) {
         Ok(entry) => Ok(Transfer {
-            entries: vec![entry],
+            entries: vec![Moved {
+                original: candidate.path.clone(),
+                payload: entry,
+            }],
             retained: false,
         }),
         Err(error) => {

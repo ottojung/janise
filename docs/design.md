@@ -217,7 +217,11 @@ as already cleared. A directory containing ordinary data again becomes a normal 
 on a subsequent wake-up, provided no earlier generation remains in a bin.
 Each collection sweep attempts a concrete target at most once, even if
 it is immediately recreated. Exclude overlapping paths and aliases after
-resolving valuation subpaths, rather than excluding entire registrations. Files and symlinks can be removed as entries. The
+resolving valuation subpaths, rather than excluding entire registrations.
+A retained-directory batch is attempted only once as a batch, but only the
+actual moved paths exclude overlapping regions. Untouched independent
+registrations remain eligible. Mount-root batches check exclusions on
+individual children. Dry runs simulate the same distinction. Files and symlinks can be removed as entries. The
 default notice applies only to directories.
 
 ## Staging and deletion

@@ -3,6 +3,7 @@ mod execute;
 mod parent;
 pub(super) mod prompt;
 mod rating;
+mod remember;
 mod skipped;
 mod space;
 
@@ -32,7 +33,11 @@ pub fn act(
         (candidate, false)
     };
     if !session.allowed(&candidate) {
-        ctx.attempted.insert(candidate.path.clone());
+        remember::remember(
+            ctx,
+            &candidate,
+            (candidate.path == candidate.mount).then(Vec::new),
+        );
         return Outcome::Go;
     }
     execute::run(ctx, session, &candidate, now, (whole, permanent))

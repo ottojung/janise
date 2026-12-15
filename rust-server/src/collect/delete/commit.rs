@@ -23,11 +23,19 @@ pub fn move_candidate(
         };
         let retained = transfer.retained;
         moved = Some(transfer);
-        for payload in &moved.as_ref().unwrap().entries {
-            bin::record_stage(database, payload)?;
+        for entry in &moved.as_ref().unwrap().entries {
+            bin::record_stage(database, &entry.payload)?;
         }
         if retained {
-            return Ok(Attempt::Contents);
+            return Ok(Attempt::Contents(
+                moved
+                    .as_ref()
+                    .unwrap()
+                    .entries
+                    .iter()
+                    .map(|e| e.original.clone())
+                    .collect(),
+            ));
         }
         retention::start(database, &candidate.path, retention::now())?;
         Ok(Attempt::Deleted)

@@ -8,7 +8,8 @@ pub(super) fn finish(
     registry_path: &Path,
 ) -> Vec<String> {
     let mut restore = Vec::new();
-    for payload in &moved.entries {
+    for entry in &moved.entries {
+        let payload = &entry.payload;
         if permanent {
             match bin::purge(payload, registry_path) {
                 Ok(()) => continue,

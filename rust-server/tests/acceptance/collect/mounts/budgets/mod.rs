@@ -1,3 +1,4 @@
+mod batch;
 mod discovery;
 mod narrow;
 
