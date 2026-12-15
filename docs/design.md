@@ -88,7 +88,12 @@ or the configuration's decimal size units). Print JSON containing the
 requested path, registration, module, evaluated path, loss, recovery time,
 text, subpath, invalid-subpath flag and failure. A failed module reports UNKNOWN
 and a nonzero status; inspection never removes it or runs hooks.
-The separate internal worker is `janise _valuate`, not a public command.
+The daemon runs the same public `janise valuate` command with explicit
+`--module` and `--raw` (unformatted module stdout). Its execution settings
+can be supplied via `--root`, `--output`, `--target-free`, `--timeout-ms`,
+`--instructions` and `--memory`. Complete execution settings need no
+configuration file; otherwise missing settings use configuration defaults.
+There is no separate worker command.
 
 Paths are Linux byte strings and Janise keeps them exact. Where a path
 must be text (the agent's JSON in both directions, `janise list`,
@@ -395,7 +400,7 @@ fuel. Time spent waiting on the filesystem consumes no fuel, so load
 does not count against a valuation's fuel. When the limit is exhausted,
 stop the valuation; it has failed.
 
-Whenever a stored valuation fails, for any reason, delete its stored
+Whenever a stored valuation fails during collection, delete its stored
 `valuation.wasm` and log the failure, its consequence, and the outcome of
 removing the module. Do not delete the registered item solely because of
 this. Keep the registration and its notification hook. Its items are

@@ -1,4 +1,6 @@
+mod failure;
 mod limits;
+mod raw;
 mod readonly;
 use super::{Env, wasm};
 use serde_json::Value;

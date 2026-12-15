@@ -247,7 +247,10 @@ Limits default to configuration values; memory accepts bytes or decimal
 units (e.g. `64MB`). The JSON identifies the source and result. Unregistered
 paths report UNKNOWN; failures report UNKNOWN, the failure reason, and exit
 unsuccessfully. No registration, module or collection state is changed.
-A proposed subpath is not permission to delete anything.
+A proposed subpath is not permission to delete anything. For an explicit
+module, `--raw` prints the module's stdout unchanged. Janise itself invokes
+that same command for valuation subprocesses. See `janise valuate --help`
+for root, output, pressure-target and timeout overrides.
 
 ## Locate moved or deleted data
 

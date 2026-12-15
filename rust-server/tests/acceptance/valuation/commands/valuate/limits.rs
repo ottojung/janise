@@ -11,6 +11,16 @@ fn limits_are_used_and_help_replaces_the_worker_interface() {
     assert!(String::from_utf8_lossy(&help.stdout).contains("--memory"));
     for args in [
         vec!["valuate", path, "--instructions", "1"],
+        vec![
+            "_valuate",
+            module.to_str().unwrap(),
+            path,
+            "/",
+            "1",
+            "1",
+            "1",
+            "{}",
+        ],
         vec!["valuate", path, "--memory", "1B"],
         vec!["valuate", path, "--path", path],
         vec!["valuate", path, "--instructions", "0"],
