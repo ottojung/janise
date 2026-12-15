@@ -5,8 +5,8 @@ mod purge;
 use super::act::prompt;
 use super::collect::Ctx;
 use super::{
-    Bins, Candidate, Entry, HashSet, Item, Mode, Session, Valuation, act, choose, discover, encode,
-    hooks, load, measure, select, valuation,
+    Bins, Candidate, Entry, HashSet, Item, Mode, Session, Valuation, act, bin, choose, discover,
+    encode, hooks, load, measure, select, valuation,
 };
 
 /// One deletion decision on a pool.

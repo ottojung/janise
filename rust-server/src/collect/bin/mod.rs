@@ -20,7 +20,7 @@ pub use assess::mount_id;
 pub use place::initialize;
 pub use recover::recover;
 pub use rename::{Transfer, mount_children, transfer};
-pub use staged::history::{purge, record_stage, snapshot as history_snapshot};
+pub use staged::history::{mark_blocked, purge, record_stage, snapshot as history_snapshot};
 use staged::move_with_receipt;
 pub use staged::{Entry, Receipt, lookup};
 

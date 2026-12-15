@@ -19,7 +19,8 @@ CREATE TABLE deletion (
     original BLOB NOT NULL,
     staged_at INTEGER NOT NULL,
     ended_at INTEGER,
-    purged INTEGER NOT NULL
+    purged INTEGER NOT NULL,
+    blocked INTEGER NOT NULL
 )";
 
 /// Create the database with an empty registry. Returns false if it exists.

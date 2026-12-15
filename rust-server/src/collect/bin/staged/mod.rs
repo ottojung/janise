@@ -1,3 +1,4 @@
+mod credit;
 pub(super) mod history;
 mod load;
 mod record;
@@ -21,6 +22,7 @@ pub struct Entry {
     pub pool: u64,
     pub receipt: Receipt,
     pub bytes: u64,
+    pub blocked: bool,
     identity: (u64, u64),
     bin_identity: (u64, u64),
 }

@@ -1,9 +1,9 @@
 use super::{Connection, Event, RETENTION, bytes, params};
 
 pub fn record(db: &Connection, event: &Event) -> Result<(), String> {
-    let sql = "INSERT INTO deletion VALUES (?1,?2,?3,?4,?5)
-        ON CONFLICT(payload) DO UPDATE SET ended_at=excluded.ended_at,purged=excluded.purged
-        WHERE deletion.ended_at IS NULL AND excluded.ended_at IS NOT NULL";
+    let sql = "INSERT INTO deletion VALUES (?1,?2,?3,?4,?5,?6)
+        ON CONFLICT(payload) DO UPDATE SET ended_at=excluded.ended_at,purged=excluded.purged,blocked=excluded.blocked
+        WHERE deletion.ended_at IS NULL AND (excluded.ended_at IS NOT NULL OR excluded.blocked)";
     db.execute(
         sql,
         params![
@@ -11,7 +11,8 @@ pub fn record(db: &Connection, event: &Event) -> Result<(), String> {
             bytes(&event.original),
             event.staged_at,
             event.ended_at,
-            event.purged
+            event.purged,
+            event.blocked
         ],
     )
     .map(drop)

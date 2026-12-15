@@ -1,4 +1,5 @@
 mod changed;
+mod credit;
 use super::{Env, Fake, payload, wasm};
 use changed::Changed;
 use std::cell::Cell;
@@ -21,4 +22,10 @@ fn unsuccessful_bin_purge_does_not_authorize_unbinned_deletion() {
     };
     env.wake(&world, &config);
     assert!(world.changed.get() && target.exists() && env.at("live").exists());
+    let db = janise::registry::open_read_only(&env.paths.registry()).unwrap();
+    let rows = janise::registry::history::read(&db).unwrap();
+    assert!(
+        rows.iter()
+            .any(|e| e.payload == target && e.blocked && e.ended_at.is_none())
+    );
 }

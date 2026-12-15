@@ -17,6 +17,7 @@ pub(super) fn receipt_event(payload: &Path) -> Option<Event> {
         staged_at,
         ended_at: None,
         purged: false,
+        blocked: false,
         available: true,
     })
 }
