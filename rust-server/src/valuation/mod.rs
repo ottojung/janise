@@ -1,6 +1,9 @@
 mod check;
 mod child;
 mod describe;
+mod execute;
+mod loss;
+pub use loss::Loss;
 mod parse;
 mod target;
 
@@ -8,28 +11,14 @@ use super::collect::available;
 use super::config::Config;
 use super::hooks::{Invocation, run as run_process};
 use super::registry::{decode, encode};
-pub use check::{check, interpret};
-pub use child::{EXHAUSTED_EXIT, Raw, run};
+use super::wasi;
+pub use check::{check, interpret, interpret_with_limit};
+pub use child::{EXHAUSTED_EXIT, Raw, run, run_with_settings};
 pub use describe::{describe, urgency};
+pub use execute::Execution;
 pub use parse::parse;
+use std::path::{Path, PathBuf};
 pub use target::Target;
-
-/// Expected residual harm after practical recovery, in ascending order:
-/// UNKNOWN is above NONE and below every known loss.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
-pub enum Loss {
-    None,
-    Unknown,
-    Minor,
-    Major,
-    Critical,
-}
-
-impl Loss {
-    pub fn name(self) -> &'static str {
-        ["NONE", "UNKNOWN", "MINOR", "MAJOR", "CRITICAL"][self as usize]
-    }
-}
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Finite {

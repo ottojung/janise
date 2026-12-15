@@ -505,5 +505,6 @@ kind: requirement
 registered valuation, with optional `--module MODULE`, `--instructions`
 and `--memory` overrides. Use configured defaults and evaluate the registered
 ancestor unless an explicit module is provided. Report the source and failure
-without modifying state. The internal valuation subprocess is separate from
-the public command; the old seven-positional-argument interface is replaced.
+without modifying state. Valuation subprocesses use the same public command
+with explicit module and execution settings and raw stdout. There is no
+separate internal CLI subcommand.

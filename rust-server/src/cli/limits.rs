@@ -1,11 +1,3 @@
-use std::ffi::{OsStr, OsString};
-
-/// A limit given on the command line.
-pub fn number(text: &OsString) -> Result<u64, Option<String>> {
-    let parsed = text.to_str().and_then(|text| text.parse().ok());
-    parsed.ok_or_else(|| Some(format!("invalid limit {:?}", OsStr::new(text))))
-}
-
 /// Bound this process's whole address space, the module's memory included.
 pub fn limit_memory(bytes: u64) -> Result<(), String> {
     let limit = libc::rlimit {

@@ -1,49 +1,50 @@
-use super::{OsString, absolute, config, positive::positive};
-use std::path::PathBuf;
+use super::{OsString, absolute, allowed};
+use std::{collections::HashMap, path::PathBuf};
 
 pub struct Arguments {
     pub path: PathBuf,
     pub module: Option<PathBuf>,
-    instructions: Option<OsString>,
-    memory: Option<OsString>,
+    pub raw: bool,
+    pub options: HashMap<String, OsString>,
 }
 
 impl Arguments {
     pub fn parse(args: &[OsString]) -> Result<Self, String> {
         let mut args = args.iter().peekable();
-        let mut path = args.next_if(|a| !a.to_string_lossy().starts_with('-'));
-        let (mut module, mut instructions, mut memory) = (None, None, None);
+        let mut path = args
+            .next_if(|a| !a.to_string_lossy().starts_with('-'))
+            .cloned();
+        let mut options = HashMap::new();
+        let mut raw = false;
         while let Some(flag) = args.next() {
-            let slot = match flag.to_str() {
-                Some("--path") => &mut path,
-                Some("--module") => &mut module,
-                Some("--instructions") => &mut instructions,
-                Some("--memory") => &mut memory,
-                _ => return Err(format!("unexpected argument {flag:?}")),
-            };
-            if slot.is_some() {
-                return Err(format!("duplicate argument {flag:?}"));
+            let name = flag.to_str().ok_or("invalid argument")?;
+            if name == "--raw" && !raw {
+                raw = true;
+                continue;
             }
-            *slot = Some(
-                args.next()
-                    .ok_or_else(|| format!("{flag:?} needs a value"))?,
-            );
+            let value = || format!("{flag:?} needs a value");
+            let v = args.next().ok_or_else(value)?.clone();
+            if name == "--path" && path.is_none() {
+                path = Some(v);
+                continue;
+            }
+            if !allowed(name) || options.insert(name.to_owned(), v).is_some() {
+                return Err(format!("unexpected or duplicate argument {flag:?}"));
+            }
+        }
+        let module = options
+            .remove("--module")
+            .as_ref()
+            .map(absolute)
+            .transpose()?;
+        if raw && module.is_none() {
+            return Err("--raw requires --module".into());
         }
         Ok(Self {
-            path: absolute(path.ok_or("provide PATH or --path PATH")?)?,
-            module: module.map(absolute).transpose()?,
-            instructions: instructions.cloned(),
-            memory: memory.cloned(),
+            path: absolute(&path.ok_or("provide PATH or --path PATH")?)?,
+            module,
+            raw,
+            options,
         })
-    }
-
-    pub fn limits(&self, config: &mut config::Config) -> Result<(), String> {
-        if let Some(value) = &self.instructions {
-            config.valuation_instruction_limit = positive(value, false)?;
-        }
-        if let Some(value) = &self.memory {
-            config.valuation_memory_limit = positive(value, true)?;
-        }
-        Ok(())
     }
 }
