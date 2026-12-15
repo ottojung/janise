@@ -9,6 +9,7 @@ pub use parse::{load, parse};
 pub use paths::Paths;
 use std::path::PathBuf;
 use std::time::Duration;
+pub use units::bytes;
 
 /// The operator's daemon configuration, reloaded at every wake-up.
 #[derive(Clone, Debug, PartialEq)]

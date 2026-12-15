@@ -1,7 +1,7 @@
 use super::{Config, Invocation, available, run_process};
 use std::path::Path;
 
-/// Exit status of `janise valuate` when the instruction limit is exhausted.
+/// Exit status of `janise _valuate` when the instruction limit is exhausted.
 pub const EXHAUSTED_EXIT: u8 = 86;
 
 /// What a valuation's child process produced.
@@ -11,7 +11,7 @@ pub enum Raw {
     Failed(String),
 }
 
-/// Run a stored module in a child `janise valuate` process under the
+/// Run a stored module in a child `janise _valuate` process under the
 /// configured limits. Only exhausting instructions is `Exhausted`; the
 /// memory and output limits and the wall-clock backstop are ordinary failures.
 pub fn run(janise: &Path, module: &Path, path: &Path, config: &Config) -> Raw {
@@ -20,7 +20,7 @@ pub fn run(janise: &Path, module: &Path, path: &Path, config: &Config) -> Raw {
         config.valuation_memory_limit,
         config.output_limit,
     ];
-    let mut args = vec!["valuate".into(), module.into(), path.into()];
+    let mut args = vec!["_valuate".into(), module.into(), path.into()];
     args.push(config.root.clone().into());
     args.extend(limits.map(|limit| limit.to_string().into()));
     let free = path.ancestors().find_map(|parent| available(parent).ok());

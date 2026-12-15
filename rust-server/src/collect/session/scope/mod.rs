@@ -1,5 +1,8 @@
-use super::{Session, Valuation, encode, valuation::Target};
+mod inspect;
+use super::{Bins, Config, Item, Session, Valuation, World, encode, valuation};
+pub use inspect::inspect_registered;
 use std::path::Path;
+use valuation::Target;
 
 impl Session<'_> {
     /// A bad proposal has the normal UNKNOWN rating, but cannot bypass any boundary.

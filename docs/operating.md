@@ -233,6 +233,22 @@ from the advisor’s shortlist. To verify the integration without deleting
 data, run `janise run --dry --one --with-agent` and check the recommendation
 and reason in the log.
 
+## Inspect a valuation
+
+```sh
+janise valuate /workspace/project
+janise valuate /workspace/project --module ./valuation.wasm --instructions 1000000
+janise valuate --path /workspace/project --memory 64MB
+```
+
+Without a module override, Janise runs the nearest registration's module on
+its registered path. An override runs on the requested path instead.
+Limits default to configuration values; memory accepts bytes or decimal
+units (e.g. `64MB`). The JSON identifies the source and result. Unregistered
+paths report UNKNOWN; failures report UNKNOWN, the failure reason, and exit
+unsuccessfully. No registration, module or collection state is changed.
+A proposed subpath is not permission to delete anything.
+
 ## Locate moved or deleted data
 
 `janise whereis /absolute/or/relative/path` reports live data, recoverable bin

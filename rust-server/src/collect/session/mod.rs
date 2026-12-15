@@ -16,6 +16,7 @@ use super::{
 };
 pub use dry::Dry;
 pub use effective::Effective;
+pub use scope::inspect_registered;
 use std::collections::HashMap;
 
 /// One decision iteration: each registration is evaluated at most once.

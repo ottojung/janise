@@ -65,7 +65,7 @@ registry is not edited manually.
 Commands: `janise init`, `janise run [--daemon] [--dry]`,
 `janise register --path PATH --valuation MODULE` (with optional
 `--notification-script`), `janise unregister --path PATH`,
-`janise whereis PATH`, and `janise list`. Registering the same path replaces its record and retention
+`janise whereis PATH`, `janise valuate PATH`, and `janise list`. Registering the same path replaces its record and retention
 clock. Nonexistent paths can be registered. `janise list` prints every
 registration with its store, scripts, and, for a deleted path, the time it
 became idle.
@@ -76,6 +76,19 @@ configuration. If that valuation fails in any way, the command fails
 completely: nothing is recorded, the new store directory is removed and
 any earlier registration of the path is left as it was. A nonexistent
 path's valuation still runs; it receives the path like any other.
+
+`janise valuate PATH` (or `--path PATH`) is a read-only inspection. It
+runs the most specific registered ancestor's stored module on the registered
+path with the configured limits and the ordinary collection subpath guard.
+Without a registration it reports UNKNOWN. `--module MODULE` instead runs
+an operator-supplied WASM module on the requested path and reports its parsed
+proposal, not collection eligibility. `--instructions` overrides the
+positive instruction count and `--memory` overrides memory (positive bytes
+or the configuration's decimal size units). Print JSON containing the
+requested path, registration, module, evaluated path, loss, recovery time,
+text, subpath, invalid-subpath flag and failure. A failed module reports UNKNOWN
+and a nonzero status; inspection never removes it or runs hooks.
+The separate internal worker is `janise _valuate`, not a public command.
 
 Paths are Linux byte strings and Janise keeps them exact. Where a path
 must be text (the agent's JSON in both directions, `janise list`,
