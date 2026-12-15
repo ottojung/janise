@@ -1,4 +1,5 @@
-use super::{Candidate, Mount, Session, coordinate};
+mod recent;
+use super::{Candidate, Mount, Session, coordinate, registry};
 use std::{collections::HashSet, path::PathBuf};
 
 #[derive(Default)]

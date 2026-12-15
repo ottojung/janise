@@ -1,53 +1,54 @@
 mod cleared;
+mod estimate;
 mod rank;
-mod ties;
+mod search;
 
-use super::session::Effective;
-use super::session::Session;
-use super::{Candidate, Loss, Valuation, World, bin, hooks};
+use super::session::{Effective, Session};
+use super::{Candidate, Loss, Valuation, bin, hooks};
 pub use cleared::{cleared, eligible};
-use std::collections::HashSet;
+use rank::Rank;
 
-/// The first eligible candidate in deterministic order, if any.
-pub fn first(session: &mut Session, candidates: &mut [Candidate]) -> Option<usize> {
-    let mut excluded = HashSet::new();
-    loop {
-        let pick = pick(session, candidates, &excluded)?;
-        if !cleared(session, &candidates[pick]) {
-            return Some(pick);
-        }
-        excluded.insert(pick);
-    }
+struct Rated {
+    index: usize,
+    rank: Rank,
+    recent: usize,
+    measured: Option<(u64, bool)>,
 }
 
-/// Candidates are ranked in path order, valuing only registered ones, and
-/// the first with the lowest possible rank is taken without valuing the rest.
-fn pick(
-    session: &mut Session,
-    candidates: &mut [Candidate],
-    excluded: &HashSet<usize>,
-) -> Option<usize> {
-    let by_path = |a: &usize, b: &usize| candidates[*a].path.cmp(&candidates[*b].path);
-    let mut open: Vec<usize> = (0..candidates.len())
-        .filter(|i| !excluded.contains(i))
-        .collect();
-    open.sort_by(by_path);
-    let mut ranked = Vec::new();
-    for index in open {
+/// Select within the least-loss tier, considering useful allocated bytes.
+pub fn first(session: &mut Session, candidates: &mut [Candidate], goal: u64) -> Option<usize> {
+    let mut order: Vec<_> = (0..candidates.len()).collect();
+    order.sort_by(|&a, &b| candidates[a].path.cmp(&candidates[b].path));
+    let mut rated = Vec::new();
+    let mut fast_checked = false;
+    for index in order {
         let Some(target) = session.target(&candidates[index]) else {
             continue;
         };
         candidates[index] = target;
-        match rank::rank(&session.effective(&candidates[index])) {
-            Some(rank) if rank.negligible() => return Some(index),
-            Some(rank) => ranked.push((rank, index)),
-            None => {}
+        let candidate = &candidates[index];
+        let Some(rank) = rank::rank(&session.effective(candidate)) else {
+            continue;
+        };
+        if cleared(session, candidate) {
+            continue;
         }
+        let recent = session.recent(candidate);
+        let measured = (rank.negligible() && recent == 0 && !fast_checked).then(|| {
+            fast_checked = true;
+            estimate::estimate(session, candidate, goal, 2048)
+        });
+        if measured.is_some_and(|(bytes, _)| bytes >= goal) {
+            return Some(index);
+        }
+        rated.push(Rated {
+            index,
+            rank,
+            recent,
+            measured,
+        });
     }
-    let best = ranked.iter().map(|r| r.0).min()?;
-    let tied: Vec<usize> = ranked.iter().filter(|r| r.0 == best).map(|r| r.1).collect();
-    match tied.len() {
-        1 => Some(tied[0]),
-        _ => ties::break_tie(session.world, candidates, tied),
-    }
+    let tier = rated.iter().map(|r| r.rank.tier()).min()?;
+    rated.retain(|r| r.rank.tier() == tier);
+    search::choose(session, candidates, rated, goal)
 }

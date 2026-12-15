@@ -11,7 +11,8 @@ pub fn decide(ctx: &mut Ctx, bins: &mut Bins, available: u64, mode: Mode) -> Out
     let mut session = Session::new(ctx.world, config, &items, dry, bins)
         .interactive(ctx.interactive.is_some())
         .restrict(ctx.mounts, &ctx.attempted);
-    let Some(first) = select::first(&mut session, &mut candidates) else {
+    let goal = choose::goal(ctx, session.bins, available, mode);
+    let Some(first) = select::first(&mut session, &mut candidates, goal) else {
         println!(
             "janise: no eligible candidates remain on {}",
             pool.rep.display()

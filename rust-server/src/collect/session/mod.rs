@@ -9,6 +9,7 @@ mod scope;
 mod target;
 
 use super::bin::Bins;
+use super::registry;
 use super::{
     Candidate, Config, Item, Mount, Valuation, World, bin, coordinate, encode, hooks, progress,
     valuation,

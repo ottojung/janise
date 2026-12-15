@@ -36,6 +36,9 @@ pub trait World {
     fn bin_bytes(&self, path: &Path) -> u64 {
         allocated::bytes(path)
     }
+    fn estimate(&self, path: &Path, limit: u64, _budget: usize) -> (u64, bool) {
+        (self.bin_bytes(path).min(limit), true)
+    }
     fn valuate(&self, module: &Path, path: &Path, config: &Config) -> Raw;
 }
 

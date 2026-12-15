@@ -12,5 +12,7 @@ fn the_dry_run_stops_when_its_estimate_reaches_the_light_limit() {
     let world = Fake::new(&env, 1000);
     dry_run(&world, &env.config(750, 550), &env.paths);
     assert_eq!(state(&env), before);
-    assert_eq!(world.counts(), [2, 0, 0]);
+    // First compare the four equal-yield candidates, then short-circuit
+    // when a single remaining candidate covers the rest of the deficit.
+    assert_eq!(world.counts(), [5, 4, 0]);
 }

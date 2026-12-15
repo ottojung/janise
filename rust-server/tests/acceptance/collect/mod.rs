@@ -8,6 +8,7 @@ mod mounts;
 mod retention;
 mod staged;
 mod sweeps;
+mod yield_selection;
 
 #[test]
 fn collection_stops_once_the_light_limit_is_reached() {
