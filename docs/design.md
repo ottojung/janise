@@ -410,7 +410,10 @@ of entries that are purged.
   binned MAJOR is purged before any unbinned NONE. Recheck actual availability
   after every purge. If no eligible bin entry remains and measured pressure
   is still at emergency, select an ordinary path, move it into the bin and
-  purge it.
+  purge it. In unattended collection, a failed bin purge must not permit
+  unbinned deletion while that pool still has verified staged entries.
+  During permanent bin removal, make sealed directories writable when
+  permissions permit; never change permissions merely to stage an item.
 - Above the real emergency limit, use effective availability. At or above
   the light limit, skip collection. Below the light limit, discover and
   value candidates, optionally request an agent recommendation, and move

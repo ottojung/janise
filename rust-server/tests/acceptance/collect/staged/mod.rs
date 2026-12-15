@@ -1,6 +1,8 @@
+mod blocked;
 mod notice;
 mod purge;
 mod recovery;
+mod sealed;
 
 use super::{Env, Fake, wasm};
 use janise::{collect::World, registry};

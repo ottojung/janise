@@ -175,6 +175,9 @@ before considering any unbinned item on that filesystem, ordering binned
 items by the effective registration valuation retained at staging time.
 Recheck measured free space before deciding whether to purge more. Never
 bypass the bin by deleting a selected unbinned candidate directly.
+Unattended emergency collection must not bypass remaining verified binned
+items after failed purges. Make sealed directories writable as necessary
+only during permanent bin removal, when permissions permit.
 
 Bin locations are not configurable. Try to initialize eligible bins on
 daemon startup and real wake-ups. Prefer the mount root in the managed

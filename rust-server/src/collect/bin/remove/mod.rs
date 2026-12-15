@@ -1,5 +1,7 @@
 use super::mount_id;
+mod writable;
 use std::path::Path;
+use writable::make_removable;
 
 /// Remove a moved entry from the bin, recursively for a directory,
 /// without ever crossing into another filesystem.
@@ -19,6 +21,7 @@ pub fn remove(path: &Path) -> std::io::Result<()> {
 }
 
 fn remove_dir(directory: &Path, mount: u64) -> std::io::Result<()> {
+    make_removable(directory)?;
     for entry in std::fs::read_dir(directory)? {
         let entry = entry?;
         let path = entry.path();
