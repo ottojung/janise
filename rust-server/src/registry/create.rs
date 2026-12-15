@@ -13,6 +13,13 @@ CREATE TABLE bin (
     path BLOB PRIMARY KEY NOT NULL,
     device INTEGER,
     inode INTEGER
+);
+CREATE TABLE deletion (
+    payload BLOB PRIMARY KEY NOT NULL,
+    original BLOB NOT NULL,
+    staged_at INTEGER NOT NULL,
+    ended_at INTEGER,
+    purged INTEGER NOT NULL
 )";
 
 /// Create the database with an empty registry. Returns false if it exists.

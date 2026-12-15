@@ -1,3 +1,4 @@
+pub(super) mod history;
 mod load;
 mod record;
 mod scan;
@@ -13,7 +14,7 @@ use std::{fs, io, os::unix::fs::MetadataExt};
 pub use load::lookup;
 pub use record::Receipt;
 
-pub use stage::{move_with_receipt, purge};
+pub use stage::move_with_receipt;
 
 pub struct Entry {
     pub payload: PathBuf,
@@ -25,7 +26,7 @@ pub struct Entry {
 }
 
 impl Entry {
-    pub fn purge(&self, mounts: &[Mount]) -> io::Result<()> {
+    pub fn purge(&self, mounts: &[Mount], registry_path: &Path) -> io::Result<()> {
         let dir = self
             .payload
             .parent()
@@ -37,7 +38,7 @@ impl Entry {
                 "bin entry changed or intersects another mount",
             ));
         }
-        stage::purge(&self.payload)
+        history::purge(&self.payload, registry_path)
     }
 }
 

@@ -462,3 +462,17 @@ stops without approval. Interactive runs require approval to purge an existing b
 expire registration stores or remove failed stored valuations.
 Explicit interactive critical mode keeps asking after its free-space limits
 are satisfied. Other collection modes still honor their pressure limits.
+
+$id-5908163742057831
+title: Queryable retained deletion history
+date: 2026/12/15
+source: @ottojung
+kind: requirement
+
+Record every successful move into a bin and confirmed permanent purge in
+local SQLite state, with exact original and bin paths and timestamps.
+`janise whereis PATH` reads matching generations, including staged ancestors.
+Recover interrupted moves from verified receipts and distinguish unconfirmed
+missing or restored data from confirmed purges. Keep recoverable entries as
+long as held, expire terminal history after seven days, and never mutate
+history in a dry run.

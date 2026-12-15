@@ -1,4 +1,5 @@
 use super::{Candidate, Effective, Session, bin, encode};
+use std::path::Path;
 
 impl Session<'_> {
     pub fn finish_move(
@@ -7,12 +8,12 @@ impl Session<'_> {
         effective: &Effective,
         reason: &str,
         moved: &bin::Transfer,
-        permanent: bool,
+        (permanent, registry_path): (bool, &Path),
     ) {
         let mut restore = Vec::new();
         for payload in &moved.entries {
             if permanent {
-                match bin::purge(payload) {
+                match bin::purge(payload, registry_path) {
                     Ok(()) => continue,
                     Err(e) => eprintln!("janise: could not purge {}: {e}", encode(payload)),
                 }

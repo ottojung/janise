@@ -2,13 +2,13 @@ mod args;
 mod daemon;
 mod help;
 mod init;
+mod inspect;
 mod limits;
-mod list;
 mod register;
 mod unregister;
 mod valuate;
 
-use super::collect::{Mode, RunOptions, System, run_wake};
+use super::collect::{Mode, RunOptions, System, World, history_snapshot, run_wake};
 use super::config::{self, Paths, normalize};
 use super::hooks;
 use super::registry::{self, Item};
@@ -30,7 +30,8 @@ pub fn main(args: Vec<OsString>) -> ExitCode {
         Some("init") if rest.is_empty() => paths().and_then(|p| init::init(&p)),
         Some("register") => paths().and_then(|p| register::register(&p, rest)),
         Some("unregister") => paths().and_then(|p| unregister::unregister(&p, rest)),
-        Some("list") if rest.is_empty() => paths().and_then(|p| list::list(&p)),
+        Some("list") if rest.is_empty() => paths().and_then(|p| inspect::list(&p)),
+        Some("whereis") => paths().and_then(|p| inspect::whereis(&p, rest)),
         Some("run") => paths().and_then(|p| daemon::run(&p, rest)),
         _ => Err(format!("unknown command\n\n{HELP}")),
     };

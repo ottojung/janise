@@ -12,6 +12,7 @@ use super::config::{Config, Paths};
 use super::hooks;
 use super::registry::{self, Item, encode};
 use super::valuation::{self, Loss, Raw, Valuation};
+pub use bin::history_snapshot;
 pub use discover::{Candidate, discover};
 use discover::{coordinate, entries as discover_entries};
 use session::Dry;

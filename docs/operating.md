@@ -233,6 +233,15 @@ from the advisor’s shortlist. To verify the integration without deleting
 data, run `janise run --dry --one --with-agent` and check the recommendation
 and reason in the log.
 
+## Locate moved or deleted data
+
+`janise whereis /absolute/or/relative/path` reports live data, recoverable bin
+locations and the time of each known permanent purge. It also looks up an
+ancestor that was moved as a directory. History of completed or missing
+payloads is retained for seven days; still-held payloads do not expire.
+A missing payload without a confirmed purge may have been restored manually.
+The command is read-only.
+
 ## Run Janise
 
 Every successful live deletion logs measured free bytes after removal.

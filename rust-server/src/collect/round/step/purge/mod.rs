@@ -31,7 +31,7 @@ pub fn next(ctx: &mut Ctx, bins: &mut Bins) -> Option<Outcome> {
     if let Some(dry) = ctx.dry {
         dry.would(format!("purge {reason}"));
         dry.free(entry.pool, entry.bytes);
-    } else if let Err(e) = entry.purge(ctx.mounts) {
+    } else if let Err(e) = entry.purge(ctx.mounts, &ctx.paths.registry()) {
         eprintln!("janise: cannot purge {path}: {e}");
         ctx.skip.insert(entry.payload.clone());
         return Some(Outcome::Go);
