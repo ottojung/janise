@@ -20,10 +20,16 @@ pub fn step(ctx: &mut Ctx, bins: &mut Bins) -> Outcome {
     let Some((available, mode)) = super::choose::available(ctx, bins) else {
         return Outcome::PoolDone;
     };
-    if mode == Mode::Critical
-        && let Some(outcome) = purge::next(ctx, bins)
-    {
-        return outcome;
+    if mode == Mode::Critical {
+        if let Some(outcome) = purge::next(ctx, bins) {
+            return outcome;
+        }
+        if ctx.interactive.is_none() && bins.staged.iter().any(|e| e.pool == ctx.pool.id) {
+            eprintln!(
+                "janise: bin entries remain after failed purges; deferring unbinned deletion"
+            );
+            return Outcome::PoolDone;
+        }
     }
     decision::decide(ctx, bins, available, mode)
 }
