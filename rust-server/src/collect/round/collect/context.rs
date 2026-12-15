@@ -1,4 +1,4 @@
-use super::{Config, Dry, HashSet, Interactive, Mount, Paths, Pool, RunOptions, World};
+use super::{Config, Dry, HashSet, Interactive, Mount, Paths, Pool, RunOptions, World, select};
 use std::path::PathBuf;
 
 /// Everything one pool's collection needs across its decisions.
@@ -14,4 +14,6 @@ pub struct Ctx<'a> {
     pub skip: HashSet<PathBuf>,
     pub attempted: HashSet<PathBuf>,
     pub bin_credit: u64,
+    pub plan: select::Plan,
+    pub advisor_failed: bool,
 }

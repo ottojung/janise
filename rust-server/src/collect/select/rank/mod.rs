@@ -1,4 +1,7 @@
+mod selection;
 use super::{Effective, Loss, Valuation};
+pub(super) use selection::Rated;
+pub use selection::Selection;
 
 #[derive(Clone, Copy)]
 pub struct Rank {

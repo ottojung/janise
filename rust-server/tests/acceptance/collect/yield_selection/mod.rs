@@ -1,3 +1,4 @@
+mod plan;
 mod recent;
 use super::{Env, Fake, wasm};
 use janise::collect::{RunOptions, run_wake};

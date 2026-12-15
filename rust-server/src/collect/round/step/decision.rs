@@ -1,8 +1,8 @@
 use super::discovery::discovered;
-use super::{Bins, Ctx, Mode, Outcome, Session, act, choose, load, select};
+use super::{Bins, Ctx, Mode, Outcome, Session, act, choose, load};
 
 pub fn decide(ctx: &mut Ctx, bins: &mut Bins, available: u64, mode: Mode) -> Outcome {
-    let (config, pool, dry) = (ctx.config, ctx.pool, ctx.dry);
+    let (config, dry) = (ctx.config, ctx.dry);
     let Some(items) = load(ctx.paths, dry) else {
         return Outcome::StopWake;
     };
@@ -11,22 +11,7 @@ pub fn decide(ctx: &mut Ctx, bins: &mut Bins, available: u64, mode: Mode) -> Out
     let mut session = Session::new(ctx.world, config, &items, dry, bins)
         .interactive(ctx.interactive.is_some())
         .restrict(ctx.mounts, &ctx.attempted);
-    let goal = choose::goal(ctx, session.bins, available, mode);
-    let Some(first) = select::first(&mut session, &mut candidates, goal) else {
-        println!(
-            "janise: no eligible candidates remain on {}",
-            pool.rep.display()
-        );
-        return Outcome::PoolDone;
-    };
-    let chosen = choose::choose(
-        &mut session,
-        &mut candidates,
-        first,
-        (available, mode),
-        pool,
-        (ctx.options, ctx.bin_credit),
-    );
+    let chosen = choose::choose(ctx, &mut session, &mut candidates, available, mode);
     let Some((choice, now, measured_mode)) = chosen else {
         return Outcome::PoolDone;
     };

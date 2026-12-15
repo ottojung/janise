@@ -35,7 +35,7 @@ pub fn run(
             ctx.attempted.insert(candidate.path.clone());
         }
         Attempt::Abort => return Outcome::StopWake,
-        Attempt::Changed => {}
+        Attempt::Changed => ctx.plan.clear(),
     }
     next(ctx)
 }

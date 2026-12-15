@@ -1,6 +1,7 @@
 mod choice;
 mod failed;
 mod order;
+mod plan;
 mod raw;
 
 use super::support::{Env, Fake, JANISE, wasm};
@@ -19,5 +20,5 @@ pub fn light(agent: &str) -> (Env, Config) {
 }
 
 pub fn delete(env: &Env, name: &str) -> String {
-    format!(r#"echo '{{"delete": "{}"}}'"#, env.at(name).display())
+    format!(r#"echo '{{"delete": ["{}"]}}'"#, env.at(name).display())
 }

@@ -6,7 +6,7 @@ fn agent_fixture() -> Env {
     let env = fixture("3600 seconds");
     env.file("junk/data", 10000);
     env.file("z-choice", 10);
-    let answer = json!({"delete": env.at("z-choice"), "reason": "easy to rebuild"});
+    let answer = json!({"delete": [env.at("z-choice")], "reason": "easy to rebuild"});
     let agent = env.script("choose", &format!("printf '%s' '{answer}'"));
     let path = env.paths.config_file();
     let mut cfg: Value = serde_json::from_slice(&fs::read(&path).unwrap()).unwrap();

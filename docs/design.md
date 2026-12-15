@@ -501,35 +501,34 @@ the registry or files.
 
 ## Agent interface
 
-The agent receives JSON on stdin with the current filesystem's pressure,
-the measured mount (`pressure.available_on`), its eligible candidate paths
-and their mounts (`mount`), effective valuations (including `text`), the
-effective registration (null for an unregistered item, whose valuation
-is UNKNOWN permanent loss with null recovery seconds), and the failure
-of that registration's valuation (null when it succeeded). A failed
-registration's items are UNKNOWN too; the agent may weigh their
-ancestors itself. It
-contains no sizes or access times, even ones Janise already measured
-for its own ordering; the agent measures whatever it needs itself
-within its time limit.
-Paths in the input and the answer use the path encoding described under
-Configuration and registration; an answer path decodes to a candidate's
-exact path or is rejected like any other non-candidate.
-It must return `{"delete": "/path"}` naming one eligible path on stdout,
-optionally with a reason:
+The agent receives JSON on stdin with current filesystem pressure, eligible
+candidate paths, mounts, registrations, valuations and failures. Each candidate
+also includes `estimated_bytes` (null if not measured; a bounded estimate capped
+at the deficit) and `recent_moves`. Paths use the existing lossless encoding.
+
+It must return an ordered array of one to sixteen eligible paths, optionally
+with a reason:
 
 ```json
 {
-  "delete": "/workspace/cache",
-  "reason": "The cache can be rebuilt."
+  "delete": ["/workspace/cache", "/workspace/old-build"],
+  "reason": "These artifacts can be rebuilt."
 }
 ```
 
-Janise accepts a single candidate from the current list, not arbitrary
-commands. The deterministic ordering is advisory to the agent: it may select
-any eligible finite-value candidate. It cannot veto collection or select an
-infinitely valued candidate or a path outside the candidate list.
-The agent is optional and never required for progress.
+Janise accepts only eligible current candidates, not arbitrary commands.
+The deterministic ordering is advisory to the agent. The agent cannot veto
+collection or authorize an infinitely valued or otherwise ineligible path.
+Execute one action at a time. Retain the remaining recommendations as
+ephemeral scheduling hints for this pool and sweep, re-discover and re-evaluate
+the next target, require its registration and valuation to match, and measure
+pressure again before acting. Discard a changed plan and reconsider.
+Deterministic selection likewise retains only measured, useful known-NONE
+candidates; a fresh valuation and meaningful size estimate are required
+before reuse. Never use a cached ranking to escalate permanent loss.
+An unavailable or invalid advisor response uses deterministic selection for
+the remainder of this pool's sweep, avoiding repeated timeouts. The ordinary
+emergency policy does not invoke the advisor.
 
 ## Hook execution
 

@@ -12,7 +12,7 @@ context=$(printf '%s\n' "$request" | jq -ce --arg protected "${JANISE_ANTONINA_P
    candidates: [.candidates | to_entries[] | .key as $id | .value |
      .path as $path |
      select($protected == "" or ($path != $protected and ($path | startswith($protected + "/") | not))) |
-     {path: ("/candidate/" + ($id | tostring)), directory, valuation: {
+     {path: ("/candidate/" + ($id | tostring)), directory, estimated_bytes, recent_moves, valuation: {
        permanent_loss: .valuation.permanent_loss, recovery_seconds: .valuation.recovery_seconds,
        text: (if .failure then "Valuation failed; loss is not known"
               elif .registration == "/tmp" then "Temporary entry"
@@ -39,7 +39,7 @@ trap 'exit 1' HUP INT TERM
 export JANISE_ANTONINA_GO_AUTH_FILE="$scratch/auth.json"
 export JANISE_ANTONINA_GO_MODELS_FILE="$here/antonina-go-models.json"
 reply=$(printf '%s\n' "$context" | "$here/antonina-agent.sh") || fail
-choice=$(printf '%s\n' "$reply" | jq -er '.delete | strings | capture("^/candidate/(?<index>[0-9]+)$").index | tonumber') || fail
-printf '%s\n' "$request" | jq -ce --argjson i "$choice" --argjson decision "$reply" '
-  .candidates[$i].path | select(type=="string") | {delete: ., reason: $decision.reason}
+choices=$(printf '%s\n' "$reply" | jq -cer '.delete | map(strings | capture("^/candidate/(?<index>[0-9]+)$").index | tonumber)') || fail
+printf '%s\n' "$request" | jq -ce --argjson indices "$choices" --argjson decision "$reply" '
+  {delete: [$indices[] as $i | .candidates[$i].path | select(type=="string")], reason: $decision.reason}
 ' || fail

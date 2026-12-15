@@ -1,6 +1,6 @@
 use super::{Candidate, Rated, Session};
 
-fn score(entry: &Rated) -> f64 {
+pub(super) fn score(entry: &Rated) -> f64 {
     let bytes = entry.measured.unwrap_or_default().0;
     bytes as f64 / (entry.rank.cost() * (1 + entry.recent) as f64)
 }
