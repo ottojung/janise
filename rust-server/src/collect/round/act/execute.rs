@@ -1,3 +1,4 @@
+use super::remember::remember;
 use super::{Attempt, Candidate, Ctx, Outcome, Session, attempt, deleted, dry, rating, space};
 
 pub fn run(
@@ -9,9 +10,9 @@ pub fn run(
 ) -> Outcome {
     let (effective, valuation) = rating::get(session, candidate, whole);
     if let Some(dry) = ctx.dry {
-        let staged = dry::action(session, candidate, (now, permanent), &valuation, dry);
+        let (staged, children) = dry::action(session, candidate, (now, permanent), &valuation, dry);
         ctx.bin_credit = ctx.bin_credit.saturating_add(staged);
-        ctx.attempted.insert(candidate.path.clone());
+        remember(ctx, candidate, children);
         return next(ctx);
     }
     if ctx.interactive.is_some() {
@@ -31,9 +32,11 @@ pub fn run(
     space::after(ctx, session, candidate, &result, permanent);
     space::skip_failed_purges(ctx, session, before, permanent);
     match result {
-        Attempt::Failed | Attempt::Contents | Attempt::Deleted => {
-            ctx.attempted.insert(candidate.path.clone());
+        Attempt::Contents(children) => remember(ctx, candidate, Some(children)),
+        Attempt::Failed if candidate.path == candidate.mount => {
+            remember(ctx, candidate, Some(vec![]))
         }
+        Attempt::Failed | Attempt::Deleted => remember(ctx, candidate, None),
         Attempt::Abort => return Outcome::StopWake,
         Attempt::Changed => ctx.plan.clear(),
     }

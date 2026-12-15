@@ -29,6 +29,7 @@ pub fn mount_children(session: &Session, candidate: &Candidate) -> Option<HashSe
                     && c.registration == candidate.registration
                     && c.path.parent() == Some(candidate.path.as_path())
                     && c.path.file_name() != Some(std::ffi::OsStr::new(NOTICE_FILE))
+                    && session.allowed(c)
             })
             .map(|c| c.path)
             .collect(),

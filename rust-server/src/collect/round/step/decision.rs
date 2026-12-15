@@ -10,7 +10,7 @@ pub fn decide(ctx: &mut Ctx, bins: &mut Bins, available: u64, mode: Mode) -> Out
     let mut candidates = discovered(ctx, bin_paths, &items);
     let mut session = Session::new(ctx.world, config, &items, dry, bins)
         .interactive(ctx.interactive.is_some())
-        .restrict(ctx.mounts, &ctx.attempted);
+        .restrict(ctx.mounts, &ctx.attempted, &ctx.batches);
     let chosen = choose::choose(ctx, &mut session, &mut candidates, available, mode);
     let Some((choice, now, measured_mode)) = chosen else {
         return Outcome::PoolDone;

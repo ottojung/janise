@@ -30,6 +30,7 @@ pub fn collect_pool(
         options: run.options,
         skip: HashSet::new(),
         attempted: HashSet::new(),
+        batches: HashSet::new(),
         bin_credit: 0,
         plan: Default::default(),
         advisor_failed: false,

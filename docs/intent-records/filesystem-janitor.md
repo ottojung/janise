@@ -302,6 +302,8 @@ candidate. Mount discovery and bin eligibility checks may use the cheap
 information needed even when the filesystem is healthy. Attempt each concrete target at most once per wake-up, whether the move
 succeeds or fails. Do not stage a path with an outstanding binned generation.
 Account for overlapping paths and mount aliases after resolving proposals.
+A retained-parent contents batch excludes only that batch and its actual
+moved targets, not untouched independently registered descendants.
 Tests must verify that unnecessary expensive operations are skipped.
 
 $id-5839172460815397

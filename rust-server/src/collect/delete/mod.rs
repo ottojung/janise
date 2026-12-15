@@ -3,10 +3,11 @@ mod commit;
 use super::session::{Effective, Session};
 use super::{Candidate, Paths, bin, registry};
 use bin::Receipt;
+use std::path::PathBuf;
 
 pub enum Attempt {
     Deleted,
-    Contents,
+    Contents(Vec<PathBuf>),
     Failed,
     Changed,
     Abort,

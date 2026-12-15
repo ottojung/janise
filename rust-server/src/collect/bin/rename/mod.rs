@@ -1,6 +1,7 @@
 mod directory;
 mod eligible;
 mod fallback;
+mod moved;
 mod relocate;
 #[cfg(test)]
 mod tests;
@@ -9,7 +10,8 @@ use super::Session;
 use super::{Candidate, NOTICE_FILE, Receipt, discover_entries, move_with_receipt};
 pub use directory::directory;
 pub use eligible::mount_children;
-pub use fallback::{Transfer, transfer};
+pub use fallback::transfer;
+pub use moved::{Moved, Transfer};
 use relocate::relocate;
 use std::ffi::{CString, OsStr};
 use std::fs::File;

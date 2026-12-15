@@ -13,6 +13,7 @@ pub struct Ctx<'a> {
     pub options: RunOptions,
     pub skip: HashSet<PathBuf>,
     pub attempted: HashSet<PathBuf>,
+    pub batches: HashSet<PathBuf>,
     pub bin_credit: u64,
     pub plan: select::Plan,
     pub advisor_failed: bool,
