@@ -36,6 +36,7 @@ pub fn run_wake(world: &dyn World, config: &Config, paths: &Paths, options: RunO
         Err(e) => return eprintln!("janise: {e}; skipping wake-up"),
     };
     let cleanup = !options.one && run.interactive.is_none();
+    bins.reconcile_history(&paths.registry(), &mounts, run.dry.is_none() && cleanup);
     recover(&mut bins, &paths.registry(), &mounts, run.dry, cleanup);
     if cleanup {
         retain(config, paths, run.dry);

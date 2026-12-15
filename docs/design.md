@@ -65,7 +65,7 @@ registry is not edited manually.
 Commands: `janise init`, `janise run [--daemon] [--dry]`,
 `janise register --path PATH --valuation MODULE` (with optional
 `--notification-script`), `janise unregister --path PATH`,
-and `janise list`. Registering the same path replaces its record and retention
+`janise whereis PATH`, and `janise list`. Registering the same path replaces its record and retention
 clock. Nonexistent paths can be registered. `janise list` prints every
 registration with its store, scripts, and, for a deleted path, the time it
 became idle.
@@ -244,6 +244,24 @@ in SQLite before creating it, verify its identity before reuse, and forget
 a record only when the directory is confirmed absent. Unrecognized entries
 are not adopted or removed. Discovery never visits bins as live candidates.
 Purge and size accounting do not cross mount boundaries.
+
+## Deletion history
+
+Keep one row per moved generation in the local SQLite registry, keyed by its
+exact bin payload path. Record the original path and staging timestamp in the
+move transaction, and the completion time after a confirmed permanent purge.
+Receipts recover staged moves that were interrupted before their transaction
+committed. A missing payload without a recorded successful purge is not proof
+of deletion: report it as missing/restored/unconfirmed. Unavailable or
+unverified bins are not reported as recoverable. Recovery inspects bin entry
+metadata and receipts, not entire payload trees.
+
+`janise whereis PATH` is read-only; it lists every retained matching generation,
+including a staged ancestor and the requested relative path within its bin.
+Report present live data separately. Keep currently held history indefinitely;
+rotate completed or confirmed-missing rows after seven days. Dry runs do not
+write history. SQLite and filesystem operations cannot commit atomically;
+an interrupted purge whose completion was not recorded remains unconfirmed.
 
 ## Valuation
 

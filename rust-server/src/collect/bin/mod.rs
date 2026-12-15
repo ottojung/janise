@@ -20,8 +20,9 @@ pub use assess::mount_id;
 pub use place::initialize;
 pub use recover::recover;
 pub use rename::{Transfer, mount_children, transfer};
+pub use staged::history::{purge, record_stage, snapshot as history_snapshot};
 use staged::move_with_receipt;
-pub use staged::{Entry, Receipt, lookup, purge};
+pub use staged::{Entry, Receipt, lookup};
 
 /// The bin immediately beneath a mount root is `.janise-bin`; numbered
 /// variants follow when that name is taken by something Janise does not own.
@@ -32,22 +33,13 @@ pub const PREFIX: &str = ".janise-bin";
 #[derive(Default)]
 pub struct Bins {
     pub staged: Vec<Entry>,
+    pub history: Vec<registry::history::Event>,
     pub recorded: HashMap<PathBuf, Option<(u64, u64)>>,
     pub mounts: HashMap<PathBuf, PathBuf>,
     pub parents: HashMap<PathBuf, PathBuf>,
 }
 
 impl Bins {
-    /// Load the recorded bins without changing anything.
-    pub fn load(registry_path: &Path) -> Result<Bins, String> {
-        let database = registry::open_read_only(registry_path)?;
-        let mut state = Bins::default();
-        for bin in registry::bins(&database)? {
-            state.recorded.insert(bin.path, bin.identity);
-        }
-        Ok(state)
-    }
-
     /// Every bin path discovery must leave alone.
     pub fn paths(&self) -> HashSet<PathBuf> {
         let mut paths: HashSet<PathBuf> = self.recorded.keys().cloned().collect();

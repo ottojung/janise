@@ -23,6 +23,9 @@ pub fn move_candidate(
         };
         let retained = transfer.retained;
         moved = Some(transfer);
+        for payload in &moved.as_ref().unwrap().entries {
+            bin::record_stage(database, payload)?;
+        }
         if retained {
             return Ok(Attempt::Contents);
         }

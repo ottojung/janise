@@ -36,6 +36,12 @@ pub fn attempt(
     let Some(moved) = moved else {
         return decided.unwrap_or_else(|e| bin::abort(&e));
     };
-    session.finish_move(candidate, effective, reason, &moved, permanent);
+    session.finish_move(
+        candidate,
+        effective,
+        reason,
+        &moved,
+        (permanent && decided.is_ok(), &paths.registry()),
+    );
     decided.unwrap_or_else(|e| bin::abort(&e))
 }
