@@ -213,8 +213,11 @@ allowlist or exemption is introduced. Deleting files that Janise, its
 hooks or the inputs of valuations depend on is an accepted risk.
 
 A directory containing only its own Janise deletion notice is treated
-as already cleared. A directory containing ordinary data again becomes
-a normal candidate. Files and symlinks can be removed as entries. The
+as already cleared. A directory containing ordinary data again becomes a normal candidate
+on a subsequent wake-up, provided no earlier generation remains in a bin.
+Each collection sweep attempts a concrete target at most once, even if
+it is immediately recreated. Exclude overlapping paths and aliases after
+resolving valuation subpaths, rather than excluding entire registrations. Files and symlinks can be removed as entries. The
 default notice applies only to directories.
 
 ## Staging and deletion

@@ -7,6 +7,7 @@ mod scan;
 mod visit;
 
 use super::{Item, Mount, progress};
+pub(super) use aliases::coordinate;
 pub use scan::entries;
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};

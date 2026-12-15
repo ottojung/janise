@@ -29,6 +29,7 @@ pub fn collect_pool(
         interactive: run.interactive,
         options: run.options,
         skip: HashSet::new(),
+        attempted: HashSet::new(),
         bin_credit: 0,
     };
     loop {

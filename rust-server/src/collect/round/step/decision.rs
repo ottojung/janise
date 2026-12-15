@@ -8,8 +8,9 @@ pub fn decide(ctx: &mut Ctx, bins: &mut Bins, available: u64, mode: Mode) -> Out
     };
     let bin_paths = bins.paths();
     let mut candidates = discovered(ctx, bin_paths, &items);
-    let mut session =
-        Session::new(ctx.world, config, &items, dry, bins).interactive(ctx.interactive.is_some());
+    let mut session = Session::new(ctx.world, config, &items, dry, bins)
+        .interactive(ctx.interactive.is_some())
+        .restrict(ctx.mounts, &ctx.attempted);
     let Some(first) = select::first(&mut session, &mut candidates) else {
         println!(
             "janise: no eligible candidates remain on {}",
