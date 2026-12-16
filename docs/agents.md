@@ -104,7 +104,7 @@ asked you to maintain them.
 | `MINOR` | Small, tolerable permanent loss, such as incidental local notes that aren't needed to reproduce any result. |
 | `MAJOR` | Significant lasting loss, such as unique benchmark evidence that a rerun wouldn't reproduce or substantial unpublished work. |
 | `CRITICAL` | Severe permanent loss, such as the only copy of important local work. It is still eligible for cleanup. |
-| `INFINITE` | The operator requires this data to survive every cleanup, for example a recovery credential with no alternative. Protect the narrowest path that meets that requirement. |
+| `INFINITE` | Only an explicit operator requirement that this particular data must survive every cleanup, even during a disk emergency. Protect the narrowest required path. Agents must not grant this exemption on their own. |
 
 Use `recovery_seconds` for the time it would take to fetch, rebuild and
 restore usable state. A two-hour build with intact inputs is still `NONE`
@@ -116,6 +116,45 @@ rating it as an ordinary cache.
 
 An inflated rating can delay a recoverable move until a disk emergency,
 when an eligible path may be deleted permanently. Rate the actual loss.
+
+### Never use INFINITE as a temporary lock
+
+**Do not register your ordinary work as `INFINITE`.** This is not a
+synonym for important, currently in use, difficult to rebuild, or
+inconvenient to lose. It exempts the governed data from both ordinary
+and emergency collection. Giving yourself that exemption shifts the
+burden of disk pressure onto everyone else.
+
+- Temporary scripts, patches, diagnostic files, installers, downloaded
+  images, build directories, package caches, and reproducible benchmark
+  scratch must not be rated `INFINITE` just because an agent is using them.
+  A deployment being important does not make its temporary helper script
+  indispensable forever. A Rust `target/` or Lean build cache is not
+  irreplaceable merely because a build is expensive or running.
+- If the useful state can be recreated, use `NONE` and account for
+  interrupted work, reconstruction time and dependencies in
+  `recovery_seconds` and `text`. Use a finite loss category when losing
+  the data really would destroy useful information. Even severe permanent
+  loss belongs in `CRITICAL` unless the operator explicitly requires an
+  absolute exemption.
+- Do not copy a blanket `INFINITE` valuation from another registration,
+  assign it to a parent directory to shield a single file, or use it as a
+  precaution when you have not checked recoverability. An unexplained
+  `{"permanent_loss":"INFINITE"}` is not a responsible registration.
+  For an operator-authorized exemption, record the specific reason and
+  scope in `text`. Respect existing operator-owned protections.
+- Prefer a valuation that follows the actual state of the work. If a
+  temporary operation has unique state while it is unfinished, assess that
+  loss while it exists and return `NONE` once it is no longer needed.
+  A completion marker or verified publication can be useful evidence.
+  Do not pretend the mere presence of a file proves its value. If the
+  valuation is static, update it as the work changes.
+- On completion, failure or cancellation, inspect and remove unnecessary
+  temporary data you own, or replace obsolete ratings with their actual
+  current value. Do not leave stale protections for subsequent agents.
+  Use `janise valuate PATH` to check the effective rating, not just whether
+  a registration exists. If an existing protection was explicitly requested
+  by the operator, coordinate before changing it.
 
 ### What this looks like
 
