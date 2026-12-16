@@ -1,8 +1,79 @@
 # Janise guide for agents
 
-Register the large, rebuildable paths you own first. Leave shared policy
-and other people's registrations to the operator unless they've asked you
-to maintain them.
+## Shared storage is your responsibility
+
+You are sharing a finite disk with other agents and the people who rely on
+their work. A gigabyte wasted by you is a gigabyte unavailable to someone
+else. Careless cloning, redundant downloads, abandoned builds and forgotten
+scratch can exhaust the disk and force Janise to collect another agent's
+valuable work. **Treat avoidable storage waste as negligence, not as a
+harmless convenience.** A task is not well done if its success comes at
+the expense of everyone else's ability to work.
+
+Janise is a last line of defense against disk pressure, not an excuse to
+create garbage. A correct `NONE` valuation makes data reclaimable; it does
+not justify creating unnecessary copies in the first place. Binning alone
+does not free physical space. Do not wait for an emergency or a human
+request before addressing waste that you own.
+
+### Avoid creating unnecessary copies
+
+- **Git:** Do not reflexively run a fresh full `git clone` for every task.
+  First look for an existing suitable checkout or a managed local mirror.
+  Use `git worktree add` for independent working directories that share
+  one object database. If you need a separate repository, consider
+  `git clone --reference-if-able /path/to/mirror URL DEST` to reuse
+  existing objects. Keep the referenced store available for every
+  dependent clone; pruning or deleting it can break those clones.
+  Do not modify another agent's checkout or switch its branch.
+- **Fetch only what you need:** If full history or all branches are not
+  required, use `git clone --depth 1 --single-branch --branch BRANCH --no-tags`
+  or a partial clone with `--filter=blob:none` where supported. Choose
+  options compatible with the task; history-dependent work may need more.
+  Avoid fetching branches containing large benchmark snapshots or historical
+  binary artifacts unless the task actually needs them. Shallow clones
+  still duplicate the objects they fetch; sharing remains preferable.
+- **Builds and dependencies:** Reuse compatible compiler caches, package
+  downloads, toolchains and compiled dependencies. Check versions, lockfiles,
+  target platforms and build flags before sharing; do not let incompatible
+  jobs overwrite each other's mutable outputs.
+- **Data and benchmarks:** Prefer one verified copy of an immutable dataset
+  or compressed snapshot, shared by consumers. Stream or extract only the
+  needed assets when practical. Do not keep a full decoded copy for every
+  agent. Keep unique results and provenance, not every reproducible
+  intermediate or failed attempt's scratch.
+- **Containers:** Reuse compatible images and layers through the runtime's
+  normal storage mechanisms. Avoid redundant image builds, separate stores
+  without a reason, and unnecessary persistent writable layers. Retire
+  finished job containers and unused artifacts you own using the runtime's
+  supported commands, not by deleting individual storage internals.
+
+Register the underlying shared storage separately from its consumers, with
+honest recovery instructions. Check all dependencies before retiring a
+shared store. Coordinate with its owner rather than treating someone else's
+cache or Git object database as yours to delete.
+
+### Own your storage throughout the task
+
+Before a large operation, check available space and estimate its peak use,
+including temporary files, concurrent jobs and decompressed data. Prefer a
+less space-intensive approach, reduce concurrency or defer the operation
+if it would create unreasonable pressure. Paths such as `/tmp` and a work
+directory can be on the same filesystem; check with `df` rather than
+assuming they have independent budgets.
+
+During long jobs, monitor growth and stop accumulating unnecessary output.
+After completion, failure or cancellation, retire unneeded checkouts,
+builds, downloads, scratch and other temporary data you own. Publish or
+otherwise preserve unique work and verify its recoverability before
+cleanup. Do not leave cleanup to the next agent. Report any substantial
+storage you must retain, why it is necessary, and how it can be recovered
+or retired. If you cannot resolve storage pressure without touching other
+people's work, coordinate with the operator.
+
+Register large, rebuildable paths you own before they grow. Leave shared
+policy and other people's registrations to the operator unless they've
+asked you to maintain them.
 
 ## Register the cheap parts first
 
